@@ -698,6 +698,75 @@ session 3's own.
   - This entry is committed on the feature branch after the merge, so `main` receives it with the next merge.
   - **AMENDED:** The pushed state of the branch is 0ddb56b, session 4's closing commit. The 77 commits not pushed are
     all of session 5's and all of this session's, not session 5's close alone.
+- **370. The handoff for the C++ port is written, as `docs/notes/cpp-port-handoff-02.md`, against `main` at `6e3ee95`;
+  the first handoff is archived.** This closes item 1 of the arc's close-out (§4).
+  - **The two sync points, read from the port's own notes:** the skeleton port conforms to `f7b6091` (its vendored
+    README); the building-shell port reads the prototype at `adf5dac`, with the rules up to `888c556` by message only
+    (MBU.F9, F11, F22, F29). The delta is 47 solver commits (24 of the entropy pass) and 257 shell commits.
+  - **Built from four read-only research delegates** (solver rules, file map, building-shell delta, defects and
+    refusals), each writing a findings file the lead read whole. Two claims were re-checked by the lead: the single-loop
+    rosters are unchanged since `f7b6091` and only `HOLED_TEST_POLYGONS` is new; the only single-loop digest pins that
+    moved are Offset Cross Junction's and Off-edge Jitter Reflex L's, both at `8170011`.
+  - **What it says the port did not know:** four single-loop behaviours moved, not holes alone (stored links and ring
+    children, acceptance by face closure with the same-node rule, the two-stage fallback order, the causality check by
+    times); `input@1` gained `maxHeightCm`, `facing` and `bStandsApart` with `schemaVersion` kept at 1, against the
+    port's wire-input decision 1; 12 of the port's 30 vendored goldens are no longer replayable (they build a rise); 15
+    holed goldens are replayable, 11 of them needing the flat-ring and third-front rules.
+  - **It carries every item §4 asked for:** the rule delta tied to specs, commits and tests (§2, §3, §10); the file map
+    by function name (§4); the ten `SkeletonInputRefusal` kinds and `IslandRefusal` with its eight `RefusalKind`s (§7);
+    `LayerLinks`, the step scope and the probe (§5, BSA.D360); the nine red tests with their notes (§8.1); the refusals
+    that remain by name with the three-run note (§8.3, BSA.D368); the tie-break's parity risk (§9, BSA.D347).
+  - **Flagged in it, not resolved:** the `schemaVersion` question is put to the user and the port lead (§13);
+    `LayerLinks` is not settled on a throw, so a C++ destructor that settles on unwind would change the failure path
+    (§5.2, read from the code); four renames are inferred from commit messages (§14).
+  - **Not yet done:** the document is uncommitted, and nothing is sent to the port lead.
+- **371. The user, 2026-11-19: The prototype bumps the input file to `schemaVersion` 2, because the three per-run keys
+  of the gable settings (`maxHeightCm`, `facing`, `bStandsApart`, settings spec decision 12) changed its keys.** The
+  user's words: "Prototype bumps to version 2." This answers §13 of `cpp-port-handoff-02.md` (BSA.D370), on the side of
+  the port's wire-input decision 1: any change to a key increments `SchemaVersion`.
+  - **The prototype writes 2.** `INPUT_SCHEMA_VERSION` and the stand-in USTRUCT default of
+    `FBuildingShellInput.schemaVersion` are 2, and the format is named `building-shell/input@2` wherever the text names
+    the current format.
+  - **It reads 1 and 2 alike, and refuses any other version.** A version-1 file is read as it is today, the three keys
+    optional at their defaults. The lead's ruling, not the user's: the game's exporter writes version 1 until the port
+    adds the keys, the playtest files on disk are version 1, and since `32eeb2a` the prototype has itself written the
+    three keys under version 1 into files, drafts and the long links of the viewer. Refusing those keys in a version-1
+    file would break every one.
+  - **The refined schema's identifiers move from `V1` to `V2`** (`BuildingShellInputV1Schema` and its siblings, the type
+    `BuildingShellInputV1`). Journal text that names `input@1` as history is left as it stands.
+  - **Every `.input.json` golden changes by its `schemaVersion` alone**, re-exported by the golden script and held by
+    the drift test. No shell or union golden moves.
+  - **Owed to the port:** the USTRUCT's `SchemaVersion` default becomes 2 with the three fields on
+    `FShellWireSolvedRun`; its reader decides for itself whether it still reads version 1.
+  - **AMENDED by decision BSA.D372:** The playtest files are not game exports but the prototype's own seeds; they are
+    re-seeded at version 2, and the version-1 path rests on the unit tests and CourtL-draft.
+- **372. BSA.D371 is built, uncommitted: the prototype writes `input@2` and reads versions 1 and 2; the lead verified
+  the tree at 9,896 passed and 1 failed, typecheck clean.**
+  - **Built by one implementer:**
+    - `schemaVersion` accepts 1 or 2 (`z.literal([1, 2])`) and prefaults to the USTRUCT default, now 2;
+    - `INPUT_SCHEMA_VERSION = 2 satisfies InputSchemaVersion`;
+    - the refined schema's identifiers move from `V1` to `V2`;
+    - the text names the current format `input@2`;
+    - nine tests in `wire-input.test.ts` cover version 2, version 1 with and without the three keys, and versions 0, 3,
+      -1, 1.5 and '2' refused.
+  - **The golden set:** all 58 `.input.json` files change by `schemaVersion` alone. No shell, union or manifest byte
+    moved.
+  - **The playtest seeds are re-seeded at version 2, the lead's ruling.** BSA.D371 was wrong to call them game exports:
+    they are the prototype's own seeds, written by `export-playtest.ts` and held byte for byte by `wire-seeds.test.ts`.
+    - They stand in for the game's dumps, and those are version 2 once the port carries the keys.
+    - The implementer's first answer kept the seeds at version 1 through a `seedDocument` shim, a form no exporter
+      writes after BSA.D371. It was withdrawn.
+    - The version-1 path is proven by the unit tests and by `fixtures/user/CourtL-draft.input.json`, which stays at
+      version 1.
+  - **Mutation gates, each convicted and reverted:**
+    - (a) the schema accepting only 2 turns red the two version-1 tests, CourtL-draft and the literal pin in
+      `wire-types.test.ts`;
+    - (b) `INPUT_SCHEMA_VERSION` back at 1 turns red the drift test of all 58 inputs and the writes-2 test.
+  - **The lead's own run:** building-shell 9,896 passed and 1 failed, the failure the red-by-design `uniform-1-129`
+    (BSA.F122). That is the baseline's 9,886 plus the ten new tests. The typecheck is clean. Nothing outside
+    `apps/building-shell/` changed.
+  - **Documents:** the settings spec's decision 12 carries a dated amendment, and the handoff's §1.4, §10.3, §10.4 and
+    §13 say `input@2`.
 
 ## Findings
 
