@@ -767,6 +767,20 @@ session 3's own.
     `apps/building-shell/` changed.
   - **Documents:** the settings spec's decision 12 carries a dated amendment, and the handoff's §1.4, §10.3, §10.4 and
     §13 say `input@2`.
+- **373. The user, 2026-11-19: The C++ port does not carry the nine red-by-design tests: they are left out of its suite,
+  not ported red.** The user's words: "I would lean towards C++ _not_ inheriting the red-by-design tests, and excluding
+  them. I feel like they would cause more noise in the C++ CI/CD chain, where compiles are heavier and the full test
+  suite of the project is heading north of 10k tests."
+  - **The rule of BSA.D266 and BSA.D336 stands upstream:** in this repository a defect is a red test with an open issue
+    note, or a named guard with a test green on it. The ruling is about the port's suite only.
+  - **Left out means absent, not inverted.** The port does not write a test that is green on the defect, such as an
+    expected failure or a pinned wrong answer. That would be green while the code is wrong and red when it is cured,
+    which BSA.D266 forbids.
+  - **The record of each defect is its open issue note.** When a cure lands upstream, its test turns green here, and the
+    handoff that carries the cure carries that green test to the port.
+  - **The guards are still ported**, with their green tests: the named refusals of `cpp-port-handoff-02.md` §8.3, and
+    the holed guard.
+  - Recorded in that handoff's §8.1 and §11.
 
 ## Findings
 

@@ -794,6 +794,13 @@ now `threw`. No constructed input reaches one.
 Under BSA.D266 and BSA.D336, a defect is either a red test of the correct result with an open issue note, or a named
 guard with a test green on it. These nine are of the first kind.
 
+**The port does not carry these nine tests** (BSA.D373, the user's ruling, 2026-11-19). In a C++ suite heading past
+10,000 tests, a standing red would only be noise. They are left out, never inverted: do not write a test that is green
+on the defect, such as an expected failure or a pinned wrong answer, because it would turn red when the defect is
+cured. The open issue note is the record of each defect. When a cure lands upstream, its test turns green here, and the
+handoff that carries the cure brings that green test to you. The named guards of §8.3, with their green tests, are
+still yours to port.
+
 | Test | File | Input | What the solver does | Issue |
 |---|---|---|---|---|
 | `1. weighted holed … (fuzz 199)` | `weighted-time-order.test.ts` | Weighted outline of 5, one weighted hole | Edges 26 and 29 run backwards in time; the holed guard makes it incomplete | [weighted-edge-runs-backwards](./ISSUE-skeleton-weighted-edge-runs-backwards-in-time.md) |
@@ -1038,7 +1045,15 @@ rings with the third front, which eleven holed goldens need. Node 8 is not built
 - `HOLED_PINNED_DIGESTS` in `full-graph-digest.test.ts`.
 
 Every file is in `packages/core/tests/straight-skeleton/`. The invariant tests port without translation, and the
-closed forms port as numbers. A digest ports only with bit-identical arithmetic.
+closed forms port as numbers. A digest ports only with bit-identical arithmetic. **Leave out the nine red-by-design
+tests of §8.1** (BSA.D373):
+
+- `weighted-time-order.test.ts` entire: its five tests are the five red ones.
+- Three tests of `straight-bisector.test.ts`: `no interior edge that is not culled ends at its own source`, and `two
+  holes in an outline with two wings solve completely` and `three holes in a row in a long rectangle solve completely`.
+  The same file's `K1: the skeleton is a tree and no two of its arcs overlap` has been green since `ec96bc4`, and is
+  ported, along with its `overlappingArcs` instrument check.
+- Building-shell's `uniform-1-129` case in `holed-grid-fuzz.test.ts`.
 
 ## 12. Where the spec and the code differ
 
