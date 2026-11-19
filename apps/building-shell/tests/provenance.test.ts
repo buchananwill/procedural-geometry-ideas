@@ -102,7 +102,7 @@ describe('wall provenance (journal decision 130, spec decision 23 as amended)', 
   });
 });
 
-describe("a shell from input@1 names the file's own Rings and sides (journal decisions 140's Q3 note and 156, F1)", () => {
+describe("a shell from input@2 names the file's own Rings and sides (journal decisions 140's Q3 note and 156, F1)", () => {
   it.each(['FlushRingConflict', 'OverlapRingConflictSwapped', 'Courtyard'])('%s: every source maps back to the Ring and the side slot it came from in the file', async name => {
     const f = fixtureByName(name);
     const file = scrambled(f);

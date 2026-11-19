@@ -12,8 +12,9 @@
 //   (`building-shell-input-defaults.ts`);
 // - no `TOptional`, and vectors are explicit `double` fields, never `FVector`.
 //
-// The keys follow the C++ input@1 spec, MB.D507 (decision 139). The generated module stays authoritative: the port
-// lead reports any difference once it is built. This file exports schemas only, as the generator does.
+// The keys follow the C++ input@1 spec, MB.D507 (decision 139), and input@2 adds a solved run's three gable settings
+// (journal decision 371). The generated module stays authoritative: the port lead reports any difference once it is
+// built. This file exports schemas only, as the generator does.
 import {z} from 'zod';
 
 /** The player's per-wall request, a PlateRun Stroke (journal F46), `Auto` first as the explicit unset value. */
@@ -71,7 +72,7 @@ export const FShellWireSolvedRunSchema = z.strictObject({
   maxHeightCm: z.number().optional(),
   facing: EGableFacingSchema.optional(),
   /**
-   * Whether the run stands apart from a gable stretch beside it. Each flagged run is its own stretch: `input@1` cannot
+   * Whether the run stands apart from a gable stretch beside it. Each flagged run is its own stretch: `input@2` cannot
    * say that several runs are one stretch standing apart, so an exporter that split such a stretch into several runs
    * would build several gables (journal decision 256, M1).
    */
@@ -102,7 +103,7 @@ export const FShellWireRingSchema = z.strictObject({
   sides: z.array(FShellWireSideSchema).optional(),
 });
 
-/** `building-shell/input@1`: the building as authored. `schemaVersion` is the int32 first field (decision 127). */
+/** `building-shell/input@2`: the building as authored. `schemaVersion` is the int32 first field (decision 127). */
 export const FBuildingShellInputSchema = z.strictObject({
   schemaVersion: z.number().optional(),
   frame: z.string().optional(),

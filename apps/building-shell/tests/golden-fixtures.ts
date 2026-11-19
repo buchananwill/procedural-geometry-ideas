@@ -23,7 +23,7 @@ import {
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
 import {withFileModelIndices} from '../src/wire/dump.ts';
 import {AdaptedInput, readInput, writeInput} from '../src/wire/input-adapter.ts';
-import type {BuildingShellInputV1} from '../src/wire/input-types.ts';
+import type {BuildingShellInputV2} from '../src/wire/input-types.ts';
 import {
   CAP_CHAIN_SEED, OFF_CENTRE_COURTYARD, F2_COURTYARDS, FULL_WINGS_PROBE, PINCH_SEEDS, RosterPitchName, UPPER_U_EDGE_CONTACT,
   courtyardJutFixtures, flushOverReflexFixture, gapFixture, nudgeFixtures, pitchEndFixtures, randomCourtyardFixtures, randomSplitCourtyardFixtures,
@@ -40,11 +40,11 @@ import {NamedFixture, shellFixture} from './test-builds.ts';
 import {ASYMMETRIC_L, rotatedSparse, scrambled} from './wire-round-trip-cases.ts';
 
 /**
- * A golden fixture read from an `input@1` document rather than written from a fixture (journal decision 161, finding
+ * A golden fixture read from an `input@2` document rather than written from a fixture (journal decision 161, finding
  * 3): the document as committed, and what `readInput` made of it, whose model indices and side slots its shell's
  * provenance is mapped back through (`withFileModelIndices`).
  */
-export interface GoldenFile { document: BuildingShellInputV1; read: AdaptedInput }
+export interface GoldenFile { document: BuildingShellInputV2; read: AdaptedInput }
 
 /**
  * What every golden fixture carries: the fixture it builds, the genus per component its pin expects, the manifest's
@@ -82,14 +82,14 @@ function residueGolden<K extends string>(fixture: ShellFixture, expectedGenus: G
  * A golden fixture read from a document (journal decision 161, finding 3), named `name`. The document must be one the
  * prototype's own reader accepts.
  */
-function fileGolden(name: string, document: BuildingShellInputV1, expectedGenus: GenusPerComponent): CleanGolden {
+function fileGolden(name: string, document: BuildingShellInputV2, expectedGenus: GenusPerComponent): CleanGolden {
   const read = readInput(JSON.parse(JSON.stringify(document)), name);
   if (!read.ok) throw new Error(`${name}: readInput refuses its document: ${read.errors.join('; ')}`);
   return {clean: true, fixture: read.fixture, expectedGenus, file: {document, read}};
 }
 
-/** A golden fixture's `input@1`: the document it was read from, or `writeInput` of its fixture. */
-export const goldenInput = (g: GoldenFixture): BuildingShellInputV1 => g.file?.document ?? writeInput(g.fixture);
+/** A golden fixture's `input@2`: the document it was read from, or `writeInput` of its fixture. */
+export const goldenInput = (g: GoldenFixture): BuildingShellInputV2 => g.file?.document ?? writeInput(g.fixture);
 
 /** A fixture renamed for the golden set, where its tests build it at several storey heights under one name. */
 const named = (f: ShellFixture, name: string): ShellFixture => ({...f, name});

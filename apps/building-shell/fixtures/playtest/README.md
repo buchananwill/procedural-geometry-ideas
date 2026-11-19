@@ -1,6 +1,6 @@
 # Playtest seeds
 
-Every `*.input.json` here is an `input@1` dump, named per solve as
+Every `*.input.json` here is an `input@2` dump, named per solve as
 `<dump basename>.<SolveIndex>.<Subject>.<Seed>.input.json`. The ingestion test,
 [playtest-ingest.test.ts](../../tests/playtest-ingest.test.ts), loads, validates and runs each one through every
 invariant. [wire-seeds.test.ts](../../tests/wire-seeds.test.ts) holds each seed to the code that wrote it.

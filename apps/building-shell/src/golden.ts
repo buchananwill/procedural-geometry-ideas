@@ -17,7 +17,7 @@ import type {ShellUnion} from './union.ts';
 import {readInput, writeInput} from './wire/input-adapter.ts';
 import type {AdaptedInput} from './wire/input-adapter.ts';
 import {WIRE_CORNER_SNAP_CM} from './wire/input-types.ts';
-import type {BuildingShellInputV1, WireSide} from './wire/input-types.ts';
+import type {BuildingShellInputV2, WireSide} from './wire/input-types.ts';
 
 /** A mesh's flat arrays, as `manifold-3d`'s `Mesh` carries them. */
 type MeshArrays = Pick<ShellMesh, 'positions' | 'tris' | 'faceIDs'>;
@@ -82,7 +82,7 @@ export const NotReplayableSchema = z.strictObject({cppReplayable: z.literal(fals
 export type Replayability = z.output<typeof ReplayableSchema> | z.output<typeof NotReplayableSchema>;
 
 /**
- * Journal decision 152, amended: whether a fixture's `input@1` is shown to replay in the C++, a conservative subset of
+ * Journal decision 152, amended: whether a fixture's `input@2` is shown to replay in the C++, a conservative subset of
  * what the C++ replay accepts, never that set exactly (journal decision 182). `true` means this prototype can show the
  * replay contains the file's runs; `false` means only that it cannot, not that the C++ refuses the file. The flag holds
  * when the document (as `writeInput` writes it, one run per side the side's whole length, which the C++ replay matches
@@ -173,10 +173,10 @@ export function isOneWholeRun({side, lengthCm}: SnappedSide): boolean {
 }
 
 /**
- * `cppReplayability` of an `input@1` document as written. It never throws on a malformed document (journal decision
+ * `cppReplayability` of an `input@2` document as written. It never throws on a malformed document (journal decision
  * 181, B1): the run shape is read only from a document `readInput` accepts, and a refused one gives its refusals alone.
  */
-export function cppReplayabilityOf(input: BuildingShellInputV1): Replayability {
+export function cppReplayabilityOf(input: BuildingShellInputV2): Replayability {
   const onLattice = (v: number): boolean => Math.abs(v - CPP_CELL_CM * Math.round(v / CPP_CELL_CM)) <= CPP_LATTICE_SLACK_CM;
   const reasons: string[] = [];
   if (!input.rings.every(r => r.corners.every(c => onLattice(c.x) && onLattice(c.y)))) reasons.push('corner off the Cell lattice');
@@ -290,7 +290,7 @@ const EntryBaseSchema = z.strictObject({fixture: z.string().min(1), expectedGenu
 const FilesSchema = z.strictObject({measuredGenus: GenusPerComponentSchema, shell: z.string(), union: z.string(), report: ShellReportSchema});
 
 /**
- * A replayable fixture names its `input@1` file (journal decision 152), whether it builds or throws (decision 161,
+ * A replayable fixture names its `input@2` file (journal decision 152), whether it builds or throws (decision 161,
  * finding 1), so the port can check whether its own build throws too.
  */
 const InputSchema = z.strictObject({input: z.string()});

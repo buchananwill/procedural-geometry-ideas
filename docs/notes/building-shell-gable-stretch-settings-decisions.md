@@ -91,7 +91,9 @@ Numbers are for citation. They are not an order of work.
 
 12. **`input@1` gains three optional fields on a run**: the maximum height in cm, the facing strategy, and
     whether the run stands apart. A file without them reads with decision 2's defaults, so every existing file
-    means what it meant.
+    means what it meant. **AMENDED 2026-11-19** (BSA.D371, the user's ruling): the three fields change the file's
+    keys, so the format is `input@2` and the prototype writes `schemaVersion` 2. It reads versions 1 and 2 alike, and
+    refuses any other version.
 13. **`limit` is not put on the wire yet**: it has one value. It goes on when a second limit policy exists.
 14. **`readInput(writeInput(f))` keeps all four settings of every gable stretch.** The editor's round trip then
     has one named exception left: `defaultDeg` on a Ring with all four sides listed.

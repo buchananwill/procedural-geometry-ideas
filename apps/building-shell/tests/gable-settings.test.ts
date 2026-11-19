@@ -13,7 +13,7 @@ import {RISE_FACING_STRATEGIES, RISE_MIN_CAP_CM, RisePiece, algorithmBBuildsGabl
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
 import {StoreyPlan, buildingOf, planStorey} from '../src/storey.ts';
 import {FACING_READINGS, WIRE_FACINGS, readInput, runSettings, writeInput} from '../src/wire/input-adapter.ts';
-import type {BuildingShellInputV1} from '../src/wire/input-types.ts';
+import type {BuildingShellInputV2} from '../src/wire/input-types.ts';
 import {RISE_ORACLE_TOL_CM, intervalTop, riseOracle} from './rise-oracle.ts';
 import {invariantViolations} from './shell-invariants.ts';
 import {memoBuilds, shellFixture} from './test-builds.ts';
@@ -225,7 +225,7 @@ describe('decisions 8 to 10: which neighbouring gable stretches merge', () => {
   // Decision 10 on the wire: the game splits one gabled side into several plate runs that agree, and they read as one.
   it('decision 10: a file whose gabled side is split into agreeing GableEnd runs reads as one gable side and builds one gable', async () => {
     const plain = shellFixture('GameSplitGable', [ring([0, 0, 1000, 500], 0, 1, 45, {S: {form: 'gable', deg: 45}})]);
-    const doc: BuildingShellInputV1 = writeInput(plain);
+    const doc: BuildingShellInputV2 = writeInput(plain);
     const [whole] = doc.rings[0].sides[0].runs;
     doc.rings[0].sides[0].runs = [[0, 300], [300, 650], [650, 1000]].map(([startCm, endCm]) => ({...whole, startCm, endCm}));
     const r = readInput(JSON.parse(JSON.stringify(doc)), 'GameSplitGable');

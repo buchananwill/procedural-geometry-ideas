@@ -1,4 +1,4 @@
-// `building-shell/input@1` to and from the prototype's Ring-authored `ShellFixture` (spec decisions 1 to 3 and 16;
+// `building-shell/input@2` to and from the prototype's Ring-authored `ShellFixture` (spec decisions 1 to 3 and 16;
 // journal decisions 124 to 128 and 136 to 143). Browser-safe: no Node globals.
 //
 // - Frame: none converted. A file's numbers are UE actor-local cm, and the prototype uses the same numbers and the same
@@ -34,7 +34,7 @@ import {DEFAULT_RISE_FACING, WallExtents, ringSideLines, storeyLoops, unionWallE
 import type {Rect} from '../roof/model.ts';
 import {snapCm} from '../weld.ts';
 import {
-  BuildingShellInputV1, INPUT_FRAME, INPUT_SCHEMA_VERSION, RING_CORNERS, RefusedInput, WIRE_CORNER_SNAP_CM,
+  BuildingShellInputV2, INPUT_FRAME, INPUT_SCHEMA_VERSION, RING_CORNERS, RefusedInput, WIRE_CORNER_SNAP_CM,
   WIRE_GABLE_ONLY_DEG, WIRE_MAX_PITCH_DEG, WIRE_MIN_PITCH_DEG, WireFacing, WireProvenance, WireRequest, WireRing, WireRun,
   WireSide, WireSolvedForm, WireVec2, refineInput,
 } from './input-types.ts';
@@ -58,7 +58,7 @@ export interface InputReport { flags: string[]; info: string[]; maxCornerDriftCm
 export interface AdaptedInput {
   ok: true;
   fixture: ShellFixture;
-  input: BuildingShellInputV1;
+  input: BuildingShellInputV2;
   report: InputReport;
   modelIndices: number[];
   sideSlots: SideSlots[];
@@ -131,7 +131,7 @@ export type FacingReadings = typeof FACING_READINGS;
  */
 export const WIRE_FACINGS: {readonly [F in keyof FacingReadings as FacingReadings[F]]: F} = {centreLine: 'CentreLine', whole: 'Whole', split: 'Split'} satisfies Record<RiseFacing, WireFacing>;
 
-/** The three settings of a gable run `input@1` carries (per-stretch gable settings decisions 12 and 13: not `limit`). */
+/** The three settings of a gable run `input@2` carries (per-stretch gable settings decisions 12 and 13: not `limit`). */
 export type WiredSettings = Pick<SideRun, 'maxHeight' | 'facing' | 'apart'>;
 
 /** The same three settings as a wire run spells them. */
@@ -346,7 +346,7 @@ function runRefusals(at: string, j: number, side: WireSide, length: number | nul
 }
 
 /** The refusals that need no fixture: subject, indices, corners, shape, wall height and runs, one line each. */
-function inputRefusals(input: BuildingShellInputV1, snapped: SnappedCorners[]): string[] {
+function inputRefusals(input: BuildingShellInputV2, snapped: SnappedCorners[]): string[] {
   const out: string[] = [];
   // Decision 149: the empty-subject refusal reads provenance's subject, never the file name.
   if (!input.provenance.subject.trim()) out.push('the dump has an empty subject: a fixture needs a name (journal decision 143)');
@@ -383,7 +383,7 @@ function inputRefusals(input: BuildingShellInputV1, snapped: SnappedCorners[]): 
 }
 
 /** Journal decision 126: a file whose model-index order and ring (root) order disagree is flagged, not refused. */
-function orderFlags(input: BuildingShellInputV1): string[] {
+function orderFlags(input: BuildingShellInputV2): string[] {
   const byModel = [...input.rings].sort((a, b) => a.modelIndex - b.modelIndex).map(r => r.ringIndex);
   const byRoot = [...input.rings].sort((a, b) => a.ringIndex - b.ringIndex).map(r => r.ringIndex);
   if (byModel.join(',') === byRoot.join(',')) return [];
@@ -517,8 +517,9 @@ function sideInfo(at: string, sides: ReadSide[]): string[] {
 }
 
 /**
- * Reads one parsed JSON value as `input@1`: the fixture named `name` it builds, or every reason it is refused. A dump
- * passes its file stem as `name`; its subject is read from its provenance (decision 149).
+ * Reads one parsed JSON value as `input@2`: the fixture named `name` it builds, or every reason it is refused. A dump
+ * passes its file stem as `name`; its subject is read from its provenance (decision 149). A version-1 file is read
+ * alike (journal decision 371).
  */
 export function readInput(json: unknown, name: string): ReadInputResult {
   const refined = refineInput(json);
@@ -597,7 +598,7 @@ function wireSide(ring: FixtureRing, side: RingSide): WireSide {
 }
 
 /**
- * A fixture as `input@1`, every field written in the C++ exporter's shape, but with exactly one run per side, the
+ * A fixture as `input@2`, every field written in the C++ exporter's shape, but with exactly one run per side, the
  * side's whole length from 0, with no round-off (journal decision 167, finding 1), except a side with authored runs,
  * which writes them and the stretches between them (`wireSide`, gable rise decision 16). The C++ exporter may write several
  * runs per side, with gaps between them and double round-off at their ends, which `readInput` reads by spec 16's snap
@@ -605,7 +606,7 @@ function wireSide(ring: FixtureRing, side: RingSide): WireSide {
  * (x0,y1), positive in signed area, so side 0 is y = y0 (decision 126). The fixture's ring index is both the ring index
  * and the model index. No Ring overrides its wall height.
  */
-export function writeInput(f: ShellFixture, provenance: WireProvenance = prototypeProvenance(f.name)): BuildingShellInputV1 {
+export function writeInput(f: ShellFixture, provenance: WireProvenance = prototypeProvenance(f.name)): BuildingShellInputV2 {
   return {
     schemaVersion: INPUT_SCHEMA_VERSION,
     frame: INPUT_FRAME,

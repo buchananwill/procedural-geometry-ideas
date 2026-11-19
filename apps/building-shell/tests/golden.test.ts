@@ -17,7 +17,7 @@ import {
 import {BuildingShell, buildShellDetailed} from '../src/shell.ts';
 import {withFileModelIndices} from '../src/wire/dump.ts';
 import {readInput, writeInput} from '../src/wire/input-adapter.ts';
-import type {BuildingShellInputV1, WireRun, WireVec2} from '../src/wire/input-types.ts';
+import type {BuildingShellInputV2, WireRun, WireVec2} from '../src/wire/input-types.ts';
 import {planStorey, storeyForms} from '../src/storey.ts';
 import {
   GOLDEN_FIXTURES, MODEL_ORDER_CONFLICTS, MODEL_ORDER_ORACLES, RESIDUE_CLASSES, RING_DROP_ORACLES, RULE_ORACLES, UNMOVED_BY_FILE_ORDER, fileReversedName,
@@ -129,7 +129,7 @@ describe("the golden additions: decisions 156's F3 and 161's rule oracles, and 1
   // Decision 161, finding 3: the committed shell names the document's own Rings and sides, not the fixture's positions or
   // compass order. Ring 0 of the L is model index 7, written from its corner 1, so its W gable (compass 3) is its side 2.
   it("AsymmetricLScrambled: its document starts each Ring at another corner under sparse model indices, and its shell names the file's own sides", () => {
-    const doc = JSON.parse(committed('AsymmetricLScrambled.input.json')) as BuildingShellInputV1;
+    const doc = JSON.parse(committed('AsymmetricLScrambled.input.json')) as BuildingShellInputV2;
     expect(doc.rings.map(r => [r.ringIndex, r.modelIndex, r.corners[0]])).toEqual([[0, 7, {x: 1000, y: 0}], [1, 20, {x: 1000, y: 800}]]);
     const shell = JSON.parse(committed('AsymmetricLScrambled.json')) as BuildingShell;
     expect(shell.faces.filter(x => x.tag.kind === 'Gable').map(x => x.sources)).toEqual([[{ringModelIndex: 7, side: 2}]]);
@@ -154,7 +154,7 @@ describe("the golden additions: decisions 156's F3 and 161's rule oracles, and 1
   // manifest report and shell file both name the dropped Ring.
   it.each(RING_DROP_ORACLES.map(g => [g.fixture.name, g] as const))('%s: a clean, replayable oracle whose input keeps the Ring its report drops', (name, g) => {
     expect(entry(name)).toMatchObject({clean: true, cppReplayable: true, violations: [], input: `${name}.input.json`, report: {droppedRings: [1]}});
-    const doc = JSON.parse(committed(`${name}.input.json`)) as BuildingShellInputV1;
+    const doc = JSON.parse(committed(`${name}.input.json`)) as BuildingShellInputV2;
     expect(doc.rings).toHaveLength(g.fixture.rings.length);
     expect((JSON.parse(committed(`${name}.json`)) as BuildingShell).report.droppedRings).toEqual([1]);
   });
@@ -262,7 +262,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
    * The rule restated: every reason a fixture's input is not replayable, in the rule's order. The reader's refusals
    * stand alone: the run shape is read only when it accepts (decision 181, B1).
    */
-  function reasons(w: BuildingShellInputV1): string[] {
+  function reasons(w: BuildingShellInputV2): string[] {
     const on = (v: number): boolean => Math.abs(v - 50 * Math.round(v / 50)) <= 1e-6;
     const refusals = readBack(w);
     return [
@@ -280,7 +280,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
    * restated from the pipeline's own derivation of each storey's union walls, journal decision 220's rises included, and
    * its covered rises (journal decision 243, rule 3).
    */
-  function rises(w: BuildingShellInputV1): string[] {
+  function rises(w: BuildingShellInputV2): string[] {
     const r = readInput(JSON.parse(JSON.stringify(w)), 'rises');
     if (!r.ok) return [];
     // Journal decisions 222 (L1) and 224: only a PlanRefusal falls back, to the per-extent derivation, whose own refusal
@@ -306,7 +306,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
    * Side `j` carries exactly one run, from 0 to the length between its corners snapped to the 1/1024 cm grid, each end
    * within the wire's 1e-6 cm slack.
    */
-  function runShape(w: BuildingShellInputV1): string[] {
+  function runShape(w: BuildingShellInputV2): string[] {
     const snap = (v: number): number => Math.round(v * 1024) / 1024;
     const oneWholeRun = (corners: readonly WireVec2[], j: number, runs: readonly WireRun[]): boolean => {
       const a = corners[j], b = corners[(j + 1) % corners.length];
@@ -317,7 +317,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
   }
 
   /** Decision 158, 2's condition: the prototype's own reader accepts the written file, or each refusal is a reason. */
-  function readBack(w: BuildingShellInputV1): string[] {
+  function readBack(w: BuildingShellInputV2): string[] {
     const r = readInput(JSON.parse(JSON.stringify(w)), 'readBack');
     return r.ok ? [] : r.errors.map(x => `readInput refuses it: ${x}`);
   }
@@ -357,7 +357,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
   const notWhole: Replayability = {cppReplayable: false, reasons: [NOT_ONE_WHOLE_RUN]};
 
   /** The 500 by 400 box hipped at 45°, as `writeInput` writes it, its side 0 (S) holding `runs` as written. */
-  const withSide0 = (runs: readonly RunTuple[]): BuildingShellInputV1 => {
+  const withSide0 = (runs: readonly RunTuple[]): BuildingShellInputV2 => {
     const w = writeInput(shellFixture('Box', [ring([0, 0, 500, 400], 0, 1, 45)]));
     const [whole] = w.rings[0].sides[0].runs;
     w.rings[0].sides[0].runs = runs.map(([startCm, endCm]) => ({...whole, startCm, endCm}));
@@ -405,7 +405,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
   // 9e-7 cm off the grid, inward at both ends, so its length as written falls 1.8e-6 cm short of its snapped 500, beyond
   // the slack. A run ending at the snapped length is one whole run; one ending at the length as written is not.
   it('measures a side against its snapped length, not its corners as written (decision 181, N1)', () => {
-    const offGrid = (runs: readonly RunTuple[]): BuildingShellInputV1 => {
+    const offGrid = (runs: readonly RunTuple[]): BuildingShellInputV2 => {
       const w = withSide0(runs);
       const [c0, c1] = w.rings[0].corners;
       c0.x = 9e-7;
