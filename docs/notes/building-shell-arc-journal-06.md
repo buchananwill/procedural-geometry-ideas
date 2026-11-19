@@ -229,6 +229,9 @@ session 3's own.
 - **Building-shell's viewer imports from `tests/` in six places** (BSA.F122): `GOLDEN_FIXTURES` in `viewer/main.ts`, the
   pin table, residue pins and robustness fixtures in `viewer/pinned-cases.ts`, a type in `viewer/defect-sources.ts`. The
   C++ port does not take the viewer, so it is not fixed in this arc's close-out.
+1. **The handoff was sent to the Piste Perfect session pisteperfect-5-7-aa on 2026-11-19, to read at 62f9121.** It is
+   not the session that acknowledged port-ready (pisteperfect-5-7-4f), so the message asks it to pass the handoff on if
+   it does not lead the port. No acknowledgement yet.
 
 ## Decisions
 
