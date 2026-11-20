@@ -14,7 +14,7 @@ import {storeyForms} from './storey.ts';
 import type {RawPart, StoreyForms} from './storey.ts';
 import type {FaceTag, PartlessTag, Plane3} from './tags.ts';
 import type {ShellUnion} from './union.ts';
-import {readInput, writeInput} from './wire/input-adapter.ts';
+import {readInput, snapRunSpans, writeInput} from './wire/input-adapter.ts';
 import type {AdaptedInput} from './wire/input-adapter.ts';
 import {WIRE_CORNER_SNAP_CM} from './wire/input-types.ts';
 import type {BuildingShellInputV2, WireSide} from './wire/input-types.ts';
@@ -80,6 +80,14 @@ export const NotReplayableSchema = z.strictObject({cppReplayable: z.literal(fals
 
 /** Whether the C++ can replay a fixture's input (journal decision 152, amended), and every reason it cannot. */
 export type Replayability = z.output<typeof ReplayableSchema> | z.output<typeof NotReplayableSchema>;
+
+/** A fixture a C++ port that builds rises is shown to replay (BSA.D374). */
+export const RiseReplayableSchema = z.strictObject({riseReplayable: z.literal(true)});
+/** A fixture a C++ port that builds rises is not shown to replay, and every reason, one string each (BSA.D374). */
+export const NotRiseReplayableSchema = z.strictObject({riseReplayable: z.literal(false), riseReasons: z.array(z.string().min(1)).min(1)});
+
+/** Whether a C++ port that builds rises is shown to replay a fixture's input (BSA.D374), and every reason it is not. */
+export type RiseReplayability = z.output<typeof RiseReplayableSchema> | z.output<typeof NotRiseReplayableSchema>;
 
 /**
  * Journal decision 152, amended: whether a fixture's `input@2` is shown to replay in the C++, a conservative subset of
@@ -172,26 +180,92 @@ export function isOneWholeRun({side, lengthCm}: SnappedSide): boolean {
   return Math.abs(run.startCm) <= WIRE_CORNER_SNAP_CM && Math.abs(run.endCm - lengthCm) <= WIRE_CORNER_SNAP_CM;
 }
 
+/** Whether `v` lies on the C++ replay's 50 cm Cell lattice, within `CPP_LATTICE_SLACK_CM` (journal decision 152). */
+const onCellLattice = (v: number): boolean => Math.abs(v - CPP_CELL_CM * Math.round(v / CPP_CELL_CM)) <= CPP_LATTICE_SLACK_CM;
+
+/**
+ * Journal decision 152's conditions 1 to 6, shared by `cppReplayabilityOf` and `riseReplayabilityOf`: every reason the
+ * document fails one, in that order, and `readInput`'s reading of it, absent where it refuses the document (its
+ * refusals are then among the reasons, one each).
+ */
+function documentReasons(input: BuildingShellInputV2, name: string): {reasons: string[]; read?: AdaptedInput} {
+  const reasons: string[] = [];
+  if (!input.rings.every(r => r.corners.every(c => onCellLattice(c.x) && onCellLattice(c.y)))) reasons.push('corner off the Cell lattice');
+  if (!input.rings.every((r, i) => r.ringIndex === i)) reasons.push('ringIndex not its array position');
+  if (input.cellSizeCm !== CPP_CELL_CM) reasons.push(`cellSize not ${CPP_CELL_CM}`);
+  if (!onCellLattice(input.storeyHeightCm)) reasons.push('storey height not a whole number of Cells');
+  if (!input.rings.every(r => r.baseStorey + r.storeys <= CPP_MAX_STOREY)) reasons.push(`a Ring reaching past storey ${CPP_MAX_STOREY}`);
+  // Read through JSON, as a file is: `readInput` never sees the writer's own objects.
+  const read = readInput(JSON.parse(JSON.stringify(input)), name);
+  if (!read.ok) return {reasons: [...reasons, ...readInputRefusals(read.errors)]};
+  return {reasons, read};
+}
+
 /**
  * `cppReplayability` of an `input@2` document as written. It never throws on a malformed document (journal decision
  * 181, B1): the run shape is read only from a document `readInput` accepts, and a refused one gives its refusals alone.
  */
 export function cppReplayabilityOf(input: BuildingShellInputV2): Replayability {
-  const onLattice = (v: number): boolean => Math.abs(v - CPP_CELL_CM * Math.round(v / CPP_CELL_CM)) <= CPP_LATTICE_SLACK_CM;
-  const reasons: string[] = [];
-  if (!input.rings.every(r => r.corners.every(c => onLattice(c.x) && onLattice(c.y)))) reasons.push('corner off the Cell lattice');
-  if (!input.rings.every((r, i) => r.ringIndex === i)) reasons.push('ringIndex not its array position');
-  if (input.cellSizeCm !== CPP_CELL_CM) reasons.push(`cellSize not ${CPP_CELL_CM}`);
-  if (!onLattice(input.storeyHeightCm)) reasons.push('storey height not a whole number of Cells');
-  if (!input.rings.every(r => r.baseStorey + r.storeys <= CPP_MAX_STOREY)) reasons.push(`a Ring reaching past storey ${CPP_MAX_STOREY}`);
-  // Read through JSON, as a file is: `readInput` never sees the writer's own objects.
-  const read = readInput(JSON.parse(JSON.stringify(input)), 'cppReplayability');
-  if (!read.ok) reasons.push(...readInputRefusals(read.errors));
-  else {
+  const {reasons, read} = documentReasons(input, 'cppReplayability');
+  if (read) {
     if (!snappedSides(read).every(isOneWholeRun)) reasons.push(NOT_ONE_WHOLE_RUN);
     if (buildsARise(read.fixture)) reasons.push(BUILDS_A_RISE);
   }
   return reasons.length ? {cppReplayable: false, reasons} : {cppReplayable: true};
+}
+
+/** BSA.D374: the reason `riseReplayability` gives for a document with a side its runs do not tile. */
+export const RUNS_NOT_TILING = 'a side whose runs do not tile it from 0 to its length';
+
+/** BSA.D374: the reason `riseReplayability` gives for a document with a run end off the Cell lattice. */
+export const RUN_END_OFF_LATTICE = 'a run end off the Cell lattice';
+
+/**
+ * BSA.D374: whether a side's runs, after spec 16's snap (`snapRunSpans`), tile it from 0 to its snapped length: at least
+ * one run, the first starting at 0, each later one at the previous run's end, the last ending at the length, each end
+ * and junction within `WIRE_CORNER_SNAP_CM`. One whole run tiles its side (`isOneWholeRun`).
+ */
+export function tilesItsSide({side, lengthCm}: SnappedSide): boolean {
+  if (!side.runs.length) return false;
+  const spans = snapRunSpans(side.runs, lengthCm);
+  const within = (v: number, at: number): boolean => Math.abs(v - at) <= WIRE_CORNER_SNAP_CM;
+  return spans.every((s, k) => within(s.start, k === 0 ? 0 : spans[k - 1].end)) && within(spans[spans.length - 1].end, lengthCm);
+}
+
+/**
+ * BSA.D374: whether every run end of a side, after spec 16's snap, lies on the 50 cm Cell lattice within
+ * `CPP_LATTICE_SLACK_CM`, as the corners must: the C++ plate runs are whole Cells (journal decision 152), so a stretch
+ * ending mid-Cell is a file the game never writes. A run's ends are measured from the side's first corner, which lies on
+ * the lattice wherever condition 1 holds.
+ */
+export function runEndsOnLattice({side, lengthCm}: SnappedSide): boolean {
+  return snapRunSpans(side.runs, lengthCm).every(s => onCellLattice(s.start) && onCellLattice(s.end));
+}
+
+/**
+ * BSA.D374: whether a fixture's `input@2` is shown to replay by a C++ port that builds rises, claimed bands and
+ * per-stretch settings (the port's node 13): a conservative subset, as `cppReplayability` is (journal decision 182).
+ * True exactly when journal decision 152's conditions 1 to 6 hold, every side's runs tile it (`tilesItsSide`), and every
+ * run end lies on the Cell lattice (`runEndsOnLattice`). `BUILDS_A_RISE` is not one of its conditions. Every fixture
+ * `cppReplayability` replays, this replays too: one whole run tiles its side, and its ends are corners on the lattice.
+ * The flag rests on one reading of the C++ replay (BSA.D374): each document run is one stretch, and a side's stretches
+ * are its document runs, never its plate runs.
+ */
+export const riseReplayability = (f: ShellFixture): RiseReplayability => riseReplayabilityOf(writeInput(f));
+
+/**
+ * `riseReplayability` of an `input@2` document as written: every reason, in that order, as `cppReplayabilityOf` gives
+ * them. It never throws on a malformed document (journal decision 181, B1): the run conditions are read only from a
+ * document `readInput` accepts, and a refused one gives its refusals alone.
+ */
+export function riseReplayabilityOf(input: BuildingShellInputV2): RiseReplayability {
+  const {reasons, read} = documentReasons(input, 'riseReplayability');
+  if (read) {
+    const sides = snappedSides(read);
+    if (!sides.every(tilesItsSide)) reasons.push(RUNS_NOT_TILING);
+    if (!sides.every(runEndsOnLattice)) reasons.push(RUN_END_OFF_LATTICE);
+  }
+  return reasons.length ? {riseReplayable: false, riseReasons: reasons} : {riseReplayable: true};
 }
 
 /** Spec decision 33's `ShellReport`, as the manifest pins it, checked against the type below. */
@@ -291,9 +365,24 @@ const FilesSchema = z.strictObject({measuredGenus: GenusPerComponentSchema, shel
 
 /**
  * A replayable fixture names its `input@2` file (journal decision 152), whether it builds or throws (decision 161,
- * finding 1), so the port can check whether its own build throws too.
+ * finding 1), so the port can check whether its own build throws too. BSA.D374: an entry names it where either flag
+ * holds.
  */
 const InputSchema = z.strictObject({input: z.string()});
+
+/**
+ * BSA.D374: the three replay states an entry can be in, each with its reasons and its input where it ships one. Every
+ * `cppReplayable` fixture is `riseReplayable`, so no state pairs the first true with the second false.
+ * - both flags true, with its input;
+ * - only `riseReplayable`, with `cppReplayable`'s reasons and its input;
+ * - neither, with both flags' reasons and no input.
+ */
+const BothReplayableSchema = ReplayableSchema.extend(RiseReplayableSchema.shape).extend(InputSchema.shape);
+const RiseOnlySchema = NotReplayableSchema.extend(RiseReplayableSchema.shape).extend(InputSchema.shape);
+const NeitherReplayableSchema = NotReplayableSchema.extend(NotRiseReplayableSchema.shape);
+
+/** One manifest entry's replay fields: its two flags, their reasons, and its input where either flag holds (BSA.D374). */
+export type ReplayFields = z.output<typeof BothReplayableSchema> | z.output<typeof RiseOnlySchema> | z.output<typeof NeitherReplayableSchema>;
 
 /**
  * Journal decision 156, F4: every entry says whether its fixture is clean, so a port reading a shell alone cannot take a
@@ -311,17 +400,20 @@ const DefectSchema = z.strictObject({clean: z.literal(false), ...ResidueClassSch
 const RefusedSchema = z.strictObject({clean: z.literal(false), ...ResidueClassSchema.shape, error: z.string().min(1)});
 
 /**
- * Journal decisions 129, 152, 155 (B10, N5), 156 (F4) and 161 (finding 1): one manifest entry, built on its
- * replayability, as a union of its files and outcome, clean or defective, or its error. Every replayable entry names its
- * input, a throwing one included.
+ * Journal decisions 129, 152, 155 (B10, N5), 156 (F4) and 161 (finding 1), and BSA.D374: one manifest entry, built on
+ * its replay state, as a union of its files and outcome, clean or defective, or its error. Every entry either flag
+ * replays names its input, a throwing one included.
  */
 export const GoldenEntrySchema = z.union([
-  EntryBaseSchema.extend(ReplayableSchema.shape).extend(FilesSchema.shape).extend(InputSchema.shape).extend(CleanSchema.shape),
-  EntryBaseSchema.extend(ReplayableSchema.shape).extend(FilesSchema.shape).extend(InputSchema.shape).extend(DefectSchema.shape),
-  EntryBaseSchema.extend(NotReplayableSchema.shape).extend(FilesSchema.shape).extend(CleanSchema.shape),
-  EntryBaseSchema.extend(NotReplayableSchema.shape).extend(FilesSchema.shape).extend(DefectSchema.shape),
-  EntryBaseSchema.extend(ReplayableSchema.shape).extend(InputSchema.shape).extend(RefusedSchema.shape),
-  EntryBaseSchema.extend(NotReplayableSchema.shape).extend(RefusedSchema.shape),
+  EntryBaseSchema.extend(BothReplayableSchema.shape).extend(FilesSchema.shape).extend(CleanSchema.shape),
+  EntryBaseSchema.extend(BothReplayableSchema.shape).extend(FilesSchema.shape).extend(DefectSchema.shape),
+  EntryBaseSchema.extend(BothReplayableSchema.shape).extend(RefusedSchema.shape),
+  EntryBaseSchema.extend(RiseOnlySchema.shape).extend(FilesSchema.shape).extend(CleanSchema.shape),
+  EntryBaseSchema.extend(RiseOnlySchema.shape).extend(FilesSchema.shape).extend(DefectSchema.shape),
+  EntryBaseSchema.extend(RiseOnlySchema.shape).extend(RefusedSchema.shape),
+  EntryBaseSchema.extend(NeitherReplayableSchema.shape).extend(FilesSchema.shape).extend(CleanSchema.shape),
+  EntryBaseSchema.extend(NeitherReplayableSchema.shape).extend(FilesSchema.shape).extend(DefectSchema.shape),
+  EntryBaseSchema.extend(NeitherReplayableSchema.shape).extend(RefusedSchema.shape),
 ]);
 
 export type GoldenEntry = z.output<typeof GoldenEntrySchema>;

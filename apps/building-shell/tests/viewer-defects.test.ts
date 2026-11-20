@@ -115,10 +115,11 @@ describe('where a defect case is loaded from (WP-V3)', () => {
       const drawn = g && !g.clean && (LISTED.includes(g.fixture) || PINNED_CASES.filter(p => p.pins.some(q => q.outcome === g.pin)).length === 1);
       expect(c.source.kind !== 'none', c.name).toBe(Boolean(drawn));
     }
-    // The Cheek class's representative: the golden set ships no input for it (it builds a gable rise), so it is drawn as its pinned case.
+    // The Cheek class's representative builds a gable rise, so it is not cppReplayable; BSA.D374 makes it riseReplayable,
+    // so the golden set ships its input and the case is read from that file, no longer drawn as its pinned case.
     const cheek = named('SplitCourt1Seed1h250');
-    expect(cheek.input).toBeUndefined();
-    expect(cheek.source.kind === 'pinned' && cheek.source.pinned.key).toBe('s1h250/SplitCourt1');
+    expect(cheek.input).toBe('SplitCourt1Seed1h250.input.json');
+    expect(cheek.source).toEqual({kind: 'file', input: 'SplitCourt1Seed1h250.input.json'});
   });
 
   it('builds a golden that is a listed fixture from that fixture, and a golden two pinned cases claim from neither', () => {
@@ -138,7 +139,7 @@ describe('where a defect case is loaded from (WP-V3)', () => {
       shell: [], holed: [], refusals: [], rises: [], gableSettings: [], conflicts: [], port: [], research: [], defects, goldens: [], playtest: [], pinned: [], facts: {},
     }).flatMap(g => g.entries);
     const listed = entries(cases);
-    expect(listed.find(e => e.value === 'SplitCourt1Seed1h250')).toEqual({value: 'SplitCourt1Seed1h250', label: 'SplitCourt1Seed1h250: algorithm-B Cheek (built from pinned case s1h250/SplitCourt1)'});
+    expect(listed.find(e => e.value === 'SplitCourt1Seed1h250')).toEqual({value: 'SplitCourt1Seed1h250', label: 'SplitCourt1Seed1h250: algorithm-B Cheek (read from golden/SplitCourt1Seed1h250.input.json)'});
     for (const c of cases) expect(listed.find(e => e.value === c.name)?.label, c.name).toContain(defectSourceText(c));
     const unloadable: DefectCase = {...named('GapAligned1'), source: {kind: 'none'}};
     const [e] = entries([unloadable]);

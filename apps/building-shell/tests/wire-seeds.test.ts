@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {fixtureByName} from '../src/fixture.ts';
-import {NOT_ONE_WHOLE_RUN, cppReplayabilityOf} from '../src/golden.ts';
+import {NOT_ONE_WHOLE_RUN, RUNS_NOT_TILING, RUN_END_OFF_LATTICE, cppReplayabilityOf, riseReplayabilityOf} from '../src/golden.ts';
 import {buildShell} from '../src/shell.ts';
 import {writeOutput} from '../src/wire/canonical-output-schema.ts';
 import {INPUT_SUFFIX, OUTPUT_SUFFIX, PROTOTYPE_ENGINE} from '../src/wire/dump.ts';
@@ -80,5 +80,11 @@ describe(`the hand-edited seed ${MULTI_RUN_SEED}`, () => {
   // Decision 179, finding 1: a multi-run side is never C++-replayable, so the seed never joins the golden set.
   it('is not C++-replayable, by the run-shape reason alone', () => {
     expect(cppReplayabilityOf(doc())).toEqual({cppReplayable: false, reasons: [NOT_ONE_WHOLE_RUN]});
+  });
+
+  // BSA.D374: nor rise-replayable. Its S side's gap leaves the side untiled, and its N side's sliver ends 1.5e-6 cm past
+  // 0, off the Cell lattice.
+  it('is not rise-replayable: its gap leaves a side untiled, and its sliver ends off the Cell lattice', () => {
+    expect(riseReplayabilityOf(doc())).toEqual({riseReplayable: false, riseReasons: [RUNS_NOT_TILING, RUN_END_OFF_LATTICE]});
   });
 });

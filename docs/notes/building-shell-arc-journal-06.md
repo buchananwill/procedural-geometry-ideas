@@ -9,8 +9,10 @@ record_of: ["./building-shell-gable-rise-proposal.md", "./building-shell-viewer-
 
 # Building shell arc: session 6 journal
 
-**This is the head of the thread**, continuing [session 5](./building-shell-arc-journal-05.md). Decisions continue at
-349 and findings at F116, cited project-wide as BSA.D349 and BSA.F116.
+**Superseded as head by [session 7](./building-shell-arc-journal-07.md),** closed at a new conversation, opened on the
+C++ port's request for the gable-rise inputs on 2026-11-20 with decision 373 and finding F122. Continues [session
+5](./building-shell-arc-journal-05.md). Decisions continue at 349 and findings at F116, cited project-wide as BSA.D349
+and BSA.F116.
 
 ## Reading order for a fresh context
 
