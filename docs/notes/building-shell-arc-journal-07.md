@@ -96,12 +96,9 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 
 ## 4. Next work
 
-**As at 2026-11-20: BSA.D374's build is committed on `feature/skeleton-holes` (BSA.D376), unpushed.**
-1. **Reply to pisteperfect-5-7-aa** with the commit hash, the 40 inputs and `MidWallRise`'s reason, the replay reading
-   BSA.D374 rests on (each document run one stretch, a plate run spanning several taking each overlap), the manifest's
-   new key order, and the user's ruling on the rise limits (BSA.D375).
-2. **Await the port lead's answer on the replay reading.** If node 13 replays by containment alone, BSA.D374 is
-   re-ruled.
+**As at 2026-11-20: the port's request is closed (BSA.D374 to BSA.D376, BSA.F125).** The rise inputs are at `8687136` on
+`feature/skeleton-holes`, unpushed, and the port confirmed the replay reading. Nothing is owed to the port until it
+reports a replay mismatch from node 13's spec.
 
 Carried from session 6, unchanged: pushing, when the user says; the flat rule on single-loop steps as its own unit on a
 branch cut from `main` (BSA.D349); and session 6's list of items left for the user.
@@ -299,3 +296,12 @@ session 3's own.
     input file.
   - The M1 test needed no code: each authored run of every golden is one wire run with its own bounds, form, pitch and
     settings.
+- **F125. The port confirms the replay reading BSA.D374 rests on, so the flag stands as ruled.** (pisteperfect-5-7-aa,
+  the port's MITR arc lead, by message on 2026-11-20 (its MITR.D69))
+  - Node 13 takes a side's stretches from its document runs, never from its plate runs, and a plate run spanning several
+    document runs takes each overlap. The C++ reader today collapses a side to one agreed run; node 13 replaces that
+    half.
+  - Node 13's evidence is the 40 inputs at `8687136`; the port records `MidWallRise` as excluded by the flag and amends
+    its count to 40.
+  - BSA.D375 closes the port's open item on the rise-limit defaults. The port will message before anything is re-ruled
+    if node 13's spec finds a replay mismatch.
