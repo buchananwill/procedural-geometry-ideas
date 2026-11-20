@@ -208,6 +208,9 @@ session 3's own.
 1. **The handoff was sent to the Piste Perfect session pisteperfect-5-7-aa on 2026-11-19, to read at 62f9121.** It is
    not the session that acknowledged port-ready (pisteperfect-5-7-4f), so the message asks it to pass the handoff on if
    it does not lead the port. No acknowledgement yet.
+2. **The reply to pisteperfect-5-7-aa was sent on 2026-11-20, naming 8687136.** It asks the port lead to confirm the
+   replay reading BSA.D374 rests on; no answer yet. The scratch folders `experiments/rise-export/` and
+   `experiments/rise-export-review/` are untracked, as session 6's are.
 
 ## Decisions
 
