@@ -96,9 +96,9 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 
 ## 4. Next work
 
-**As at 2026-11-20: the port's request is closed (BSA.D374 to BSA.D376, BSA.F125).** The rise inputs are at `8687136` on
-`feature/skeleton-holes`, unpushed, and the port confirmed the replay reading. Nothing is owed to the port until it
-reports a replay mismatch from node 13's spec.
+**As at 2026-11-21: both of the port's export requests are closed and accepted.** The rise inputs are at `8687136`
+(BSA.D374 to BSA.D376, BSA.F125), and the holed fixtures as JSON at `4163ee6` (BSA.D377, BSA.D378, BSA.F126). Both are
+on `feature/skeleton-holes`, unpushed. Nothing is owed to the port until it reports a mismatch.
 
 Carried from session 6, unchanged: pushing, when the user says; the flat rule on single-loop steps as its own unit on a
 branch cut from `main` (BSA.D349); and session 6's list of items left for the user.
@@ -338,3 +338,7 @@ session 3's own.
     its count to 40.
   - BSA.D375 closes the port's open item on the rise-limit defaults. The port will message before anything is re-ruled
     if node 13's spec finds a replay mismatch.
+- **F126. The port accepts the holed-fixture export at 4163ee6 as exactly what its node 5b needs, and vendors the file
+  verbatim from that commit.** (pisteperfect-5-7-aa, the port's MITR arc lead, by message on 2026-11-21 (its MITR.F25))
+  Its spec's sidecar decision now points at the file. It will message before asking for any change if 5b's loader finds
+  a mismatch.
