@@ -208,6 +208,9 @@ session 3's own.
 2. **The reply to pisteperfect-5-7-aa was sent on 2026-11-20, naming 8687136.** It asks the port lead to confirm the
    replay reading BSA.D374 rests on; no answer yet. The scratch folders `experiments/rise-export/` and
    `experiments/rise-export-review/` are untracked, as session 6's are.
+3. **The project CLAUDE.md's per-package test command is wrong** (the BSA.D377 implementer, 2026-11-21):
+   `pnpm --filter @proc-geo/core test -- --testPathPatterns=...` forwards the `--` to Jest, which then matches no tests;
+   drop the `--`. Not edited by the lead, since CLAUDE.md is the user's.
 
 ## Decisions
 
@@ -268,6 +271,36 @@ session 3's own.
   - **Info accepted as correct:** `input` sits after the flags in every manifest entry, which the port is told; only the
     lattice condition can fail on a `writeInput` document; `SplitCourt1Seed1h250` ships its input as a Cheek residue, as
     `ApexEdge5` does; the M1 test restates gable rise decision 16's pitch rule as its spec.
+- **377. The 21 holed skeleton fixtures are exported as one JSON file of plain data, held byte-exact by a drift test in
+  core's suite** (the lead, 2026-11-21, on the request of the port's MITR arc lead, pisteperfect-5-7-aa, for its node
+  5b; its MITR.D70).
+  - **The file is `packages/test-fixtures/data/holed-fixtures.json`,** with `schema: "proc-geo/holed-fixtures@1"`, then
+    `fixtures`, an object keyed by each fixture's upstream constant name in `HOLED_TEST_POLYGONS` order, then `support`.
+  - **Each entry carries `name` (the fixture's own `name` string), `outline`, `weights` only where the fixture states
+    them, and `holes`, each with `vertices` and `weights` only where stated.** Vertices are `{x, y}`. Every number is
+    written by `JSON.stringify`, the shortest text that parses back to the same double, so V8's bits cross intact.
+  - **A constant's name is read from the module's own exports, never typed:** each roster member is matched by identity
+    to the one export holding it. A roster member with no export, or with two, breaks the writer loudly.
+  - **The writer refuses any coordinate or weight that is not finite, or that is negative zero,** since JSON cannot
+    carry them. A refusal names the fixture and is reported to the port, never silently written.
+  - **`support` carries the two support exports as plain data:** `HOLED_F1_HOLE` (its vertices, already resolved inside
+    F1, F1 stretched and F4) and `HOLED_H_THETA` (0.3, already consumed into H's vertices), for the conformance tests
+    that cite them. Neither is a fixture.
+  - **The drift test regenerates the text from the live fixtures and compares it byte for byte; `HOLED_FIXTURES_WRITE=1`
+    rewrites the file,** as `CATALOGUE_FACTS_WRITE` does for the viewer's facts. The file is pinned to LF in
+    `.gitattributes`, as `golden/` is. The test also reads the file back and holds every number equal to the fixture's
+    by `Object.is`.
+- **378. BSA.D377's build is accepted as drafted and committed** (the lead, 2026-11-21, on the implementer's report and
+  the lead's own read of the test and run of it: 5 of 5 green, drift held).
+  - 21 entries in roster order, keyed HOLED_F1 to HOLED_H; 4 `weights` keys (C2 and C2′ on the outline, F4 and C1 on a
+    hole); `HOLED_F5_MIRRORED` states none. No fixture trips the non-finite or negative-zero refusal; every number reads
+    back `Object.is`-equal.
+  - **The implementer's interpretations are ruled as written:** `support.HOLED_F1_HOLE` is a bare vertex array; the two
+    support names are typed, since each is one export cited by name; the writer runs at module load when
+    `HOLED_FIXTURES_WRITE` is set; the drift check compares raw text, LF pinned by
+    `packages/test-fixtures/data/.gitattributes`; the file is not published, since the package's `files` is `dist` only.
+  - **Not reviewed by a second delegate:** the work is one test file and its output, its every property asserted by the
+    test itself, and the lead read it whole.
 
 ## Findings
 
