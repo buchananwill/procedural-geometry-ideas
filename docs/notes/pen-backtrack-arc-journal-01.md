@@ -207,6 +207,11 @@ their pen stroke port.**
     one capture sampler both packages' tests import (style F2).
   - Its one hand-derived figure is the out-and-back test's exact `erasedSamples` of 67; a red there is to be read as the
     trace, not the code, until diagnosed.
+- **23. The user, 2026-12-06: The handoff note tells the C++ team to hold the retrace defaults in a settings asset, not
+  CVars, because an asset is more convenient to tweak during PIE.**
+- **24. The user, 2026-12-06: The handoff note is approved and written to
+  `D:\Coding\resort_game\PistePerfect_5_7\Notes\buildables\pen-retrace-port-handoff.md`, untracked (PBA.D11 as amended,
+  PBA.D23); that worktree's own session commits it.**
 
 ## Findings
 
@@ -259,3 +264,11 @@ their pen stroke port.**
 - **F6. The review tooling the team skills assume is missing in this repo: there is no `Scripts/review.py`,
   `scripts/journal.py` has no `cite-check`, and the `web-ui-style` skill does not load. Reviewers wrote reports by hand
   and checked citations by eye.** (the three cycle-1 reviewers, 2026-12-06)
+- **F7. The revised retrace tree is green apart from the core suite's 8 known reds: core 6793 passed, 8 failed, 10
+  skipped (111 suites); dashboard 32 suites / 634 passed; core, test-fixtures and dashboard builds, demo `tsc` and
+  building-shell typecheck all clean.** (a Haiku verifier on 6176afc (code identical to ad02908), 2026-12-06, logs
+  pba-6176afc-1..7.log; the red list checked by the lead against BSA journal 06 and the issue notes)
+  - The 8 red: the five of `weighted-time-order.test.ts` (`ISSUE-skeleton-weighted-edge-runs-backwards-in-time.md`) and
+    the three of `straight-bisector.test.ts` (`ISSUE-skeleton-straight-bisector-between-collinear-walls.md`), the red
+    list BSA journal 06 records. The arc's diff touches no file under `straight-skeleton/` in core's source or tests
+    (`git diff --stat 996d0bb HEAD`).
