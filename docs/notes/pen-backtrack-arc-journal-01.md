@@ -229,6 +229,20 @@ their pen stroke port.**
     that keep retreating, and the handoff note names the trait under "Watch for".
   - **F7 declined:** `positionOf` and `CorridorRetraceConfig` cross the package boundary to the dashboard, which cycle 1
     ruled in (PBA.D20, PBA.D22).
+- **26. The merge audit's fixes are in at `16732c0` (spec decisions 16 and 19, core README, the test-fixtures sampler's
+  refusals, and tests for the 30° cone, the cut joint and the exit corridor; no `src/` file of core or dashboard
+  changed). An Opus audit of `ad02908..16732c0` checks them and extends the audit to the head to be merged, beside a
+  verifier on `16732c0`.**
+- **27. The second Opus audit (`ad02908..16732c0`, `pen-retrace-opus-audit-2.md`, 3 findings) is ruled: all three
+  upheld, none a behaviour change; F1, F2 and F3 of the first audit are confirmed fixed and its F1 partly.**
+  - **F1 upheld as a documentation fix:** `asin(captureRadius / engageDistance)` (30°) is a ceiling, not the cone a
+    sampled stroke gets; the return leg's first samples, before the motion chord reads backwards, extend the kept end
+    onto the leg, so at 3 px sampling the effective cone is about 22.4°. Spec decision 19 states the ceiling and the
+    sampled figure; the lead corrected the handoff note in the same ruling.
+  - **F2 upheld:** the cone tests drive a sampled return leg (3 px samples) either side of the sampled cone, not only a
+    hand-built state.
+  - **F3 upheld:** the stroke sampler refuses a non-finite or negative `intervalMs`.
+  - The fix is reviewed by an Opus audit of its own range, which keeps the merge audit covering the head to be merged.
 
 ## Findings
 
