@@ -259,6 +259,7 @@ their pen stroke port.**
   top), under the user's "Ship it" (PBA.D21); the merge audit covering the head is the three Opus audits PBA.D25,
   PBA.D27 and PBA.D28 over `ebe2d35..31d57e5`, and the verification is PBA.F9. In the merge commit the spec goes
   `completed` with `verified_by`, and this journal `archived`.**
+  - **AMENDED:** Merged: the merge commit on main is cec7647 (2026-12-06). main is not pushed.
 
 ## Findings
 
