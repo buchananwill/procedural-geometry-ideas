@@ -22,7 +22,7 @@ export {COLLINEAR_DUMBBELL} from './test-constants';
 export type { DiagnosticStepResult } from './test-constants';
 
 // stroke-sampler.ts: pointer-cadence stroke captures for the pen-stroke tests
-export { createStrokeSampler, polyline } from './stroke-sampler';
+export { createStrokeSampler, polyline, StrokeSamplerInputError } from './stroke-sampler';
 export type { StrokeSampler } from './stroke-sampler';
 import {
     TRIANGLE, SQUARE, RECTANGLE, PENTAGON_HOUSE, SYMMETRICAL_OCTAGON,

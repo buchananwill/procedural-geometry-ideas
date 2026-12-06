@@ -204,6 +204,8 @@ result.fit?.maxError;  // worst deviation from the input points
 | `cornerDetection` | `pass-through`, `angle-threshold`                               |
 | `fitting`         | `pass-through`, `schneider`, `catmull-rom`                      |
 | `closure`         | `pass-through`, `distance-threshold` (optional; see *Closed loops*) |
+| `captureGate`     | `pass-through`, `min-distance` (optional; runs first, see *Capture gate and retrace*) |
+| `retrace`         | `pass-through`, `corridor` (optional; runs after `captureGate`, see *Capture gate and retrace*) |
 
 Each variant is a discriminated union member carrying its own parameters, so the type checker enforces that
 `{ variant: 'gaussian' }` supplies `sigma` and nothing else:
@@ -276,16 +278,35 @@ interior is pulled in to radius 147.4 while the seam stays at 150 — a ~2.6-uni
 that to ~8.4. The curve is still tangent-continuous across the seam, it just bulges slightly there. Wrapping the
 stages' neighbourhoods is a separate change with its own tuning consequences.
 
+### Capture gate and retrace
+
+`captureGate` and `retrace` are two optional stages that run before smoothing, in that order, on the caller's capture.
+Omitting either is identical to `{ variant: 'pass-through' }`, so `DEFAULT_STROKE_PIPELINE_CONFIG` leaves both unset and
+existing output is untouched.
+
+- **`min-distance`** admits a sample only when it is at least `distance` from the last admitted one (inclusive).
+  `gateCapture(capture, config)` runs it on its own.
+- **`corridor`** erases a stroke the pen retraces: when the pen turns back along its own line and retreats `engageDistance`
+  from the kept end, the kept stroke is cut back to the pen, and drawing resumes from the cut. `retraceStroke(samples,
+  config)` runs it on its own, and `createRetraceState`, `stepRetrace` and `finishRetrace` run it one sample at a time.
+
+`CAPTURE_GATE_VARIANT_DEFAULTS` and `RETRACE_VARIANT_DEFAULTS` provide a starting config per variant, in screen pixels.
+`result.raw` is the gated, retraced stroke, not the caller's capture; `result.retrace` reports `admittedCount`,
+`eraseEvents` and `erasedSamples`.
+
 ### Correspondence and morphing
 
-`result.correspondence` is index-matched to `raw`: entry `i` is where raw point `i` lands on the final curve. This
-holds even when a stage changes the point count (`rdp`, `resample`, `chaikin`) — the pipeline falls back to
-arc-length-fraction mapping in that case. It makes animating the cleanup a one-liner:
+`result.correspondence` is index-matched to `result.raw`: entry `i` is where `result.raw[i]` lands on the final curve.
+With neither `captureGate` nor `retrace` set, `result.raw` is a copy of the caller's capture, so it is index-matched to
+the input as well. With either set, `result.raw` can have fewer points than the capture and is no longer index-matched to
+it, so morph from `result.raw`, never from the caller's capture. This holds even when a later stage changes the point
+count (`rdp`, `resample`, `chaikin`) — the pipeline falls back to arc-length-fraction mapping in that case. It makes
+animating the cleanup a one-liner:
 
 ```ts
 import { lerpStroke } from '@proc-geo/core';
 
-const midway = lerpStroke(raw, result.correspondence, 0.5);
+const midway = lerpStroke(result.raw, result.correspondence, 0.5);
 ```
 
 The intermediate stage outputs (`smoothed`, `simplified`, `corners`) are all returned too, so you can render the

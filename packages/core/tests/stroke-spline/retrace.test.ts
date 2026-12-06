@@ -146,6 +146,20 @@ function xs(points: StrokePoint[]): number[] {
     return points.map((p) => p.x);
 }
 
+/** The point a fraction `t` of the way from `a` to `b`, written out so it checks the lerp the stage uses. */
+function lerpBetween(a: StrokePoint, b: StrokePoint, t: number): StrokePoint {
+    return { x: a.x * (1 - t) + b.x * t, y: a.y * (1 - t) + b.y * t, t: a.t * (1 - t) + b.t * t };
+}
+
+function expectPointsClose(actual: StrokePoint[], expected: StrokePoint[]): void {
+    expect(actual).toHaveLength(expected.length);
+    actual.forEach((p, i) => {
+        expect(p.x).toBeCloseTo(expected[i].x, 9);
+        expect(p.y).toBeCloseTo(expected[i].y, 9);
+        expect(p.t).toBeCloseTo(expected[i].t, 9);
+    });
+}
+
 describe('retraceStroke: the erase cases', () => {
     it('erases a straight out-and-back down to the point the pen returned to', () => {
         const result = retraceStroke(outAndBack(), CORRIDOR);
@@ -253,8 +267,11 @@ describe('retraceStroke: pending samples', () => {
 });
 
 describe('stepRetrace: the step contract', () => {
-    it('reports a cut that reproduces the truncation of kept', () => {
+    // The step the C++ host copies onto RawSamplesWorld (decision 17): from the cut alone, truncate to keepCount,
+    // then append the lerp at t of the two old kept points either side of the cut.
+    it('reports a cut from which kept is rebuilt: truncate to keepCount, then append the lerp at t', () => {
         const state = createRetraceState();
+        let joints = 0;
         for (const sample of outAndBack()) {
             const before = state.kept.slice();
             const step = stepRetrace(state, sample, CORRIDOR);
@@ -263,10 +280,16 @@ describe('stepRetrace: the step contract', () => {
                 continue;
             }
             expect(step.action === 'engage' || step.action === 'cut').toBe(true);
-            expect(step.removed).toEqual(before.slice(step.cut.keepCount));
-            expect(state.kept.length).toBe(step.cut.keepCount + (step.cut.t > 0 ? 1 : 0));
-            expect(state.kept.slice(0, step.cut.keepCount)).toEqual(before.slice(0, step.cut.keepCount));
+            const { keepCount, t } = step.cut;
+            expect(step.removed).toEqual(before.slice(keepCount));
+            const mirror = before.slice(0, keepCount);
+            if (t > 0) {
+                mirror.push(lerpBetween(before[keepCount - 1], before[keepCount], t));
+                joints++;
+            }
+            expectPointsClose(state.kept, mirror);
         }
+        expect(joints).toBeGreaterThan(0);
     });
 
     it('keeps keptArc the running arc length of kept, from zero, through every cut', () => {
@@ -296,7 +319,18 @@ describe('stepRetrace: the step contract', () => {
         expect(state.phase).toBe('engaged');
     });
 
-    it('disengages and draws on when the pen leaves the exit corridor while engaged', () => {
+    it('disengages and draws on when the pen leaves the exit radius while still moving backwards', () => {
+        const state = keptState([[0, 0], [3, 0], [6, 0]], 'engaged');
+        state.motionTrail.push({ x: 11, y: 13, t: 0 });
+        const sample = { x: 4, y: 13, t: 99 };
+        const step = stepRetrace(state, sample, CORRIDOR);
+        expect(step.action).toBe('disengage');
+        expect(step.cut).toBeNull();
+        expect(state.phase).toBe('drawing');
+        expect(state.kept[state.kept.length - 1]).toBe(sample);
+    });
+
+    it('disengages and draws on when the motion turns off the line past the direction gate while engaged', () => {
         const state = keptState([[0, 0], [3, 0], [6, 0]], 'engaged');
         state.motionTrail.push({ x: 10, y: 0, t: 0 });
         const sample = { x: 4, y: 30, t: 99 };
@@ -315,6 +349,28 @@ describe('stepRetrace: the step contract', () => {
         };
         expect(retreating('engaged')).toBe('cut');
         expect(retreating('drawing')).toBe('append');
+    });
+
+    // Decision 19: a straight return leg engages while engageDistance * sin(angle) <= captureRadius, so the cone is
+    // asin(8 / 16) = 30 degrees at the defaults. The pen is placed just past the engage distance along the leg.
+    const CONE_ROWS: [number, RetraceStepResult['action']][] = [
+        [29.9, 'engage'],
+        [30.1, 'append'],
+    ];
+    it.each(CONE_ROWS)('treats a return leg %d degrees off the stroke, just past the engage distance, as %s', (degrees, action) => {
+        const radians = (degrees * Math.PI) / 180;
+        const endX = 150;
+        const legPoint = (distanceFromEnd: number) => ({
+            x: endX - distanceFromEnd * Math.cos(radians),
+            y: distanceFromEnd * Math.sin(radians),
+        });
+        const state = keptState(
+            Array.from({ length: 51 }, (_, i): [number, number] => [i * 3, 0]),
+            'drawing',
+        );
+        state.motionTrail.push({ ...legPoint(9.0001), t: 0 });
+        const step = stepRetrace(state, { ...legPoint(16.0001), t: 99 }, CORRIDOR);
+        expect(step.action).toBe(action);
     });
 
     it('seeks the projection only within the search window of the kept end', () => {

@@ -286,14 +286,18 @@ section: the capture gate and retrace controls, the live-fit switch and the read
 16. **The cut** at a projection on segment `i` at parameter `t` truncates `kept` and `keptArc` to their first `i + 1`
     entries and, when `t > 0`, appends `lerpStrokePoint(kept[i], kept[i + 1], t)`; the step reports it as
     `RetraceCut { keepCount: i + 1, t }` and lists the removed points. Cutting at the exact projection rather than at the
-    previous sample keeps the end under the pen, so the next retreating sample is strictly behind it and erasing never
-    stutters into a disengage (spec writer).
+    previous sample keeps the end under the pen, so the next retreating sample is strictly behind it and erasing does
+    not stutter into a disengage while the samples keep retreating (spec writer). A sample that lands on the cut end
+    instead, such as jitter at a pause mid-erase, projects at the end and disengages (decision 15; PBA.D25, F4).
 17. **The C++ host mirrors a cut on its parallel per-sample arrays** (`RawSamplesWorld`, PBA.F1) from `RetraceCut`
     alone: truncate to `keepCount`, then append the lerp at `t` when `t > 0`.
 18. **Retrace never erases the first sample** (PBA.D9): a cut keeps at least `kept[0]` because `keepCount ≥ 1`, and a
     `kept` of one point has no projection, so retracing past the anchor disengages and draws on from it.
-19. **The effective erase cone is `atan(captureRadius / engageDistance)`**, 26.6° at the defaults: a straight return
-    leg at a wider angle leaves the corridor before it retreats far enough to engage, whatever the direction gate allows.
+19. **The effective erase cone is `asin(captureRadius / engageDistance)`**, 30° at the defaults. The retreat is the
+    straight-line distance from the kept end (decision 12) and the corridor bounds the perpendicular offset from the
+    line, so a straight return leg at angle `θ` from the kept end sits `engageDistance · sin θ` off the line when its
+    retreat reaches `engageDistance`, and it engages only while that is at most `captureRadius`. A return leg at a
+    wider angle leaves the corridor before it retreats far enough to engage, whatever the direction gate allows.
 
 ### Defaults, in screen pixels (PBA.D7)
 
