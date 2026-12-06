@@ -1,6 +1,6 @@
 import { Circle, Layer, Line } from 'react-konva';
 import { DRAWING_COLOR, ERASED_COLOR, PENDING_COLOR, STROKE_COLOR } from './pen-stroke-colors';
-import type { LiveLayerRefs } from './useLiveStroke';
+import type { LiveLayerRefs } from './live-layer-refs';
 import { GHOST_POOL_SIZE } from './live-stroke-view';
 
 export interface PenStrokeLiveLayerProps {
@@ -9,6 +9,9 @@ export interface PenStrokeLiveLayerProps {
 
 /** One shared empty array, so a re-render never looks like a change of points and never wipes what the loop drew. */
 const NO_POINTS: number[] = [];
+
+/** What the four lines share: empty, hidden, and left for the loop to write. */
+const LINE_PROPS = { points: NO_POINTS, strokeWidth: 2, lineCap: 'round', lineJoin: 'round', visible: false } as const;
 
 const GHOST_SLOTS = Array.from({ length: GHOST_POOL_SIZE }, (_, slot) => slot);
 
@@ -26,17 +29,13 @@ export default function PenStrokeLiveLayer({ refs }: PenStrokeLiveLayerProps) {
                     ref={(node) => {
                         refs.ghosts.current[slot] = node;
                     }}
-                    points={NO_POINTS}
                     stroke={ERASED_COLOR}
-                    strokeWidth={2}
-                    lineCap="round"
-                    lineJoin="round"
-                    visible={false}
+                    {...LINE_PROPS}
                 />
             ))}
-            <Line ref={refs.kept} points={NO_POINTS} stroke={DRAWING_COLOR} strokeWidth={2} lineCap="round" lineJoin="round" visible={false} />
-            <Line ref={refs.pending} points={NO_POINTS} stroke={PENDING_COLOR} strokeWidth={2} lineCap="round" lineJoin="round" visible={false} />
-            <Line ref={refs.liveFit} points={NO_POINTS} stroke={STROKE_COLOR} strokeWidth={2} lineCap="round" lineJoin="round" visible={false} />
+            <Line ref={refs.kept} stroke={DRAWING_COLOR} {...LINE_PROPS} />
+            <Line ref={refs.pending} stroke={PENDING_COLOR} {...LINE_PROPS} />
+            <Line ref={refs.liveFit} stroke={STROKE_COLOR} {...LINE_PROPS} />
             <Circle ref={refs.head} radius={8} stroke={DRAWING_COLOR} strokeWidth={1.5} visible={false} />
         </Layer>
     );

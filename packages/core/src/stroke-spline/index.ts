@@ -8,6 +8,7 @@ export type {
     ClosureConfig,
     CaptureGateConfig,
     RetraceConfig,
+    CorridorRetraceConfig,
     RetraceTally,
     PipelineRetraceReport,
     SeamNeighbours,
@@ -20,19 +21,16 @@ export type {
 
 export { evaluateCubicBezier, cubicBezierDerivative, cubicBezierSecondDerivative } from './bezier';
 export type {
-    CorridorRetraceConfig,
-    PenRelation,
     RetraceAction,
     RetraceCut,
     RetracePhase,
-    RetraceProjection,
     RetraceResult,
     RetraceState,
     RetraceStepResult,
 } from './retrace';
 export { createRetraceState, stepRetrace, finishRetrace, retraceStroke } from './retrace';
 export { isAdmitted, gateCapture } from './capture-gate';
-export { lerpStrokePoint } from './stroke-point';
+export { lerpStrokePoint, positionOf } from './stroke-point';
 export { smoothStroke } from './smoothing';
 export { simplifyStroke } from './simplification';
 export { detectCorners } from './corner-detection';

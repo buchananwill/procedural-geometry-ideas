@@ -1,19 +1,11 @@
 import { createRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { RefObject } from 'react';
 import type Konva from 'konva';
 import type { StrokePoint } from '@proc-geo/core';
 import { usePenStrokeStore } from '../../stores/usePenStrokeStore';
+import type { LiveLayerRefs } from './live-layer-refs';
 import type { LiveStrokeSession } from './live-stroke-session';
 import { offerLiveSample, openLiveStrokeSession, pruneGhosts, snapshotLiveSettings } from './live-stroke-session';
 import { drawLiveStroke, GHOST_POOL_SIZE } from './live-stroke-view';
-
-export interface LiveLayerRefs {
-    kept: RefObject<Konva.Line | null>;
-    pending: RefObject<Konva.Line | null>;
-    liveFit: RefObject<Konva.Line | null>;
-    head: RefObject<Konva.Circle | null>;
-    ghosts: RefObject<(Konva.Line | null)[]>;
-}
 
 export interface LiveStrokeControls {
     begin: (p: StrokePoint) => void;

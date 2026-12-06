@@ -1,4 +1,5 @@
 import type { CaptureGateConfig, StrokePoint } from './types';
+import { distanceBetween } from './stroke-point';
 
 /**
  * Mirrors the C++ `FPenStrokeCapture::OfferTick` distance test: the first sample
@@ -14,10 +15,7 @@ export function isAdmitted(
         case 'pass-through':
             return true;
         case 'min-distance':
-            return (
-                lastAdmitted === null ||
-                Math.hypot(sample.x - lastAdmitted.x, sample.y - lastAdmitted.y) >= config.distance
-            );
+            return lastAdmitted === null || distanceBetween(sample, lastAdmitted) >= config.distance;
         default: {
             const _exhaustive: never = config;
             return _exhaustive;

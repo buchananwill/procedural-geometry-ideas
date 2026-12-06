@@ -4,7 +4,7 @@ import type { CorridorRetraceConfig } from '@proc-geo/core';
 import { usePenStrokeStore } from '../../stores/usePenStrokeStore';
 import SliderNumberInput from './SliderNumberInput';
 
-interface CorridorFieldSpec {
+export interface CorridorFieldSpec {
     key: Exclude<keyof CorridorRetraceConfig, 'variant'>;
     label: string;
     min: number;
@@ -22,13 +22,6 @@ function corridorFields(config: CorridorRetraceConfig): CorridorFieldSpec[] {
         { key: 'maxAngleDeg', label: 'Max angle (deg)', min: 10, max: 80, step: 5 },
         { key: 'motionChord', label: 'Motion chord (px)', min: 1, max: 24, step: 0.5 },
     ];
-}
-
-function findVariant<TConfig extends { variant: string }>(
-    defaults: Record<string, TConfig>,
-    variant: string | null,
-): TConfig | undefined {
-    return Object.values(defaults).find((config) => config.variant === variant);
 }
 
 /**
@@ -59,8 +52,9 @@ export default function PenStrokeRetraceSection() {
                 value={captureGate.variant}
                 allowDeselect={false}
                 onChange={(v) => {
-                    const next = findVariant(CAPTURE_GATE_VARIANT_DEFAULTS, v);
-                    if (next) setCaptureGate(next);
+                    if (v && v in CAPTURE_GATE_VARIANT_DEFAULTS) {
+                        setCaptureGate(CAPTURE_GATE_VARIANT_DEFAULTS[v as keyof typeof CAPTURE_GATE_VARIANT_DEFAULTS]);
+                    }
                 }}
             />
             {captureGate.variant === 'min-distance' && (
@@ -83,8 +77,9 @@ export default function PenStrokeRetraceSection() {
                 value={retrace.variant}
                 allowDeselect={false}
                 onChange={(v) => {
-                    const next = findVariant(RETRACE_VARIANT_DEFAULTS, v);
-                    if (next) setRetrace(next);
+                    if (v && v in RETRACE_VARIANT_DEFAULTS) {
+                        setRetrace(RETRACE_VARIANT_DEFAULTS[v as keyof typeof RETRACE_VARIANT_DEFAULTS]);
+                    }
                 }}
             />
             {retrace.variant === 'corridor' &&
@@ -108,8 +103,8 @@ export default function PenStrokeRetraceSection() {
             />
             {result && (
                 <Text size="xs" c="dimmed">
-                    {captureCount} captured {'→'} {result.retrace.admittedCount} admitted {'→'} {result.raw.length}{' '}
-                    kept · {result.retrace.eraseEvents} erase events, {result.retrace.erasedSamples} samples erased
+                    {captureCount} captured {'->'} {result.retrace.admittedCount} admitted {'->'} {result.raw.length}{' '}
+                    kept, {result.retrace.eraseEvents} erase events, {result.retrace.erasedSamples} samples erased
                 </Text>
             )}
         </Stack>

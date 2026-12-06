@@ -20,6 +20,10 @@ export {
 // collinear-dumbbell.test.ts, which is now a specification rather than a tripwire.
 export {COLLINEAR_DUMBBELL} from './test-constants';
 export type { DiagnosticStepResult } from './test-constants';
+
+// stroke-sampler.ts: pointer-cadence stroke captures for the pen-stroke tests
+export { createStrokeSampler, polyline } from './stroke-sampler';
+export type { StrokeSampler } from './stroke-sampler';
 import {
     TRIANGLE, SQUARE, RECTANGLE, PENTAGON_HOUSE, SYMMETRICAL_OCTAGON,
     DEFAULT_PENTAGON, AWKWARD_HEXAGON, AWKWARD_HEPTAGON, IMPOSSIBLE_OCTAGON, BROKEN_POLYGON,

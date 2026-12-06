@@ -96,6 +96,15 @@ export interface PenStrokeStoreState {
     setLiveFitEnabled: (enabled: boolean) => void;
 }
 
+/** The clipboard payload for a result; a retrace can leave fewer than two points, which no payload can be built from. */
+function copySummaryOf(
+    result: StrokePipelineResult | null,
+    budget: number,
+    mode: StrokeReductionMode,
+): StrokeClipboardSummary | null {
+    return result && result.raw.length >= 2 ? summariseStrokeCopy(result, budget, mode) : null;
+}
+
 /** Re-run the full pipeline from the stored capture (the fixture until re-drawn). */
 function rerun(s: PenStrokeStoreState) {
     if (s.isDrawing || s.capture.length < 2) {
@@ -104,10 +113,17 @@ function rerun(s: PenStrokeStoreState) {
         return;
     }
     const plain = current(s);
-    const result = runStrokePipeline(plain.capture, pipelineConfigOf(plain)) as StrokePipelineResult;
+    const result = runStrokePipeline(plain.capture, pipelineConfigOf(plain));
     s.result = result;
-    s.copySummary =
-        result.raw.length >= 2 ? summariseStrokeCopy(result, plain.vertexBudget, plain.reductionMode) : null;
+    s.copySummary = copySummaryOf(result, plain.vertexBudget, plain.reductionMode);
+}
+
+/** Pen down or cleared: no capture, no result. */
+function resetStroke(s: PenStrokeStoreState, isDrawing: boolean) {
+    s.capture = [];
+    s.isDrawing = isDrawing;
+    s.result = null;
+    s.copySummary = null;
 }
 
 /**
@@ -151,13 +167,7 @@ export const usePenStrokeStore = create<PenStrokeStoreState>()(
 
         // Drawing never writes the store: the live session holds the samples and
         // hands the whole capture over once, at pen-up.
-        beginStroke: () =>
-            set((s) => {
-                s.capture = [];
-                s.isDrawing = true;
-                s.result = null;
-                s.copySummary = null;
-            }),
+        beginStroke: () => set((s) => resetStroke(s, true)),
 
         endStroke: (capture) =>
             set((s) => {
@@ -167,13 +177,7 @@ export const usePenStrokeStore = create<PenStrokeStoreState>()(
                 rerun(s);
             }),
 
-        clearStroke: () =>
-            set((s) => {
-                s.capture = [];
-                s.isDrawing = false;
-                s.result = null;
-                s.copySummary = null;
-            }),
+        clearStroke: () => set((s) => resetStroke(s, false)),
 
         setCaptureGate: (config) =>
             set((s) => {
@@ -228,9 +232,7 @@ export const usePenStrokeStore = create<PenStrokeStoreState>()(
                 // Only the budgeting is redone: the budget is applied to the
                 // pipeline's output, so nothing upstream of it can have changed.
                 const plain = current(s);
-                s.copySummary = plain.result
-                    ? summariseStrokeCopy(plain.result, clamped, plain.reductionMode)
-                    : null;
+                s.copySummary = copySummaryOf(plain.result, clamped, plain.reductionMode);
             }),
 
         setReductionMode: (mode) =>
@@ -242,9 +244,7 @@ export const usePenStrokeStore = create<PenStrokeStoreState>()(
                 // once, is what keeps the canvas preview and the clipboard the
                 // same vertices rather than two reductions that happen to agree.
                 const plain = current(s);
-                s.copySummary = plain.result
-                    ? summariseStrokeCopy(plain.result, plain.vertexBudget, mode)
-                    : null;
+                s.copySummary = copySummaryOf(plain.result, plain.vertexBudget, mode);
             }),
 
         setLerpAlpha: (alpha) =>

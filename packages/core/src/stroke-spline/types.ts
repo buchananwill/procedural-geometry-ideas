@@ -65,6 +65,8 @@ export type RetraceConfig =
           motionChord: number; // shortest displacement that defines a motion direction
       };
 
+export type CorridorRetraceConfig = Extract<RetraceConfig, { variant: 'corridor' }>;
+
 export interface StrokePipelineConfig {
     /** Optional; omitting it is identical to `{ variant: 'pass-through' }`. */
     captureGate?: CaptureGateConfig;

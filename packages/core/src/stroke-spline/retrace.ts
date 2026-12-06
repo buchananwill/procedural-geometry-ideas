@@ -1,8 +1,6 @@
 import type { Vector2 } from '../straight-skeleton/types';
-import type { RetraceConfig, RetraceTally, StrokePoint } from './types';
-import { lerpStrokePoint } from './stroke-point';
-
-export type CorridorRetraceConfig = Extract<RetraceConfig, { variant: 'corridor' }>;
+import type { CorridorRetraceConfig, RetraceConfig, RetraceTally, StrokePoint } from './types';
+import { distanceBetween, lerpStrokePoint } from './stroke-point';
 
 export type RetracePhase = 'drawing' | 'pending' | 'engaged';
 
@@ -35,42 +33,50 @@ export interface RetraceResult extends RetraceTally {
 }
 
 /** The nearest point of a gate-passing kept segment to the pen: on segment `segment`, at parameter `t`. */
-export interface RetraceProjection {
+interface RetraceProjection {
     segment: number;
     t: number;
     distance: number;
     atEnd: boolean;
 }
 
-/**
- * Where the pen stands against the kept stroke. `retreating` and `hesitating` are
- * both behind the kept end; `retreating` has moved at least `engageDistance` from it.
- */
-export type PenRelation = 'undetermined' | 'outside' | 'at-end' | 'hesitating' | 'retreating';
+type CutAction = 'engage' | 'cut';
+type PlainAction = Exclude<RetraceAction, CutAction>;
 
-/** Decisions 13 to 15, one row per phase. */
-const ACTION_BY_PHASE: Record<RetracePhase, Record<PenRelation, RetraceAction>> = {
-    drawing: {
-        undetermined: 'append',
-        outside: 'append',
-        'at-end': 'append',
-        hesitating: 'pend',
-        retreating: 'engage',
-    },
-    pending: {
-        undetermined: 'pend',
-        outside: 'flush',
-        'at-end': 'flush',
-        hesitating: 'pend',
-        retreating: 'engage',
-    },
-    engaged: {
-        undetermined: 'drop',
-        outside: 'disengage',
-        'at-end': 'disengage',
-        hesitating: 'cut',
-        retreating: 'cut',
-    },
+/** The relations in which no cut is possible: the pen has no direction, is off the stroke, or is at its end. */
+type PlainKind = 'undetermined' | 'outside' | 'at-end';
+
+/** Behind the kept end; `retreating` has moved at least `engageDistance` from it. */
+type BehindKind = 'hesitating' | 'retreating';
+
+interface PlainRelation {
+    kind: PlainKind;
+}
+
+interface BehindRelation {
+    kind: BehindKind;
+    projection: RetraceProjection; // where a cut would be made
+}
+
+/** Where the pen stands against the kept stroke. */
+type PenRelation = PlainRelation | BehindRelation;
+
+function isBehind(relation: PenRelation): relation is BehindRelation {
+    return relation.kind === 'hesitating' || relation.kind === 'retreating';
+}
+
+/** Decisions 13 to 15, one row per phase, for the relations in which no cut is possible. */
+const PLAIN_ACTION_BY_PHASE: Record<RetracePhase, Record<PlainKind, PlainAction>> = {
+    drawing: { undetermined: 'append', outside: 'append', 'at-end': 'append' },
+    pending: { undetermined: 'pend', outside: 'flush', 'at-end': 'flush' },
+    engaged: { undetermined: 'drop', outside: 'disengage', 'at-end': 'disengage' },
+};
+
+/** Decisions 13 to 15, one row per phase, for the pen behind the kept end. */
+const BEHIND_ACTION_BY_PHASE: Record<RetracePhase, Record<BehindKind, RetraceAction>> = {
+    drawing: { hesitating: 'pend', retreating: 'engage' },
+    pending: { hesitating: 'pend', retreating: 'engage' },
+    engaged: { hesitating: 'cut', retreating: 'cut' },
 };
 
 export function createRetraceState(): RetraceState {
@@ -80,13 +86,8 @@ export function createRetraceState(): RetraceState {
 function appendKept(state: RetraceState, sample: StrokePoint): void {
     const { kept, keptArc } = state;
     const count = kept.length;
-    const last = kept[count - 1];
-    keptArc.push(count === 0 ? 0 : keptArc[count - 1] + Math.hypot(sample.x - last.x, sample.y - last.y));
+    keptArc.push(count === 0 ? 0 : keptArc[count - 1] + distanceBetween(sample, kept[count - 1]));
     kept.push(sample);
-}
-
-function distanceBetween(a: Vector2, b: Vector2): number {
-    return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
 /** Index of the newest trail entry at least `chord` from `p`, or -1. */
@@ -97,11 +98,12 @@ function newestChordIndex(trail: StrokePoint[], p: StrokePoint, chord: number): 
     return -1;
 }
 
-/** The unit motion direction of `p`, or null when it is undetermined (decision 7). */
+/** The unit motion direction of `p`, or null when it is undetermined: no entry a chord away, or a zero-length chord (decision 7). */
 function motionDirection(trail: StrokePoint[], p: StrokePoint, chord: number): Vector2 | null {
     const index = newestChordIndex(trail, p, chord);
     if (index < 0) return null;
     const length = distanceBetween(trail[index], p);
+    if (length === 0) return null;
     return { x: (p.x - trail[index].x) / length, y: (p.y - trail[index].y) / length };
 }
 
@@ -137,7 +139,7 @@ function findProjection(
         if (direction.x * tx + direction.y * ty > gateDot) continue;
         const along = ((p.x - a.x) * tx + (p.y - a.y) * ty) / length;
         const t = Math.min(1, Math.max((windowStart - keptArc[i]) / length, 0, along));
-        const distance = Math.hypot(p.x - (a.x + (b.x - a.x) * t), p.y - (a.y + (b.y - a.y) * t));
+        const distance = distanceBetween(p, lerpStrokePoint(a, b, t));
         if (best === null || distance < best.distance) {
             best = { segment: i, t, distance, atEnd: t === 1 && keptArc[i + 1] === keptLength };
         }
@@ -152,16 +154,21 @@ function classifyPen(
     projection: RetraceProjection | null,
     config: CorridorRetraceConfig,
 ): PenRelation {
-    if (direction === null) return 'undetermined';
+    if (direction === null) return { kind: 'undetermined' };
     const radius = state.phase === 'engaged' ? config.exitRadius : config.captureRadius;
-    if (projection === null || projection.distance > radius) return 'outside';
-    if (projection.atEnd) return 'at-end';
+    if (projection === null || projection.distance > radius) return { kind: 'outside' };
+    if (projection.atEnd) return { kind: 'at-end' };
     const retreat = distanceBetween(p, state.kept[state.kept.length - 1]);
-    return retreat >= config.engageDistance ? 'retreating' : 'hesitating';
+    return { kind: retreat >= config.engageDistance ? 'retreating' : 'hesitating', projection };
+}
+
+interface KeptCut {
+    cut: RetraceCut;
+    removed: StrokePoint[];
 }
 
 /** Decision 16: truncate at the projection, then re-append the exact projected point. */
-function cutKept(state: RetraceState, projection: RetraceProjection): { cut: RetraceCut; removed: StrokePoint[] } {
+function cutKept(state: RetraceState, projection: RetraceProjection): KeptCut {
     const { kept, keptArc } = state;
     const keepCount = projection.segment + 1;
     const removed = kept.slice(keepCount);
@@ -172,54 +179,8 @@ function cutKept(state: RetraceState, projection: RetraceProjection): { cut: Ret
     return { cut: { keepCount, t: projection.t }, removed };
 }
 
-function plainStep(action: RetraceAction): RetraceStepResult {
+function uncutStep(action: RetraceAction): RetraceStepResult {
     return { action, cut: null, removed: [], droppedPending: [] };
-}
-
-function cutStep(state: RetraceState, action: 'engage' | 'cut', projection: RetraceProjection | null): RetraceStepResult {
-    if (projection === null) throw new Error(`retrace action '${action}' without a projection`);
-    const { cut, removed } = cutKept(state, projection);
-    return { action, cut, removed, droppedPending: [] };
-}
-
-function applyAction(
-    state: RetraceState,
-    action: RetraceAction,
-    sample: StrokePoint,
-    projection: RetraceProjection | null,
-): RetraceStepResult {
-    switch (action) {
-        case 'append':
-            appendKept(state, sample);
-            return plainStep(action);
-        case 'pend':
-            state.pending.push(sample);
-            state.phase = 'pending';
-            return plainStep(action);
-        case 'flush':
-            flushPending(state);
-            appendKept(state, sample);
-            return plainStep(action);
-        case 'engage': {
-            const step = cutStep(state, action, projection);
-            step.droppedPending = state.pending;
-            state.pending = [];
-            state.phase = 'engaged';
-            return step;
-        }
-        case 'cut':
-            return cutStep(state, action, projection);
-        case 'drop':
-            return plainStep(action);
-        case 'disengage':
-            appendKept(state, sample);
-            state.phase = 'drawing';
-            return plainStep(action);
-        default: {
-            const _exhaustive: never = action;
-            return _exhaustive;
-        }
-    }
 }
 
 function flushPending(state: RetraceState): void {
@@ -228,11 +189,56 @@ function flushPending(state: RetraceState): void {
     state.phase = 'drawing';
 }
 
+function applyPlain(state: RetraceState, action: PlainAction, sample: StrokePoint): RetraceStepResult {
+    switch (action) {
+        case 'append':
+            appendKept(state, sample);
+            return uncutStep(action);
+        case 'pend':
+            state.pending.push(sample);
+            state.phase = 'pending';
+            return uncutStep(action);
+        case 'flush':
+            flushPending(state);
+            appendKept(state, sample);
+            return uncutStep(action);
+        case 'drop':
+            return uncutStep(action);
+        case 'disengage':
+            appendKept(state, sample);
+            state.phase = 'drawing';
+            return uncutStep(action);
+        default: {
+            const _exhaustive: never = action;
+            return _exhaustive;
+        }
+    }
+}
+
+function applyCut(state: RetraceState, action: CutAction, projection: RetraceProjection): RetraceStepResult {
+    const { cut, removed } = cutKept(state, projection);
+    const step: RetraceStepResult = { action, cut, removed, droppedPending: [] };
+    if (action === 'engage') {
+        step.droppedPending = state.pending;
+        state.pending = [];
+        state.phase = 'engaged';
+    }
+    return step;
+}
+
+function applyRelation(state: RetraceState, sample: StrokePoint, relation: PenRelation): RetraceStepResult {
+    if (!isBehind(relation)) return applyPlain(state, PLAIN_ACTION_BY_PHASE[state.phase][relation.kind], sample);
+    const action = BEHIND_ACTION_BY_PHASE[state.phase][relation.kind];
+    return action === 'engage' || action === 'cut'
+        ? applyCut(state, action, relation.projection)
+        : applyPlain(state, action, sample);
+}
+
 function stepCorridor(state: RetraceState, sample: StrokePoint, config: CorridorRetraceConfig): RetraceStepResult {
     const direction = motionDirection(state.motionTrail, sample, config.motionChord);
     const projection = findProjection(state, sample, direction, config);
     const relation = classifyPen(state, sample, direction, projection, config);
-    const step = applyAction(state, ACTION_BY_PHASE[state.phase][relation], sample, projection);
+    const step = applyRelation(state, sample, relation);
     advanceMotionTrail(state.motionTrail, sample, config.motionChord);
     return step;
 }
@@ -242,7 +248,7 @@ export function stepRetrace(state: RetraceState, sample: StrokePoint, config: Re
     switch (config.variant) {
         case 'pass-through':
             appendKept(state, sample);
-            return plainStep('append');
+            return uncutStep('append');
         case 'corridor':
             return stepCorridor(state, sample, config);
         default: {

@@ -2,10 +2,7 @@ import type { StrokePipelineConfig } from '@proc-geo/core';
 import type { PenStrokeStoreState } from '../../stores/usePenStrokeStore';
 
 /** The store fields that make up a pipeline run. */
-export type PipelineSettingsSource = Pick<
-    PenStrokeStoreState,
-    'captureGate' | 'retrace' | 'smoothing' | 'simplification' | 'cornerDetection' | 'fitting' | 'closure'
->;
+export type PipelineSettingsSource = Pick<PenStrokeStoreState, keyof StrokePipelineConfig>;
 
 /** The one place the store's stage settings become a `StrokePipelineConfig`, for the batch run and the live fit alike. */
 export function pipelineConfigOf(source: PipelineSettingsSource): StrokePipelineConfig {

@@ -17,6 +17,7 @@ import type {
     StrokePoint,
     Vector2,
 } from '@proc-geo/core';
+import { createStrokeSampler, polyline } from '@proc-geo/test-fixtures';
 
 const SPACING = 3;
 const SAMPLE_INTERVAL_MS = 16;
@@ -24,36 +25,7 @@ const CORRIDOR = RETRACE_VARIANT_DEFAULTS.corridor;
 const PASS_THROUGH: RetraceConfig = { variant: 'pass-through' };
 
 /** C++-like density: a sample every 3 px of arc length along each segment, and every vertex. */
-function sampleVertices(vertices: Vector2[]): StrokePoint[] {
-    const out: StrokePoint[] = [];
-    const push = (x: number, y: number) => out.push({ x, y, t: out.length * SAMPLE_INTERVAL_MS });
-    push(vertices[0].x, vertices[0].y);
-    for (let i = 1; i < vertices.length; i++) {
-        const a = vertices[i - 1];
-        const b = vertices[i];
-        const length = Math.hypot(b.x - a.x, b.y - a.y);
-        const ux = (b.x - a.x) / length;
-        const uy = (b.y - a.y) / length;
-        for (let k = 1; k * SPACING < length; k++) push(a.x + ux * k * SPACING, a.y + uy * k * SPACING);
-        push(b.x, b.y);
-    }
-    return out;
-}
-
-/** Vertices along a circular arc, a chord of at most 3 px apart, ends included. */
-function arcVertices(center: Vector2, radius: number, startRad: number, sweepRad: number): Vector2[] {
-    const count = Math.ceil(Math.abs(sweepRad) * radius / SPACING);
-    const out: Vector2[] = [];
-    for (let i = 0; i <= count; i++) {
-        const angle = startRad + (sweepRad * i) / count;
-        out.push({ x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) });
-    }
-    return out;
-}
-
-function polyline(...points: [number, number][]): Vector2[] {
-    return points.map(([x, y]) => ({ x, y }));
-}
+const { trace: sampleVertices, arc: arcVertices } = createStrokeSampler(SPACING, SAMPLE_INTERVAL_MS);
 
 function loopStroke(radius: number): StrokePoint[] {
     const center = { x: 300, y: 300 };
@@ -143,6 +115,8 @@ const FIXTURES: NamedFixture[] = [
     { name: 'hesitation at pen-up', samples: hesitationAtPenUp() },
 ];
 
+const FIXTURE_ROWS = FIXTURES.map((fixture): [string, StrokePoint[]] => [fixture.name, fixture.samples]);
+
 interface SteppedStroke {
     state: RetraceState;
     steps: RetraceStepResult[];
@@ -182,7 +156,9 @@ describe('retraceStroke: the erase cases', () => {
         const x = xs(result.points);
         x.slice(1).forEach((value, i) => expect(value).toBeGreaterThan(x[i]));
         expect(result.eraseEvents).toBe(1);
-        expect(result.erasedSamples).toBeGreaterThan(30);
+        // Engaging at x = 179 removes the 9 kept points past the cut and drops 5 pending samples; each of the
+        // next 26 cuts removes an original point and the previous joint; the last cut, at x = 100, removes one joint.
+        expect(result.erasedSamples).toBe(9 + 5 + 26 * 2 + 1);
     });
 
     it('erases a hairpin whose return leg runs inside the corridor', () => {
@@ -360,24 +336,80 @@ describe('stepRetrace: the step contract', () => {
         expect(step.action).toBe('append');
         expect(state.kept).toHaveLength(2);
     });
+
+    it('holds a sample whose direction is undetermined as pending while pending', () => {
+        const state = keptState([[0, 0], [3, 0], [6, 0]], 'pending');
+        const step = stepRetrace(state, { x: 4, y: 0, t: 99 }, CORRIDOR);
+        expect(step.action).toBe('pend');
+        expect(state.pending).toHaveLength(1);
+        expect(state.phase).toBe('pending');
+        expect(state.kept).toHaveLength(3);
+    });
+
+    it('flushes the pending samples and appends the sample when the pen reaches the kept end while pending', () => {
+        const state = keptState([[0, 0], [3, 0], [6, 0]], 'pending');
+        const held = { x: 7, y: 0, t: 50 };
+        const sample = { x: 8, y: 1, t: 99 };
+        state.pending.push(held);
+        state.motionTrail.push({ x: 14, y: 1, t: 0 });
+        const step = stepRetrace(state, sample, CORRIDOR);
+        expect(step.action).toBe('flush');
+        expect(state.phase).toBe('drawing');
+        expect(state.pending).toEqual([]);
+        expect(state.kept.slice(3)).toEqual([held, sample]);
+    });
+
+    it('gives a tie between two segments to the later one', () => {
+        const state = keptState([[0, 0], [10, 0], [20, 0]], 'engaged');
+        state.motionTrail.push({ x: 16, y: 5, t: 0 });
+        const step = stepRetrace(state, { x: 10, y: 5, t: 99 }, CORRIDOR);
+        expect(step.action).toBe('cut');
+        expect(step.cut).toEqual({ keepCount: 2, t: 0 });
+    });
+
+    it('passes a motion exactly at the maximum angle and refuses one past it', () => {
+        const strict = { ...CORRIDOR, maxAngleDeg: 0 };
+        const stepAfter = (trailEntry: Vector2) => {
+            const state = keptState([[0, 0], [3, 0], [6, 0]], 'engaged');
+            state.motionTrail.push({ ...trailEntry, t: 0 });
+            return stepRetrace(state, { x: 4, y: 0, t: 99 }, strict).action;
+        };
+        expect(stepAfter({ x: 10, y: 0 })).toBe('cut');
+        expect(stepAfter({ x: 10, y: 0.01 })).toBe('disengage');
+    });
+
+    it('treats a zero-length motion chord as an undetermined direction, never a NaN one', () => {
+        const state = keptState([[0, 0], [3, 0], [6, 0]], 'engaged');
+        state.motionTrail.push({ x: 4, y: 0, t: 0 });
+        const step = stepRetrace(state, { x: 4, y: 0, t: 99 }, { ...CORRIDOR, motionChord: 0 });
+        expect(step.action).toBe('drop');
+        expect(step.cut).toBeNull();
+        expect(state.kept).toHaveLength(3);
+        expect(state.phase).toBe('engaged');
+    });
 });
 
 describe('the batch fold equals the incremental steps', () => {
-    it.each(FIXTURES.map((f): [string, StrokePoint[]] => [f.name, f.samples]))('%s', (_name, samples) => {
+    it.each(FIXTURE_ROWS)('%s', (_name, samples) => {
         const { state, steps } = stepThrough(samples, CORRIDOR);
         const folded = retraceStroke(samples, CORRIDOR);
         expect(folded.points).toEqual(state.kept);
         expect(folded.eraseEvents).toBe(countActions(steps, 'engage'));
-        const removedTotal = steps.reduce((sum, step) => sum + step.removed.length + step.droppedPending.length, 0);
-        expect(folded.erasedSamples).toBe(removedTotal);
     });
 
-    it.each(FIXTURES.map((f): [string, StrokePoint[]] => [f.name, f.samples]))(
-        '%s keeps its first sample',
-        (_name, samples) => {
-            expect(retraceStroke(samples, CORRIDOR).points[0]).toEqual(samples[0]);
-        },
-    );
+    // Conservation: a sample enters the kept stroke unless it is dropped or is the sample a cut is made at, a cut
+    // that lands inside a segment adds one joint, and whatever then is not in the final stroke was erased.
+    it.each(FIXTURE_ROWS)('%s erases every point that entered the kept stroke and is not in it', (_name, samples) => {
+        const { steps } = stepThrough(samples, CORRIDOR);
+        const entered = samples.length - countActions(steps, 'drop') - countActions(steps, 'cut') - countActions(steps, 'engage');
+        const joints = steps.filter((step) => step.cut !== null && step.cut.t > 0).length;
+        const folded = retraceStroke(samples, CORRIDOR);
+        expect(folded.erasedSamples).toBe(entered + joints - folded.points.length);
+    });
+
+    it.each(FIXTURE_ROWS)('%s keeps its first sample', (_name, samples) => {
+        expect(retraceStroke(samples, CORRIDOR).points[0]).toEqual(samples[0]);
+    });
 });
 
 describe('pass-through', () => {

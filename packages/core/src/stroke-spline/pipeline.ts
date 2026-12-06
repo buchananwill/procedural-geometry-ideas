@@ -20,10 +20,7 @@ import { detectCorners } from './corner-detection';
 import { fitStroke } from './fitting';
 import { applyClosure, closeFittedChain } from './closure';
 import { mapByArcLengthFraction, mapRawToSpline } from './correspondence';
-
-const OPEN_CLOSURE_CONFIG: ClosureConfig = { variant: 'pass-through' };
-const OPEN_CAPTURE_GATE_CONFIG: CaptureGateConfig = { variant: 'pass-through' };
-const OPEN_RETRACE_CONFIG: RetraceConfig = { variant: 'pass-through' };
+import { positionOf } from './stroke-point';
 
 export const DEFAULT_STROKE_PIPELINE_CONFIG: StrokePipelineConfig = {
     smoothing: { variant: 'moving-average', windowSize: 5 },
@@ -96,14 +93,14 @@ function degenerateResult(raw: StrokePoint[], retrace: PipelineRetraceReport): S
         simplified: raw.slice(),
         corners: { points: raw.slice(), cornerIndices: [] },
         fit: null,
-        correspondence: raw.map((p) => ({ x: p.x, y: p.y })),
+        correspondence: raw.map(positionOf),
         closed: false,
     };
 }
 
 export function runStrokePipeline(capture: StrokePoint[], config: StrokePipelineConfig): StrokePipelineResult {
-    const admitted = gateCapture(capture, config.captureGate ?? OPEN_CAPTURE_GATE_CONFIG);
-    const { points: raw, ...tally } = retraceStroke(admitted, config.retrace ?? OPEN_RETRACE_CONFIG);
+    const admitted = gateCapture(capture, config.captureGate ?? CAPTURE_GATE_VARIANT_DEFAULTS['pass-through']);
+    const { points: raw, ...tally } = retraceStroke(admitted, config.retrace ?? RETRACE_VARIANT_DEFAULTS['pass-through']);
     const retrace: PipelineRetraceReport = { admittedCount: admitted.length, ...tally };
     if (raw.length < 2) return degenerateResult(raw, retrace);
 
@@ -113,7 +110,7 @@ export function runStrokePipeline(capture: StrokePoint[], config: StrokePipeline
     const { closed, corners, seam } = applyClosure(
         raw,
         detected,
-        config.closure ?? OPEN_CLOSURE_CONFIG,
+        config.closure ?? CLOSURE_VARIANT_DEFAULTS['pass-through'],
         config.cornerDetection,
     );
     const fit = fitStroke(corners, config.fitting, seam);
@@ -126,7 +123,7 @@ export function runStrokePipeline(capture: StrokePoint[], config: StrokePipeline
         // Pass-through fitting: the final polyline itself is the morph target.
         correspondence =
             corners.points.length === raw.length
-                ? corners.points.map((p) => ({ x: p.x, y: p.y }))
+                ? corners.points.map(positionOf)
                 : mapByArcLengthFraction(raw, corners.points);
     }
 

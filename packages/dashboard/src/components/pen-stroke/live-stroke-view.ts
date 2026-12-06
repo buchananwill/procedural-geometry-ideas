@@ -3,7 +3,8 @@ import type { RetracePhase, Vector2 } from '@proc-geo/core';
 import { DRAWING_COLOR, ERASED_COLOR, PENDING_COLOR } from './pen-stroke-colors';
 import type { LiveStrokeSession, RetraceGhost } from './live-stroke-session';
 import { GHOST_LIFETIME_MS } from './live-stroke-session';
-import type { LiveLayerRefs } from './useLiveStroke';
+import type { LiveLayerRefs } from './live-layer-refs';
+import { flattenPoints } from './flatten-points';
 
 /** Ghost lines the live layer owns; the newest this many ghosts are shown. */
 export const GHOST_POOL_SIZE = 12;
@@ -21,7 +22,7 @@ function setLine(line: Konva.Line | null, points: Vector2[], visible: boolean, o
     if (!line) return;
     line.visible(visible);
     if (!visible) return;
-    line.points(points.flatMap((p) => [p.x, p.y]));
+    line.points(flattenPoints(points));
     line.opacity(opacity);
 }
 

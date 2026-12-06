@@ -8,16 +8,21 @@ import type {
     StrokePoint,
     Vector2,
 } from '@proc-geo/core';
-import { createRetraceState, isAdmitted, runStrokePipeline, stepRetrace } from '@proc-geo/core';
+import {
+    CAPTURE_GATE_VARIANT_DEFAULTS,
+    RETRACE_VARIANT_DEFAULTS,
+    createRetraceState,
+    isAdmitted,
+    positionOf,
+    runStrokePipeline,
+    stepRetrace,
+} from '@proc-geo/core';
 import type { PenStrokeStoreState } from '../../stores/usePenStrokeStore';
 import type { PipelineSettingsSource } from './pen-stroke-config';
 import { pipelineConfigOf } from './pen-stroke-config';
 
 /** A ghost is shown this long, fading linearly, then pruned. */
 export const GHOST_LIFETIME_MS = 500;
-
-const PASS_THROUGH_GATE: CaptureGateConfig = { variant: 'pass-through' };
-const PASS_THROUGH_RETRACE: RetraceConfig = { variant: 'pass-through' };
 
 export interface LiveStrokeSettings {
     captureGate: CaptureGateConfig;
@@ -48,7 +53,11 @@ export function snapshotLiveSettings(source: LiveSettingsSource): LiveStrokeSett
     return {
         captureGate: source.captureGate,
         retrace: source.retrace,
-        pipeline: { ...pipelineConfigOf(source), captureGate: PASS_THROUGH_GATE, retrace: PASS_THROUGH_RETRACE },
+        pipeline: {
+            ...pipelineConfigOf(source),
+            captureGate: CAPTURE_GATE_VARIANT_DEFAULTS['pass-through'],
+            retrace: RETRACE_VARIANT_DEFAULTS['pass-through'],
+        },
         liveFit: source.liveFitEnabled,
     };
 }
@@ -62,7 +71,7 @@ function addGhost(session: LiveStrokeSession, step: RetraceStepResult, nowMs: nu
     const erased = [...step.removed, ...step.droppedPending];
     if (erased.length === 0) return;
     const { kept } = session.retrace;
-    const points = [kept[kept.length - 1], ...erased].map((p): Vector2 => ({ x: p.x, y: p.y }));
+    const points = [kept[kept.length - 1], ...erased].map(positionOf);
     session.ghosts.push({ points, bornMs: nowMs });
 }
 

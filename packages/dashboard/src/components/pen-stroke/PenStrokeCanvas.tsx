@@ -6,6 +6,7 @@ import { lerpStroke, smoothStroke } from '@proc-geo/core';
 import type { StrokePoint } from '@proc-geo/core';
 import { usePenStrokeStore } from '../../stores/usePenStrokeStore';
 import PenStrokeLiveLayer from './PenStrokeLiveLayer';
+import { flattenPoints } from './flatten-points';
 import { STROKE_COLOR } from './pen-stroke-colors';
 import { useLiveLayerRefs, useLiveStroke } from './useLiveStroke';
 
@@ -87,8 +88,8 @@ export default function PenStrokeCanvas() {
                 head.visible(visible);
                 if (visible) {
                     const smoothed = smoothStroke(buffer, state.smoothing);
-                    rawLine.points(buffer.flatMap((p) => [p.x, p.y]));
-                    smoothLine.points(smoothed.flatMap((p) => [p.x, p.y]));
+                    rawLine.points(flattenPoints(buffer));
+                    smoothLine.points(flattenPoints(smoothed));
                     const tip = smoothed[smoothed.length - 1];
                     head.position({ x: tip.x, y: tip.y });
                 }
@@ -134,18 +135,12 @@ export default function PenStrokeCanvas() {
 
     const displayPoints = useMemo(() => {
         if (isDrawing || !result) return [];
-        return lerpStroke(result.raw, result.correspondence, lerpAlpha).flatMap((p) => [p.x, p.y]);
+        return flattenPoints(lerpStroke(result.raw, result.correspondence, lerpAlpha));
     }, [isDrawing, result, lerpAlpha]);
 
     const showBudget = budgetPreviewEnabled && !isDrawing && copySummary !== null;
-    const budgetPoints = useMemo(
-        () => (copySummary ? copySummary.vertices.flatMap((v) => [v.x, v.y]) : []),
-        [copySummary],
-    );
-    const sourcePoints = useMemo(
-        () => (result ? result.raw.flatMap((p) => [p.x, p.y]) : []),
-        [result],
-    );
+    const budgetPoints = useMemo(() => (copySummary ? flattenPoints(copySummary.vertices) : []), [copySummary]);
+    const sourcePoints = useMemo(() => (result ? flattenPoints(result.raw) : []), [result]);
 
     return (
         <div ref={containerRef} style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>

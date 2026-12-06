@@ -1,4 +1,4 @@
-import type { StrokePoint } from '@proc-geo/core';
+import type { StrokePipelineResult, StrokePoint } from '@proc-geo/core';
 import { runStrokePipeline } from '@proc-geo/core';
 import { usePenStrokeStore } from '../../src/stores/usePenStrokeStore';
 import { pipelineConfigOf } from '../../src/components/pen-stroke/pen-stroke-config';
@@ -26,6 +26,11 @@ function liveSettings(overrides: Partial<LiveStrokeSettings> = {}): LiveStrokeSe
     return { ...snapshotLiveSettings(STORE_DEFAULTS), ...overrides };
 }
 
+/** The pen-up result: the whole pipeline run once over a capture, with the store's defaults. */
+function batchResult(capture: StrokePoint[]): StrokePipelineResult {
+    return runStrokePipeline(capture, pipelineConfigOf(STORE_DEFAULTS));
+}
+
 /** Plays a capture into a session sample by sample, one frame apart. */
 function playCapture(capture: StrokePoint[], settings: LiveStrokeSettings): LiveStrokeSession {
     const session = openLiveStrokeSession(capture[0], settings, START_MS);
@@ -37,16 +42,14 @@ describe('what is drawn under the pen is what the pen-up result shows', () => {
     it.each(RECORDED_CAPTURES)('%s', (_name, makeCapture) => {
         const capture = makeCapture();
         const session = playCapture(capture, liveSettings());
-        const batch = runStrokePipeline(capture, pipelineConfigOf(STORE_DEFAULTS));
-        expect(liveVisiblePoints(session)).toEqual(batch.raw);
+        expect(liveVisiblePoints(session)).toEqual(batchResult(capture).raw);
         expect(session.capture).toEqual(capture);
     });
 
     it('erases a diagonal out-and-back, and keeps a loop and a 60 degree corner whole', () => {
-        const erased = runStrokePipeline(diagonalOutAndBack(), pipelineConfigOf(STORE_DEFAULTS));
-        expect(erased.retrace.eraseEvents).toBe(1);
-        expect(runStrokePipeline(loopCapture(), pipelineConfigOf(STORE_DEFAULTS)).retrace.eraseEvents).toBe(0);
-        expect(runStrokePipeline(cornerCapture(), pipelineConfigOf(STORE_DEFAULTS)).retrace.eraseEvents).toBe(0);
+        expect(batchResult(diagonalOutAndBack()).retrace.eraseEvents).toBe(1);
+        expect(batchResult(loopCapture()).retrace.eraseEvents).toBe(0);
+        expect(batchResult(cornerCapture()).retrace.eraseEvents).toBe(0);
     });
 });
 
