@@ -212,6 +212,23 @@ their pen stroke port.**
 - **24. The user, 2026-12-06: The handoff note is approved and written to
   `D:\Coding\resort_game\PistePerfect_5_7\Notes\buildables\pen-retrace-port-handoff.md`, untracked (PBA.D11 as amended,
   PBA.D23); that worktree's own session commits it.**
+- **25. The Opus audit of `ebe2d35..ad02908` is ruled: F1, F2, F3, F5 and F6 are upheld and block the merge; F4 and F7
+  are declined.**
+  - Report: `Saved/Reviews/feature-pen-backtrack-erase/pen-retrace-opus-audit.md` (7 findings, 1 unconfirmed).
+  - **F1 upheld:** retreat is a straight line from the kept end, so a return leg at angle θ sits `engage · sin θ` off
+    the line at the engage distance; the cone is `asin(captureRadius / engageDistance)`, 30° at the defaults, not the
+    spec's `atan` 26.6°. The spec's decision 19 is corrected; the lead corrected the handoff note in the same ruling.
+  - **F2, F3 upheld:** test the cut's joint as the lerp at `t` of the two old kept points (the step the C++ host copies
+    onto `RawSamplesWorld`), and make the exit-corridor test leave `exitRadius` while still moving backwards.
+  - **F5 upheld:** core's README states that `correspondence` is index-matched to `result.raw`, not the caller's
+    capture, and lists the two new stages.
+  - **F6 upheld:** `@proc-geo/test-fixtures` is publishable, so its stroke sampler refuses a non-positive spacing, a
+    zero radius or sweep, and an empty vertex list, by throwing a named error.
+  - **F4 declined as a behaviour change:** a jitter sample landing on the kept end mid-erase disengages it. The user
+    played the draft with no notes (PBA.D21); the spec's "never stutters" claim in decision 16 is narrowed to samples
+    that keep retreating, and the handoff note names the trait under "Watch for".
+  - **F7 declined:** `positionOf` and `CorridorRetraceConfig` cross the package boundary to the dashboard, which cycle 1
+    ruled in (PBA.D20, PBA.D22).
 
 ## Findings
 
