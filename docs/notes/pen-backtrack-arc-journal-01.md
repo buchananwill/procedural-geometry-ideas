@@ -4,7 +4,7 @@ type: workflow
 area: dashboard
 status: active
 date: 2026-12-06
-record_of: []
+record_of: [pen-retrace-stage-decisions.md]
 ---
 
 # Pen Backtrack Erase Arc: Session 1 Journal
@@ -52,7 +52,10 @@ their pen stroke port.**
 
 ## 4. Next work
 
-**Not yet written.**
+1. **Approve the retrace spec** (PBA.D12) once the spec writer returns, holding it to `low-entropy-design`.
+2. **Dispatch a Sonnet implementer** on the approved spec; then the three TypeScript reviewers in parallel; then a Haiku
+   verifier on the revised commit.
+3. **Put the C++ handoff note's destination and text to the user** (PBA.D11) once the sandbox is tuned.
 
 ## 5. Open items
 
@@ -136,6 +139,17 @@ their pen stroke port.**
   `OfferTick`, and the state PBA.F1 names that must be cut or reset with the buffer.**
   - Writing into the resort_game repo is a cross-project act; the lead puts the note's destination and text to the user
     before writing it there.
+- **12. The retrace stage is specified before it is built: an Opus spec writer drafts
+  `docs/notes/pen-retrace-stage-decisions.md` against PBA.D3 to PBA.D10, and the lead approves it (or puts it to the
+  user) before any implementer is dispatched.**
+- **13. The user, 2026-12-06: The user endorses PBA.D3 to PBA.D11 as summarised to them, and reads the retrace spec
+  before any implementer is dispatched: the spec of PBA.D12 goes to the user, not only to the lead.**
+- **14. The lead approves `pen-retrace-stage-decisions.md` at `29b7a09` (65 decisions; defaults r 8, exit 12, engage 16,
+  window 64 px, gate 3 px, 35 deg, chord 6), subject to the user's reading under PBA.D13.**
+  - Held to `low-entropy-design`: one step function with the batch fold on it (no second implementation), the new UI in
+    new files because the canvas and panel are over the component cap, and `lerpStrokePoint` moved rather than copied.
+  - Core's default pipeline leaves the gate and retrace off, so no existing caller or test changes behaviour; the
+    sandbox store turns them on.
 
 ## Findings
 
@@ -175,3 +189,10 @@ their pen stroke port.**
 - **F3. The CLAUDE.md form `pnpm --filter @proc-geo/core test -- --testPathPatterns=<p>` runs nothing on this machine:
   this pnpm passes the `--` through to jest literally, so jest matches the pattern `--testPathPatterns=<p>` and finds no
   tests. Drop the `--`.** (the lead, reading the baseline verifier's log pba-baseline-1.log, 2026-12-06)
+- **F4. PBA.D6's "projection onto the kept stroke" read as the nearest point is defeated by the pen's own just-appended
+  samples, and retreat read as arc length is triggered by scribbling at a pause; the spec projects only onto segments
+  that pass the direction gate, and measures retreat as straight-line distance from the kept end.** (the Opus spec
+  writer, 2026-12-06, in pen-retrace-stage-decisions.md decisions 9 and 12; the lead checked the reasoning, not by
+  measurement)
+  - Neither change contradicts a property of PBA.D6. Spec tests 54 (a hairpin 6 px inside the corridor erases) and 58
+    (pause jitter does not) pin them.
