@@ -134,7 +134,7 @@ function reflexVertexCount(polygon: Vector2[], minDeg: number): number {
 }
 
 function serializeOpenResult(result: StrokePipelineResult): string {
-    const { closed: _closed, ...openFields } = result;
+    const { closed: _closed, retrace: _retrace, ...openFields } = result;
     return JSON.stringify(openFields);
 }
 
@@ -144,7 +144,7 @@ interface GoldenCase {
     name: string;
     config: StrokePipelineConfig;
     raw: StrokePoint[];
-    result: Omit<StrokePipelineResult, 'closed'>;
+    result: Omit<StrokePipelineResult, 'closed' | 'retrace'>;
 }
 
 /**

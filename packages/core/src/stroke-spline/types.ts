@@ -47,7 +47,31 @@ export type ClosureConfig =
     | { variant: 'pass-through' }
     | { variant: 'distance-threshold'; threshold: number };
 
+/** Admits a capture sample only once it is far enough from the last admitted one. */
+export type CaptureGateConfig =
+    | { variant: 'pass-through' }
+    | { variant: 'min-distance'; distance: number };
+
+/** Erase-on-backtrack. Every length is in stroke units; the sandbox's are screen pixels. */
+export type RetraceConfig =
+    | { variant: 'pass-through' }
+    | {
+          variant: 'corridor';
+          captureRadius: number; // r: corridor half-width while drawing or pending
+          exitRadius: number; // corridor half-width while engaged; precondition exitRadius >= captureRadius
+          engageDistance: number; // d: straight-line retreat from the kept end that engages erasing
+          searchWindow: number; // W: arc length, back from the kept end, that projection may land in
+          maxAngleDeg: number; // direction gate: widest angle between motion and the reversed tangent
+          motionChord: number; // shortest displacement that defines a motion direction
+      };
+
+export type CorridorRetraceConfig = Extract<RetraceConfig, { variant: 'corridor' }>;
+
 export interface StrokePipelineConfig {
+    /** Optional; omitting it is identical to `{ variant: 'pass-through' }`. */
+    captureGate?: CaptureGateConfig;
+    /** Optional; omitting it is identical to `{ variant: 'pass-through' }`. */
+    retrace?: RetraceConfig;
     smoothing: SmoothingConfig;
     simplification: SimplificationConfig;
     cornerDetection: CornerDetectionConfig;
@@ -90,8 +114,19 @@ export interface FitResult {
     maxError: number;
 }
 
+export interface RetraceTally {
+    eraseEvents: number; // engagements
+    erasedSamples: number; // kept points removed by cuts plus pending samples dropped on engagement
+}
+
+export interface PipelineRetraceReport extends RetraceTally {
+    admittedCount: number; // capture samples the gate admitted
+}
+
 export interface StrokePipelineResult {
+    /** The gated, retraced stroke every later stage consumes. */
     raw: StrokePoint[];
+    retrace: PipelineRetraceReport;
     smoothed: StrokePoint[];
     simplified: StrokePoint[];
     corners: CornerDetectionResult;

@@ -2,15 +2,23 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { current } from 'immer';
 import type {
+    CaptureGateConfig,
     ClosureConfig,
     CornerDetectionConfig,
     FittingConfig,
+    RetraceConfig,
     SimplificationConfig,
     SmoothingConfig,
     StrokePipelineResult,
     StrokePoint,
 } from '@proc-geo/core';
-import { DEFAULT_STROKE_PIPELINE_CONFIG, runStrokePipeline } from '@proc-geo/core';
+import {
+    CAPTURE_GATE_VARIANT_DEFAULTS,
+    DEFAULT_STROKE_PIPELINE_CONFIG,
+    RETRACE_VARIANT_DEFAULTS,
+    runStrokePipeline,
+} from '@proc-geo/core';
+import { pipelineConfigOf } from '../components/pen-stroke/pen-stroke-config';
 import type { StrokeClipboardSummary, StrokeReductionMode } from '../components/pen-stroke/stroke-clipboard';
 import {
     clampVertexBudget,
@@ -19,8 +27,11 @@ import {
 } from '../components/pen-stroke/stroke-clipboard';
 
 export interface PenStrokeStoreState {
-    rawPoints: StrokePoint[];
+    /** The ungated capture of the last stroke, written once at pen-up; the fixture until redrawn. */
+    capture: StrokePoint[];
     isDrawing: boolean;
+    captureGate: CaptureGateConfig;
+    retrace: RetraceConfig;
     smoothing: SmoothingConfig;
     simplification: SimplificationConfig;
     cornerDetection: CornerDetectionConfig;
@@ -64,11 +75,14 @@ export interface PenStrokeStoreState {
     smoothingPreviewEnabled: boolean;
     /** View-level toggle for drawing the budget-clamped polygon over the stroke. Off by default. */
     budgetPreviewEnabled: boolean;
+    /** View-level toggle: refit the visible stroke on every admitted sample while drawing. */
+    liveFitEnabled: boolean;
 
-    beginStroke: (p: StrokePoint) => void;
-    appendPoint: (p: StrokePoint) => void;
-    endStroke: () => void;
+    beginStroke: () => void;
+    endStroke: (capture: StrokePoint[]) => void;
     clearStroke: () => void;
+    setCaptureGate: (config: CaptureGateConfig) => void;
+    setRetrace: (config: RetraceConfig) => void;
     setSmoothing: (config: SmoothingConfig) => void;
     setSimplification: (config: SimplificationConfig) => void;
     setCornerDetection: (config: CornerDetectionConfig) => void;
@@ -79,25 +93,37 @@ export interface PenStrokeStoreState {
     setLerpAlpha: (alpha: number) => void;
     setSmoothingPreviewEnabled: (enabled: boolean) => void;
     setBudgetPreviewEnabled: (enabled: boolean) => void;
+    setLiveFitEnabled: (enabled: boolean) => void;
 }
 
-/** Re-run the full pipeline from the stored raw input (the fixture until re-drawn). */
+/** The clipboard payload for a result; a retrace can leave fewer than two points, which no payload can be built from. */
+function copySummaryOf(
+    result: StrokePipelineResult | null,
+    budget: number,
+    mode: StrokeReductionMode,
+): StrokeClipboardSummary | null {
+    return result && result.raw.length >= 2 ? summariseStrokeCopy(result, budget, mode) : null;
+}
+
+/** Re-run the full pipeline from the stored capture (the fixture until re-drawn). */
 function rerun(s: PenStrokeStoreState) {
-    if (s.isDrawing || s.rawPoints.length < 2) {
+    if (s.isDrawing || s.capture.length < 2) {
         s.result = null;
         s.copySummary = null;
         return;
     }
     const plain = current(s);
-    const result = runStrokePipeline(plain.rawPoints, {
-        smoothing: plain.smoothing,
-        simplification: plain.simplification,
-        cornerDetection: plain.cornerDetection,
-        fitting: plain.fitting,
-        closure: plain.closure,
-    }) as StrokePipelineResult;
+    const result = runStrokePipeline(plain.capture, pipelineConfigOf(plain));
     s.result = result;
-    s.copySummary = summariseStrokeCopy(result, plain.vertexBudget, plain.reductionMode);
+    s.copySummary = copySummaryOf(result, plain.vertexBudget, plain.reductionMode);
+}
+
+/** Pen down or cleared: no capture, no result. */
+function resetStroke(s: PenStrokeStoreState, isDrawing: boolean) {
+    s.capture = [];
+    s.isDrawing = isDrawing;
+    s.result = null;
+    s.copySummary = null;
 }
 
 /**
@@ -121,8 +147,10 @@ const PEN_DEFAULT_VERTEX_BUDGET = 16;
 
 export const usePenStrokeStore = create<PenStrokeStoreState>()(
     immer((set) => ({
-        rawPoints: [],
+        capture: [],
         isDrawing: false,
+        captureGate: CAPTURE_GATE_VARIANT_DEFAULTS['min-distance'],
+        retrace: RETRACE_VARIANT_DEFAULTS['corridor'],
         smoothing: DEFAULT_STROKE_PIPELINE_CONFIG.smoothing,
         simplification: DEFAULT_STROKE_PIPELINE_CONFIG.simplification,
         cornerDetection: DEFAULT_STROKE_PIPELINE_CONFIG.cornerDetection,
@@ -135,34 +163,35 @@ export const usePenStrokeStore = create<PenStrokeStoreState>()(
         copySummary: null,
         smoothingPreviewEnabled: false,
         budgetPreviewEnabled: false,
+        liveFitEnabled: false,
 
-        beginStroke: (p) =>
-            set((s) => {
-                s.rawPoints = [p];
-                s.isDrawing = true;
-                s.result = null;
-                s.copySummary = null;
-            }),
+        // Drawing never writes the store: the live session holds the samples and
+        // hands the whole capture over once, at pen-up.
+        beginStroke: () => set((s) => resetStroke(s, true)),
 
-        appendPoint: (p) =>
+        endStroke: (capture) =>
             set((s) => {
                 if (!s.isDrawing) return;
-                s.rawPoints.push(p);
-            }),
-
-        endStroke: () =>
-            set((s) => {
-                if (!s.isDrawing) return;
+                s.capture = capture;
                 s.isDrawing = false;
                 rerun(s);
             }),
 
-        clearStroke: () =>
+        clearStroke: () => set((s) => resetStroke(s, false)),
+
+        setCaptureGate: (config) =>
             set((s) => {
-                s.rawPoints = [];
-                s.isDrawing = false;
-                s.result = null;
-                s.copySummary = null;
+                s.captureGate = config;
+                rerun(s);
+            }),
+
+        setRetrace: (config) =>
+            set((s) => {
+                s.retrace =
+                    config.variant === 'corridor' && config.exitRadius < config.captureRadius
+                        ? { ...config, exitRadius: config.captureRadius }
+                        : config;
+                rerun(s);
             }),
 
         setSmoothing: (config) =>
@@ -203,9 +232,7 @@ export const usePenStrokeStore = create<PenStrokeStoreState>()(
                 // Only the budgeting is redone: the budget is applied to the
                 // pipeline's output, so nothing upstream of it can have changed.
                 const plain = current(s);
-                s.copySummary = plain.result
-                    ? summariseStrokeCopy(plain.result, clamped, plain.reductionMode)
-                    : null;
+                s.copySummary = copySummaryOf(plain.result, clamped, plain.reductionMode);
             }),
 
         setReductionMode: (mode) =>
@@ -217,9 +244,7 @@ export const usePenStrokeStore = create<PenStrokeStoreState>()(
                 // once, is what keeps the canvas preview and the clipboard the
                 // same vertices rather than two reductions that happen to agree.
                 const plain = current(s);
-                s.copySummary = plain.result
-                    ? summariseStrokeCopy(plain.result, plain.vertexBudget, mode)
-                    : null;
+                s.copySummary = copySummaryOf(plain.result, plain.vertexBudget, mode);
             }),
 
         setLerpAlpha: (alpha) =>
@@ -235,6 +260,11 @@ export const usePenStrokeStore = create<PenStrokeStoreState>()(
         setBudgetPreviewEnabled: (enabled) =>
             set((s) => {
                 s.budgetPreviewEnabled = enabled;
+            }),
+
+        setLiveFitEnabled: (enabled) =>
+            set((s) => {
+                s.liveFitEnabled = enabled;
             }),
     }))
 );

@@ -6,6 +6,11 @@ export type {
     CornerDetectionConfig,
     FittingConfig,
     ClosureConfig,
+    CaptureGateConfig,
+    RetraceConfig,
+    CorridorRetraceConfig,
+    RetraceTally,
+    PipelineRetraceReport,
     SeamNeighbours,
     StrokePipelineConfig,
     CornerDetectionResult,
@@ -15,6 +20,17 @@ export type {
 } from './types';
 
 export { evaluateCubicBezier, cubicBezierDerivative, cubicBezierSecondDerivative } from './bezier';
+export type {
+    RetraceAction,
+    RetraceCut,
+    RetracePhase,
+    RetraceResult,
+    RetraceState,
+    RetraceStepResult,
+} from './retrace';
+export { createRetraceState, stepRetrace, finishRetrace, retraceStroke } from './retrace';
+export { isAdmitted, gateCapture } from './capture-gate';
+export { lerpStrokePoint, positionOf } from './stroke-point';
 export { smoothStroke } from './smoothing';
 export { simplifyStroke } from './simplification';
 export { detectCorners } from './corner-detection';
@@ -43,4 +59,6 @@ export {
     CORNER_DETECTION_VARIANT_DEFAULTS,
     FITTING_VARIANT_DEFAULTS,
     CLOSURE_VARIANT_DEFAULTS,
+    CAPTURE_GATE_VARIANT_DEFAULTS,
+    RETRACE_VARIANT_DEFAULTS,
 } from './pipeline';

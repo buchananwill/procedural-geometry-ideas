@@ -1,22 +1,26 @@
 import type { Vector2 } from '../straight-skeleton/types';
 import type {
+    CaptureGateConfig,
     ClosureConfig,
     CornerDetectionConfig,
     FittingConfig,
+    PipelineRetraceReport,
+    RetraceConfig,
     SimplificationConfig,
     SmoothingConfig,
     StrokePipelineConfig,
     StrokePipelineResult,
     StrokePoint,
 } from './types';
+import { gateCapture } from './capture-gate';
+import { retraceStroke } from './retrace';
 import { smoothStroke } from './smoothing';
 import { simplifyStroke } from './simplification';
 import { detectCorners } from './corner-detection';
 import { fitStroke } from './fitting';
 import { applyClosure, closeFittedChain } from './closure';
 import { mapByArcLengthFraction, mapRawToSpline } from './correspondence';
-
-const OPEN_CLOSURE_CONFIG: ClosureConfig = { variant: 'pass-through' };
+import { positionOf } from './stroke-point';
 
 export const DEFAULT_STROKE_PIPELINE_CONFIG: StrokePipelineConfig = {
     smoothing: { variant: 'moving-average', windowSize: 5 },
@@ -61,14 +65,52 @@ export const CLOSURE_VARIANT_DEFAULTS: Record<ClosureConfig['variant'], ClosureC
     'distance-threshold': { variant: 'distance-threshold', threshold: 20 },
 };
 
-export function runStrokePipeline(raw: StrokePoint[], config: StrokePipelineConfig): StrokePipelineResult {
+export const CAPTURE_GATE_VARIANT_DEFAULTS: Record<CaptureGateConfig['variant'], CaptureGateConfig> = {
+    'pass-through': { variant: 'pass-through' },
+    'min-distance': { variant: 'min-distance', distance: 3 },
+};
+
+/** Screen-pixel defaults; the reasoning for each is decisions 20 to 25 of pen-retrace-stage-decisions.md. */
+export const RETRACE_VARIANT_DEFAULTS: Record<RetraceConfig['variant'], RetraceConfig> = {
+    'pass-through': { variant: 'pass-through' },
+    'corridor': {
+        variant: 'corridor',
+        captureRadius: 8,
+        exitRadius: 12,
+        engageDistance: 16,
+        searchWindow: 64,
+        maxAngleDeg: 35,
+        motionChord: 6,
+    },
+};
+
+/** Fewer than two points cannot be smoothed, fitted or closed: every later stage is the stroke itself. */
+function degenerateResult(raw: StrokePoint[], retrace: PipelineRetraceReport): StrokePipelineResult {
+    return {
+        raw,
+        retrace,
+        smoothed: raw.slice(),
+        simplified: raw.slice(),
+        corners: { points: raw.slice(), cornerIndices: [] },
+        fit: null,
+        correspondence: raw.map(positionOf),
+        closed: false,
+    };
+}
+
+export function runStrokePipeline(capture: StrokePoint[], config: StrokePipelineConfig): StrokePipelineResult {
+    const admitted = gateCapture(capture, config.captureGate ?? CAPTURE_GATE_VARIANT_DEFAULTS['pass-through']);
+    const { points: raw, ...tally } = retraceStroke(admitted, config.retrace ?? RETRACE_VARIANT_DEFAULTS['pass-through']);
+    const retrace: PipelineRetraceReport = { admittedCount: admitted.length, ...tally };
+    if (raw.length < 2) return degenerateResult(raw, retrace);
+
     const smoothed = smoothStroke(raw, config.smoothing);
     const simplified = simplifyStroke(smoothed, config.simplification);
     const detected = detectCorners(simplified, config.cornerDetection);
     const { closed, corners, seam } = applyClosure(
         raw,
         detected,
-        config.closure ?? OPEN_CLOSURE_CONFIG,
+        config.closure ?? CLOSURE_VARIANT_DEFAULTS['pass-through'],
         config.cornerDetection,
     );
     const fit = fitStroke(corners, config.fitting, seam);
@@ -81,11 +123,11 @@ export function runStrokePipeline(raw: StrokePoint[], config: StrokePipelineConf
         // Pass-through fitting: the final polyline itself is the morph target.
         correspondence =
             corners.points.length === raw.length
-                ? corners.points.map((p) => ({ x: p.x, y: p.y }))
+                ? corners.points.map(positionOf)
                 : mapByArcLengthFraction(raw, corners.points);
     }
 
-    return { raw, smoothed, simplified, corners, fit, correspondence, closed };
+    return { raw, retrace, smoothed, simplified, corners, fit, correspondence, closed };
 }
 
 /** View-level morph between the raw capture and its spline correspondence. */

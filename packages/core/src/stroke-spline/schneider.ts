@@ -1,6 +1,7 @@
 import type { Vector2 } from '../straight-skeleton/types';
 import type { CubicBezier, FitResult, SeamNeighbours, SplineParameterization } from './types';
 import { evaluateCubicBezier, cubicBezierDerivative, cubicBezierSecondDerivative } from './bezier';
+import { distanceBetween } from './stroke-point';
 
 /**
  * Schneider's algorithm ("An Algorithm for Automatically Fitting Digitized
@@ -15,10 +16,6 @@ import { evaluateCubicBezier, cubicBezierDerivative, cubicBezierSecondDerivative
 
 const MAX_REPARAM_ITERATIONS = 4;
 const DEDUPE_EPSILON_SQ = 1e-12;
-
-function dist(a: Vector2, b: Vector2): number {
-    return Math.hypot(a.x - b.x, a.y - b.y);
-}
 
 function normalizeOrNull(v: Vector2): Vector2 | null {
     const len = Math.hypot(v.x, v.y);
@@ -38,7 +35,7 @@ interface FitState {
 function chordLengthParameterize(points: Vector2[], first: number, last: number): number[] {
     const u: number[] = [0];
     for (let i = first + 1; i <= last; i++) {
-        u.push(u[u.length - 1] + dist(points[i], points[i - 1]));
+        u.push(u[u.length - 1] + distanceBetween(points[i], points[i - 1]));
     }
     const total = u[u.length - 1];
     if (total > 0) {
@@ -90,7 +87,7 @@ function generateBezier(
     let alphaR = detC0C1 === 0 ? 0 : detC0X / detC0C1;
 
     // Wu/Barsky heuristic fallback for degenerate or negative alphas.
-    const segLength = dist(p0, p3);
+    const segLength = distanceBetween(p0, p3);
     const epsilon = 1e-6 * segLength;
     if (alphaL < epsilon || alphaR < epsilon) {
         alphaL = segLength / 3;
@@ -136,7 +133,7 @@ function computeMaxError(
     let maxDist = 0;
     for (let i = first + 1; i < last; i++) {
         const p = evaluateCubicBezier(seg, u[i - first]);
-        const d = dist(p, points[i]);
+        const d = distanceBetween(p, points[i]);
         if (d >= maxDist) {
             maxDist = d;
             splitPoint = i;
@@ -172,7 +169,7 @@ function fitCubic(state: FitState, first: number, last: number, tHat1: Vector2, 
 
     // Base case: two points — straight-line segment via the Wu/Barsky heuristic.
     if (last - first === 1) {
-        const segLength = dist(points[first], points[last]) / 3;
+        const segLength = distanceBetween(points[first], points[last]) / 3;
         const seg: CubicBezier = {
             p0: points[first],
             p1: { x: points[first].x + tHat1.x * segLength, y: points[first].y + tHat1.y * segLength },
