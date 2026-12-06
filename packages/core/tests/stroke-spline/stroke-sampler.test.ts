@@ -7,6 +7,18 @@ describe('the stroke sampler refuses an input that has no sampling', () => {
         expect(() => createStrokeSampler(spacing, 16)).toThrow(StrokeSamplerInputError);
     });
 
+    it.each([-16, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+        'refuses an interval of %d ms',
+        (intervalMs) => {
+            expect(() => createStrokeSampler(3, intervalMs)).toThrow(StrokeSamplerInputError);
+        },
+    );
+
+    it('accepts a zero interval, giving every sample the time zero', () => {
+        const { trace } = createStrokeSampler(3, 0);
+        expect(trace(polyline([0, 0], [7, 0])).map((p) => p.t)).toEqual([0, 0, 0, 0]);
+    });
+
     it('refuses to trace an empty vertex list', () => {
         const { trace } = createStrokeSampler(3, 16);
         expect(() => trace([])).toThrow(StrokeSamplerInputError);

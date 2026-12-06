@@ -293,11 +293,20 @@ section: the capture gate and retrace controls, the live-fit switch and the read
     alone: truncate to `keepCount`, then append the lerp at `t` when `t > 0`.
 18. **Retrace never erases the first sample** (PBA.D9): a cut keeps at least `kept[0]` because `keepCount ≥ 1`, and a
     `kept` of one point has no projection, so retracing past the anchor disengages and draws on from it.
-19. **The effective erase cone is `asin(captureRadius / engageDistance)`**, 30° at the defaults. The retreat is the
-    straight-line distance from the kept end (decision 12) and the corridor bounds the perpendicular offset from the
-    line, so a straight return leg at angle `θ` from the kept end sits `engageDistance · sin θ` off the line when its
-    retreat reaches `engageDistance`, and it engages only while that is at most `captureRadius`. A return leg at a
-    wider angle leaves the corridor before it retreats far enough to engage, whatever the direction gate allows.
+19. **The erase cone is at most `asin(captureRadius / engageDistance)`**, 30° at the defaults, and about 22.4° for a
+    stroke sampled at 3 px. The retreat is the straight-line distance from the kept end (decision 12) and the corridor
+    bounds the perpendicular offset from the line, so a straight return leg at angle `θ` from the kept end sits
+    `engageDistance · sin θ` off the line when its retreat reaches `engageDistance`, and it engages only while that is
+    at most `captureRadius`. That 30° is a ceiling, reached only with the kept end at the corner. The return leg's
+    first samples come before the motion chord reads backwards (decision 7), so they have no direction and append
+    (decision 13), which moves the kept end onto the leg. At 3 px sampling the first return sample, 3 px from the
+    corner, appends, and the retreat from it reaches `engageDistance` at a leg distance of 19 px, so the engaging sample
+    is the one at 21 px and the cone is `asin(8 / 21)`, about 22.4°. A 25° leg is 8.87 px off the line at 21 px, leaves
+    the corridor and never erases. The second return sample lies exactly one `motionChord` from the corner, so whether
+    it has a direction is decided by float rounding; where it has none it appends too, the kept end is 6 px onto the
+    leg, and the cone narrows to `asin(8 / 24)`, about 19.5°. The cone approaches 30° only as the sample spacing nears
+    `motionChord`. A return leg at a wider angle than the cone leaves the corridor before it retreats far enough to
+    engage, whatever the direction gate allows.
 
 ### Defaults, in screen pixels (PBA.D7)
 

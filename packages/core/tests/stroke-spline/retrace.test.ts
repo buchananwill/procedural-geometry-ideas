@@ -233,6 +233,37 @@ describe('retraceStroke: the erase cases', () => {
     });
 });
 
+// Decision 19: the 30 degree ceiling needs the kept end at the corner. A stroke sampled at 3 px extends the kept end
+// onto the return leg before the motion chord reads backwards, so the cone it gets is about 22.4 degrees, or 19.5 when
+// the second sample, exactly one chord from the corner, also appends. These legs sit either side of both, inside the
+// ceiling: 15 degrees engages and 26 degrees never engages.
+describe('retraceStroke: the erase cone of a sampled return leg', () => {
+    const LEG_LENGTH = 30;
+
+    function outThenReturnAt(degrees: number): StrokePoint[] {
+        const radians = (degrees * Math.PI) / 180;
+        const corner = { x: 150, y: 0 };
+        const legEnd = { x: corner.x - LEG_LENGTH * Math.cos(radians), y: LEG_LENGTH * Math.sin(radians) };
+        return sampleVertices([{ x: 0, y: 0 }, corner, legEnd]);
+    }
+
+    it('erases a return leg 15 degrees off the stroke, back along the line to where the pen ended', () => {
+        const result = retraceStroke(outThenReturnAt(15), CORRIDOR);
+        const last = result.points[result.points.length - 1];
+        expect(result.eraseEvents).toBe(1);
+        expect(last.x).toBeCloseTo(150 - LEG_LENGTH * Math.cos((15 * Math.PI) / 180), 9);
+        expect(last.y).toBeCloseTo(0, 9);
+        result.points.forEach((p) => expect(p.y).toBeCloseTo(0, 9));
+    });
+
+    it('keeps a return leg 26 degrees off the stroke, which leaves the corridor before it can engage', () => {
+        const samples = outThenReturnAt(26);
+        const result = retraceStroke(samples, CORRIDOR);
+        expect(result.eraseEvents).toBe(0);
+        expect(result.points).toEqual(samples);
+    });
+});
+
 describe('retraceStroke: pending samples', () => {
     it('flushes a hesitation that turned away, keeping every sample in order', () => {
         const samples = hesitationThatTurnsAway();
@@ -351,8 +382,9 @@ describe('stepRetrace: the step contract', () => {
         expect(retreating('drawing')).toBe('append');
     });
 
-    // Decision 19: a straight return leg engages while engageDistance * sin(angle) <= captureRadius, so the cone is
-    // asin(8 / 16) = 30 degrees at the defaults. The pen is placed just past the engage distance along the leg.
+    // Decision 19: a straight return leg engages while engageDistance * sin(angle) <= captureRadius, so the ceiling is
+    // asin(8 / 16) = 30 degrees at the defaults, reached with the kept end at the corner. The pen is placed just past
+    // the engage distance along the leg; the cone a sampled stroke gets is tested above.
     const CONE_ROWS: [number, RetraceStepResult['action']][] = [
         [29.9, 'engage'],
         [30.1, 'append'],

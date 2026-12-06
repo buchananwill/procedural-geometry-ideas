@@ -7,7 +7,7 @@ export interface StrokeSampler {
     arc: (center: Vector2, radius: number, startRad: number, sweepRad: number) => Vector2[];
 }
 
-/** Thrown by the stroke sampler for an input that has no sampling: a non-positive spacing, a zero radius or sweep, no vertices. */
+/** Thrown by the stroke sampler for an input that has no sampling: a non-positive spacing, a negative or non-finite interval, a zero radius or sweep, no vertices. */
 export class StrokeSamplerInputError extends Error {
     constructor(message: string) {
         super(message);
@@ -21,9 +21,16 @@ function requirePositiveFinite(value: number, name: string): void {
     }
 }
 
+function requireNonNegativeFinite(value: number, name: string): void {
+    if (!(Number.isFinite(value) && value >= 0)) {
+        throw new StrokeSamplerInputError(`${name} must be a non-negative finite number, got ${value}`);
+    }
+}
+
 /** A sampler at a pointer's cadence: `spacing` px of arc length between samples, `intervalMs` apart in time. */
 export function createStrokeSampler(spacing: number, intervalMs: number): StrokeSampler {
     requirePositiveFinite(spacing, 'spacing');
+    requireNonNegativeFinite(intervalMs, 'intervalMs');
     return {
         trace(vertices) {
             if (vertices.length === 0) throw new StrokeSamplerInputError('trace needs at least one vertex');
