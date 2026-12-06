@@ -1,0 +1,177 @@
+---
+title: "Pen Backtrack Erase Arc: Session 1 Journal"
+type: workflow
+area: dashboard
+status: active
+date: 2026-12-06
+record_of: []
+---
+
+# Pen Backtrack Erase Arc: Session 1 Journal
+
+**This is the head of the thread**, the arc's first session. Decisions start at 1 and findings at F1, cited project-wide
+as PBA.D1 and PBA.F1.
+
+## Reading order for a fresh context
+
+1. §2, §4 and §5 below, then §3 for the operational manual.
+2. Earlier decisions and findings only where this journal cites them, each with `journal.py show <id>`. **Do not read
+   any journal end to end**, this one included.
+
+## 1. The arc's charter
+
+**Prototype, in the `/pen-stroke` sandbox, the maths and the UI/UX by which a pen stroke that backtracks over its own
+just-drawn stretch erases that stretch instead of drawing over it, and hand the result to the Piste Perfect C++ team for
+their pen stroke port.**
+- The need is the Piste Perfect playtest of 2026-12-03 (`claude_work/Notes/core-systems/playtest_feedback-3-12-26.md` in
+  the resort_game repo), item "Undoing pathway placement": "The instinct is to go back over the path to delete it, but
+  this adds more pathway and forces you to discard and start again."
+- Piste Perfect's placement-input roadmap, node 2 ("Pen and click"), holds this item open as "how the pen detects
+  back-tracking or undo intent", and proposes without ruling that "a stroke head returning along its own path retracts
+  it". This arc answers that open question; the C++ side rules on adopting it.
+- The deliverables are: the maths as a pure, port-shaped core module with tests; the sandbox UI that exercises and tunes
+  it; and a handoff note for the C++ team that states the algorithm, its defaults in the port's units, and every
+  deviation of their port this arc must account for.
+- The arc's code is `PBA`; its branch is `feature/pen-backtrack-erase`, cut from `main`.
+
+## 2. State as at bootstrap
+
+- Branch `feature/pen-backtrack-erase`, cut from `main` at `6e3ee95`; head `996d0bb` (the PBA claim merge). Not pushed.
+- Measured at `996d0bb` by a Haiku verifier, 2026-12-06: core `--testPathPatterns=stroke-spline` 7 suites, 207 tests,
+  all pass (log `pba-baseline-3.log` in the session scratchpad); dashboard 30 suites, 609 tests, all pass
+  (`pba-baseline-2.log`). The dashboard log carries `stepAlgorithm: 1 sub-polygon(s) failed` warnings from two
+  holed-solve suites; they pass.
+- The untracked `apps/building-shell/experiments/*` directories belong to the building-shell arc. Never stage them here.
+
+## 3. Operational manual
+
+- pnpm in Git Bash: `node ~/AppData/Roaming/npm/node_modules/pnpm/bin/pnpm.cjs <args>` (CLAUDE.md). Pass jest flags with
+  no `--` separator (PBA.F3): `... --filter @proc-geo/core test --testPathPatterns=stroke-spline`.
+- The C++ port lives in `D:\Coding\resort_game\claude_work\Source\PistePerfect\`, under `Geometry\Stroke\` and
+  `Buildables\Editing\LandscapePenEmission.*`; its notes in `claude_work\Notes\buildables\` (PBA.F1, PBA.F2).
+
+## 4. Next work
+
+**Not yet written.**
+
+## 5. Open items
+
+**Not yet written.**
+
+## Decisions
+
+- **1. The user, 2026-12-06: This arc prototypes erase-on-backtrack for the pen stroke in this repo's `/pen-stroke`
+  sandbox, for the Piste Perfect C++ pen stroke port to adopt; the lead dispatches a delegate to find the C++ port and
+  its deviations from this repo's design, defaults and sensitivity tuning included.**
+  - The user's steer at bootstrap, 2026-12-06, quoting the playtest item recorded in the charter.
+- **2. The arc's work lands on `feature/pen-backtrack-erase`, cut from `main` at `6e3ee95` and holding the PBA claim
+  merge at `996d0bb`; it is not stacked on `feature/skeleton-holes`.**
+  - The pen stroke sandbox is already on `main`, and `feature/skeleton-holes` carries 11 building-shell commits that
+    have nothing to do with the pen. Stacking on it would tie this arc's merge to that one's.
+- **3. The primary affordance is the gesture itself: retracing the stroke's own recent path with the pen still down
+  erases it. No modifier key, mouse button or undo command is part of this arc.**
+  - The playtest names the instinct ("go back over the path to delete it"), so the fix is to make the instinct work, not
+    to teach a second control. A discrete undo is a separate feature the C++ side can add on its own terms.
+- **4. The retrace maths is a pure, incremental step function in `@proc-geo/core` (`stroke-spline/`), folding one raw
+  sample at a time into a retrace state, with a batch fold over a whole capture built on the same step. That step
+  function is the unit the C++ team ports.**
+  - The C++ pen consumes samples as they arrive, so the port needs the per-sample rule, not only a whole-stroke pass. A
+    batch fold built on the same step makes incremental and replayed results equal by construction, and the test suite
+    asserts it.
+  - The step is free of time, React, Konva and screen units: every length in its config is in the stroke's own units, so
+    the port can feed it world-space samples unchanged.
+- **5. Retrace is the pipeline's first stage, ahead of smoothing, with a `pass-through` variant and a dropdown like
+  every other stage. The store keeps the untouched raw capture as the fixture, and the pipeline's `raw` is the retraced
+  stroke.**
+  - This follows the sandbox's design points 4 and 9 and resolved question 3 (`pen-stroke-design-points.md`): a stage
+    change recomputes from that stage downstream off the stored capture, so a retrace setting can be tuned by replaying
+    the same drawn stroke rather than redrawing it.
+  - During drawing the canvas shows the incremental step's live state; on pen up and on any setting change it shows the
+    batch fold's. The two agree by PBA.D4.
+- **6. The detection model is a bead on the string: a sample retraces when it lies within a capture corridor of the kept
+  stroke, behind its end in arc length, moving against the stroke's local tangent; and erasing begins only after a
+  sustained retreat.**
+  - **Corridor.** A sample retraces only if its distance to the kept polyline is at most the capture radius `r`.
+  - **Local search.** The projection is sought only over the last `W` of the kept stroke's arc length, measured back
+    from its current end, so a stroke that closes a loop or crosses itself far back is never mistaken for a retrace.
+  - **Direction gate.** The pen's motion must point against the polyline's tangent at the projection, within a maximum
+    angle. This is what tells closing a small loop (moving with the tangent at the start) from retracing it.
+  - **Engagement hysteresis.** Samples that retreat less than the engage distance `d` are held pending, drawn but not
+    yet committed. Reaching `d` engages retract: the kept stroke is cut at the projection and the pending samples are
+    dropped. A pending sample that leaves the corridor or turns forward flushes the pending samples into the stroke,
+    which is how an acute corner the player meant survives.
+  - **Engaged.** Each further retracing sample moves the cut back to its projection. A sample that leaves the corridor
+    (with an exit radius above `r`, for hysteresis), or that projects onto the kept stroke's end, disengages and is
+    appended, so drawing resumes from the cut.
+  - The spec writer fixes the exact predicates; these six properties are the contract it answers to.
+- **7. The retrace corridor is a hand-precision quantity, so its lengths are authored in screen pixels: the sandbox's
+  canvas pixels are screen pixels, and the C++ host converts each length to plan centimetres at the cursor's current
+  world-per-pixel scale before handing the config to the step.**
+  - How closely a hand can follow its own line is a property of the hand and the screen, not of the terrain, the same
+    reasoning that put the C++ capture gate in screen space (PBA.F2). A corridor fixed in centimetres would be unusable
+    zoomed out and swallow switchbacks zoomed in.
+  - The step itself stays unit-agnostic (PBA.D4); only the host knows the scale.
+- **8. The sandbox gains a capture gate ahead of retrace, mirroring `FPenStrokeCapture::OfferTick`: a sample is admitted
+  only once it is at least the gate distance (default 3 px) from the last admitted one. Retrace tuning is done on
+  samples as dense as the port's.**
+  - Retrace reads direction from consecutive samples, so its sensitivity depends on sample density. Tuning it on ungated
+    120 Hz pointermove samples would hand the port defaults tuned for a stream it never sees (PBA.F2).
+  - The ungated capture is still what the store keeps as the fixture; the gate is a setting, so replays can compare
+    gated against ungated.
+- **9. Retrace never erases the stroke's first sample.**
+  - In the C++ landscape pen the first sample may be the anchor on an existing marker
+    (`LandscapePenEmission.cpp:257,394-397`); retracing all the way back leaves the anchor and lets the player redraw
+    from it, rather than leaving an empty stroke the host must special-case.
+- **10. The sandbox shows the retrace as it happens: while drawing, the kept stroke, the pending stretch in its own
+  tint, the erased stretch as a short-lived fading ghost, and a ring at the pen head at the capture radius; a "live fit
+  while drawing" toggle re-runs the pipeline on every admitted sample, as the C++ pen does.**
+  - The ring teaches the tolerance; the pending tint shows the hesitation window before erasing commits; the ghost
+    confirms what went. These are the cues the handoff recommends to the C++ team, so they are prototyped here rather
+    than described.
+  - The live-fit toggle exists because the C++ player sees a refitted curve shrink, not a raw polyline (PBA.F1); the
+    sandbox draws raw during a drag by default.
+  - A readout counts erase events and erased samples for the last stroke.
+- **11. The handoff to the C++ team is a note in Piste Perfect's own notes corpus, written at the arc's close, stating
+  the step function, its defaults in screen pixels with the conversion of PBA.D7, the integration point after
+  `OfferTick`, and the state PBA.F1 names that must be cut or reset with the buffer.**
+  - Writing into the resort_game repo is a cross-project act; the lead puts the note's destination and text to the user
+    before writing it there.
+
+## Findings
+
+- **F1. The C++ pen re-runs the whole stroke pipeline from its raw sample buffer on every admitted sample and commits
+  nothing incrementally, so truncating that buffer is all an erase needs for the curve to refit; but three pieces of
+  state beside the buffer assume a stroke that only grows.** (a read-only Explore delegate on the resort_game checkout
+  claude_work (branch feature/placement-input), 2026-12-06; the lead spot-checked LandscapePenEmission.cpp:495-539, the
+  AdoptSamples, RawSamplesWorld, ApplyLatch and CaptureGateEpsilon sites)
+  - Hosts: the landscape pen (`FLandscapePenEmission`, pistes and pathways), the free-draw visualiser
+    (`FreeDrawPenHandler.cpp`) and the region pen (`RegionMarking.cpp`). Capture is `FPenStrokeCapture::OfferTick`; the
+    pipeline is `RunStrokePipeline` (`StrokePipeline.cpp`), stage order as in TS.
+  - Samples are plan-space XY centimetres (a ground raycast); terrain Z is applied only on emission.
+  - **The state an erase must keep in step:** `RawSamplesWorld` (`LandscapePenEmission.h:114`), a 3D array index-matched
+    to `Capture.Samples()`; the per-section marker latch `ApplyLatch` (`LandscapePenEmission.cpp:634`) with
+    `LatchedSectionInteriors` and `LatchedPins`, which only raises marker counts while pins are unchanged; and
+    `MarkerBudgetCap`, which latches on the first grammar refusal.
+  - **Precedent:** `FPenStrokeCapture::AdoptSamples` (`PenStrokeCapture.cpp:54`) replaces the buffer while leaving the
+    clock and the last emitted viewport position alone; its one caller is the region pen's loop truncation
+    (`RegionMarking.cpp:346`).
+  - No erase, retract or backtrack code exists (the delegate's search of `Source` for
+    `backtrack|retract|rewind|erase.{0,20}stroke|undo.{0,30}(stroke|pen)|trim.{0,10}capture`). The player's only remedy
+    is DragCancel (right click), which reverts the modal and deletes the whole actor (`LandscapePenModal.cpp:195-207`).
+- **F2. The C++ port's defaults are mostly a pixel-to-centimetre re-derivation with no single ratio, and it adds a 3 px
+  screen-space capture gate that the TS sandbox lacks.** (the same delegate, 2026-12-06; values read from the C++
+  headers named, not re-checked by the lead)
+  - Differ from TS: moving-average window 20 samples against 5 (deliberate tuning, `StrokeSmoothing.h:48-72`); Schneider
+    tolerance 250 cm against 4 px; RDP epsilon 100 cm against 2; resample spacing 25 cm against 10; closure threshold
+    150 cm against the sandbox's 30, and the C++ pipeline leaves closure pass-through by default.
+  - Identical: Gaussian sigma 2, 1-Euro (1, 0.005; beta re-derived per cm), Chaikin 3, corner 60 deg span 4, Catmull-Rom
+    0.5, vertex budget 16 (ceiling 64).
+  - Added in C++: the capture gate (`piste.Pen.CaptureGateEpsilon`, 3 px against the viewport position), a 24 Hz preview
+    throttle on the actor edit, a 1000 cm minimum stroke length, marker stationing every 400 cm, end pins that split the
+    stroke into sections, and one sample per frame (about 60 Hz) where TS takes every pointermove.
+  - Open C++ issues that touch this arc: `ISSUE-pen-smoothing-is-frame-rate-coupled-and-non-causal.md`,
+    `ISSUE-long-pen-stroke-tanks-frame-rate.md` and `ISSUE-stroke-dedupe-epsilon-is-dimensionally-untethered.md`, in
+    `claude_work/Notes/buildables/`.
+- **F3. The CLAUDE.md form `pnpm --filter @proc-geo/core test -- --testPathPatterns=<p>` runs nothing on this machine:
+  this pnpm passes the `--` through to jest literally, so jest matches the pattern `--testPathPatterns=<p>` and finds no
+  tests. Drop the `--`.** (the lead, reading the baseline verifier's log pba-baseline-1.log, 2026-12-06)
