@@ -61,6 +61,10 @@ their pen stroke port.**
 
 **Not yet written.**
 
+1. **`PenStrokeCanvas.tsx` and `PenStrokePipelinePanel.tsx` are over the 150-line component cap from before this arc**
+   (207 and 234 code lines; PBA.D20). Their decomposition, with the hover effect's store read moved into a hook, is a
+   separate unit, not yet scheduled.
+
 ## Decisions
 
 - **1. The user, 2026-12-06: This arc prototypes erase-on-backtrack for the pen stroke in this repo's `/pen-stroke`
@@ -173,6 +177,21 @@ their pen stroke port.**
 - **19. The first retrace draft (`e14efde`) is built and verified in parallel with its review, not after it, because the
   user plays it now (PBA.D17) and a draft that does not build cannot be played.**
   - The verifier's record is on `e14efde`; the revision after review gets its own verifier, as every new tree does.
+- **20. Review cycle 1 of the retrace draft is ruled: every cited finding stands except those declined below, and the
+  revision waits for the user's play notes (PBA.D17).**
+  - Reports: `Saved/Reviews/feature-pen-backtrack-erase/pen-retrace-cycle1-{style,react-quality,safety-correctness}.md`
+    (21, 10 and 9 findings).
+  - **Upheld against the spec's roster:** `LiveLayerRefs` moves out of `useLiveStroke.ts` into a shared types module,
+    ending the view/hook import cycle (TS.R9); the spec's placement is superseded on that one point.
+  - **Declined, pre-existing code outside this unit:** the React review's component-cap, hover-effect, literal-style,
+    `samplePointer` and preview-ref findings on `PenStrokeCanvas.tsx` and `PenStrokePipelinePanel.tsx` (its F1, F2, F3,
+    F6, F7, F8). The spec asked only that those files not grow; their decomposition is a separate unit, held in §5.
+  - **Declined:** React F9 (a single colour module is the token form for Konva strings); safety F1 (`erasedSamples`
+    counts kept points, joints included, which is the count a C++ host mirrors); safety F5 (`beginStroke` clearing
+    `capture` keeps design point 7's single-stroke canvas); safety F6 (the newest-12 ghost pool draws the same as a
+    round-robin; the spec's wording is superseded).
+  - **Upheld unconfirmed:** safety F9 (`motionChord` of 0 yields a NaN direction that passes the gate; the step must
+    treat a zero-length chord as undetermined); React F10 (one glyph form, the sibling panel's).
 
 ## Findings
 
@@ -219,3 +238,9 @@ their pen stroke port.**
   measurement)
   - Neither change contradicts a property of PBA.D6. Spec tests 54 (a hairpin 6 px inside the corridor erases) and 58
     (pause jitter does not) pin them.
+- **F5. The first retrace draft builds and passes: core stroke-spline 9 suites / 269 tests (baseline 7 / 207), dashboard
+  32 / 634 (baseline 30 / 609), demo `tsc --noEmit` clean, core and dashboard builds clean.** (a Haiku verifier on
+  77ad380 (code identical to e14efde), 2026-12-06; totals checked by the lead in logs pba-e14efde-2.log and -4.log)
+- **F6. The review tooling the team skills assume is missing in this repo: there is no `Scripts/review.py`,
+  `scripts/journal.py` has no `cite-check`, and the `web-ui-style` skill does not load. Reviewers wrote reports by hand
+  and checked citations by eye.** (the three cycle-1 reviewers, 2026-12-06)
