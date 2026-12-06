@@ -303,3 +303,7 @@ their pen stroke port.**
     the three of `straight-bisector.test.ts` (`ISSUE-skeleton-straight-bisector-between-collinear-walls.md`), the red
     list BSA journal 06 records. The arc's diff touches no file under `straight-skeleton/` in core's source or tests
     (`git diff --stat 996d0bb HEAD`).
+- **F8. `16732c0` is green apart from the same 8 known reds: core 6810 passed, 8 failed, 10 skipped (112 suites, the new
+  `stroke-sampler.test.ts` among them); dashboard 32 / 634; all builds, demo `tsc` and building-shell typecheck clean.**
+  (a Haiku verifier on 16732c0, 2026-12-06, logs pba-16732c0-1..7.log) The 8 red are the five of
+  `weighted-time-order.test.ts` and three of `straight-bisector.test.ts` of PBA.F7.
