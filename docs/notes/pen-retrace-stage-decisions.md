@@ -293,8 +293,8 @@ section: the capture gate and retrace controls, the live-fit switch and the read
     alone: truncate to `keepCount`, then append the lerp at `t` when `t > 0`.
 18. **Retrace never erases the first sample** (PBA.D9): a cut keeps at least `kept[0]` because `keepCount ≥ 1`, and a
     `kept` of one point has no projection, so retracing past the anchor disengages and draws on from it.
-19. **The erase cone is at most `asin(captureRadius / engageDistance)`**, 30° at the defaults, and about 22.4° for a
-    stroke sampled at 3 px. The retreat is the straight-line distance from the kept end (decision 12) and the corridor
+19. **The erase cone is at most `asin(captureRadius / engageDistance)`**, 30° at the defaults, and 19.5° to 22.4° for
+    a stroke sampled at 3 px, depending on float rounding at the second return sample (below). The retreat is the straight-line distance from the kept end (decision 12) and the corridor
     bounds the perpendicular offset from the line, so a straight return leg at angle `θ` from the kept end sits
     `engageDistance · sin θ` off the line when its retreat reaches `engageDistance`, and it engages only while that is
     at most `captureRadius`. That 30° is a ceiling, reached only with the kept end at the corner. The return leg's

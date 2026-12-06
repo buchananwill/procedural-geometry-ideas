@@ -243,6 +243,13 @@ their pen stroke port.**
     hand-built state.
   - **F3 upheld:** the stroke sampler refuses a non-finite or negative `intervalMs`.
   - The fix is reviewed by an Opus audit of its own range, which keeps the merge audit covering the head to be merged.
+- **28. The third Opus audit (`16732c0..31d57e5`, `pen-retrace-opus-audit-3.md`, 2 findings) confirms the second audit's
+  three fixes and raises no safety or correctness defect; the merge audit now covers `31d57e5`.**
+  - **F2 upheld, fixed by the lead as a doc-only wording change:** spec decision 19's opening sentence gives the sampled
+    cone as 19.5° to 22.4°, not an unconditional 22.4°; the handoff note says the same.
+  - **F1 declined:** moving the sampled-cone test angles from 15°/26° to within 1° of the cones would make them turn on
+    the float rounding decision 19 documents; the 4° margin is deliberate, and the 26° case already separates the
+    sampled cone from the 30° ceiling.
 
 ## Findings
 
