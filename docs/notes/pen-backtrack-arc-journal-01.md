@@ -158,6 +158,18 @@ their pen stroke port.**
   - The user chose moving over deleting: BSA journals 05 and 06, and `skeleton-flat-ring-and-third-front-decisions.md`
     (its "code of record"), cite files in them, and the user's own BSA.D357 asked that `entropy-pass/` be moved, not
     lost, if the folder were ever cleaned. Every citation now resolves under that directory with the same relative path.
+- **17. The user, 2026-12-06: The user approves `pen-retrace-stage-decisions.md`, and judges it by playing the first
+  draft rather than by reading it: the draft goes to the user to play as soon as it is written, in parallel with the
+  reviewers, and the user's play notes go to the reviser beside the review reports.**
+  - The user, 2026-12-06: "I need to play with the first implementation draft, and without that I have no meaningful
+    context to try to understand the details of the spec."
+  - So the lead's later summaries for the user describe behaviour as it feels under the pen, not the spec's predicates.
+- **18. The retrace unit adds two plain-jest dashboard test files to the spec's list: one feeds recorded captures
+  through `live-stroke-session.ts` sample by sample and asserts its kept points equal `runStrokePipeline(capture).raw`
+  under the same settings; one drives `usePenStrokeStore` through `endStroke`, a retrace setting change (recompute from
+  the stored capture), and `setRetrace` raising an exit radius below the capture radius.**
+  - What is drawn under the pen and what is shown at pen-up must be the same stroke, and both are testable without a
+    React harness; the spec's deferral covers components and the hook only (PBA.D15).
 
 ## Findings
 
