@@ -150,6 +150,14 @@ their pen stroke port.**
     new files because the canvas and panel are over the component cap, and `lerpStrokePoint` moved rather than copied.
   - Core's default pipeline leaves the gate and retrace off, so no existing caller or test changes behaviour; the
     sandbox store turns them on.
+- **15. The user, 2026-12-06: The sandbox UI of PBA.D10 is built in this unit; only its automated component and hook
+  tests are deferred (the spec's deferral), and the UI is verified by the user playtesting `/pen-stroke`.**
+  - The user, 2026-12-06: the components cannot be deferred, because the user tests the feature through them.
+- **16. The user, 2026-12-06: The 13 untracked building-shell scratch folders moved out of the repo, unchanged, to
+  `D:\Coding\building-shell-scratch\experiments\`, 2026-12-06.**
+  - The user chose moving over deleting: BSA journals 05 and 06, and `skeleton-flat-ring-and-third-front-decisions.md`
+    (its "code of record"), cite files in them, and the user's own BSA.D357 asked that `entropy-pass/` be moved, not
+    lost, if the folder were ever cleaned. Every citation now resolves under that directory with the same relative path.
 
 ## Findings
 

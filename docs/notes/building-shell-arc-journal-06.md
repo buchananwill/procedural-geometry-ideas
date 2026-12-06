@@ -229,6 +229,10 @@ session 3's own.
 - **Building-shell's viewer imports from `tests/` in six places** (BSA.F122): `GOLDEN_FIXTURES` in `viewer/main.ts`, the
   pin table, residue pins and robustness fixtures in `viewer/pinned-cases.ts`, a type in `viewer/defect-sources.ts`. The
   C++ port does not take the viewer, so it is not fixed in this arc's close-out.
+1. **The untracked scratch folders under `apps/building-shell/experiments/` now live at
+   `D:\Coding\building-shell-scratch\experiments`** (moved unchanged by the user's ruling, PBA.D16, 2026-12-06). Read
+   every `experiments/<name>/` citation in journals 05 and 06, and the code of record in
+   `skeleton-flat-ring-and-third-front-decisions.md`, there.
 
 ## Decisions
 
