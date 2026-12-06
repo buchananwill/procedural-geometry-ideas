@@ -19,3 +19,4 @@ project's registry already gives the recursive-subdivision arc, whose journals i
 |---|---|---|---|---|
 | RSA | recursive-subdivision-arc | . | 2026-08-17 | active |
 | BSA | building-shell-arc | . | 2026-11-07 | active |
+| PBA | pen-backtrack-arc | . | 2026-12-06 | active |
