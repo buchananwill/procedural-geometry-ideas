@@ -170,6 +170,9 @@ their pen stroke port.**
   the stored capture), and `setRetrace` raising an exit radius below the capture radius.**
   - What is drawn under the pen and what is shown at pen-up must be the same stroke, and both are testable without a
     React harness; the spec's deferral covers components and the hook only (PBA.D15).
+- **19. The first retrace draft (`e14efde`) is built and verified in parallel with its review, not after it, because the
+  user plays it now (PBA.D17) and a draft that does not build cannot be played.**
+  - The verifier's record is on `e14efde`; the revision after review gets its own verifier, as every new tree does.
 
 ## Findings
 
