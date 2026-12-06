@@ -143,6 +143,11 @@ their pen stroke port.**
   `OfferTick`, and the state PBA.F1 names that must be cut or reset with the buffer.**
   - Writing into the resort_game repo is a cross-project act; the lead puts the note's destination and text to the user
     before writing it there.
+  - **AMENDED by the user, 2026-12-06:** The handoff note goes into the PistePerfect_5_7 worktree
+    (D:\Coding\resort_game\PistePerfect_5_7\Notes\buildables\), not claude_work: the user, 2026-12-06, says that
+    worktree is about to be wrapped up while claude_work is active. It is written there as an untracked file and not
+    staged or committed, because that tree holds another session's staged work on main; its own session commits it. The
+    text still goes to the user first.
 - **12. The retrace stage is specified before it is built: an Opus spec writer drafts
   `docs/notes/pen-retrace-stage-decisions.md` against PBA.D3 to PBA.D10, and the lead approves it (or puts it to the
   user) before any implementer is dispatched.**
@@ -192,6 +197,16 @@ their pen stroke port.**
     round-robin; the spec's wording is superseded).
   - **Upheld unconfirmed:** safety F9 (`motionChord` of 0 yields a NaN direction that passes the gate; the step must
     treat a zero-length chord as undetermined); React F10 (one glyph form, the sibling panel's).
+- **21. The user, 2026-12-06: The user played the first draft and has no notes: "Nailed it. No notes. Ship it." The arc
+  closes by revising the draft to PBA.D20, verifying it, running the Opus audit over the arc's range, and merging into
+  `main`; the C++ handoff note follows PBA.D11.**
+- **22. Review cycle 1 closes at `ad02908`: every upheld finding is answered `fixed` and none rebutted. The Opus safety
+  audit over the arc's whole code range (`ebe2d35..ad02908`) stands as the checking cycle, run beside the verifier on
+  `ad02908`.**
+  - The reviser kept core's default pipeline unchanged and added `stroke-sampler.ts` to `@proc-geo/test-fixtures` as the
+    one capture sampler both packages' tests import (style F2).
+  - Its one hand-derived figure is the out-and-back test's exact `erasedSamples` of 67; a red there is to be read as the
+    trace, not the code, until diagnosed.
 
 ## Findings
 
