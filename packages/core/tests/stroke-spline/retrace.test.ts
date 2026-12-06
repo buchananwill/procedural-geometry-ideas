@@ -1,0 +1,469 @@
+import {
+    CAPTURE_GATE_VARIANT_DEFAULTS,
+    DEFAULT_STROKE_PIPELINE_CONFIG,
+    RETRACE_VARIANT_DEFAULTS,
+    createRetraceState,
+    finishRetrace,
+    gateCapture,
+    retraceStroke,
+    runStrokePipeline,
+    stepRetrace,
+} from '@proc-geo/core';
+import type {
+    RetraceConfig,
+    RetraceState,
+    RetraceStepResult,
+    StrokePipelineConfig,
+    StrokePoint,
+    Vector2,
+} from '@proc-geo/core';
+
+const SPACING = 3;
+const SAMPLE_INTERVAL_MS = 16;
+const CORRIDOR = RETRACE_VARIANT_DEFAULTS.corridor;
+const PASS_THROUGH: RetraceConfig = { variant: 'pass-through' };
+
+/** C++-like density: a sample every 3 px of arc length along each segment, and every vertex. */
+function sampleVertices(vertices: Vector2[]): StrokePoint[] {
+    const out: StrokePoint[] = [];
+    const push = (x: number, y: number) => out.push({ x, y, t: out.length * SAMPLE_INTERVAL_MS });
+    push(vertices[0].x, vertices[0].y);
+    for (let i = 1; i < vertices.length; i++) {
+        const a = vertices[i - 1];
+        const b = vertices[i];
+        const length = Math.hypot(b.x - a.x, b.y - a.y);
+        const ux = (b.x - a.x) / length;
+        const uy = (b.y - a.y) / length;
+        for (let k = 1; k * SPACING < length; k++) push(a.x + ux * k * SPACING, a.y + uy * k * SPACING);
+        push(b.x, b.y);
+    }
+    return out;
+}
+
+/** Vertices along a circular arc, a chord of at most 3 px apart, ends included. */
+function arcVertices(center: Vector2, radius: number, startRad: number, sweepRad: number): Vector2[] {
+    const count = Math.ceil(Math.abs(sweepRad) * radius / SPACING);
+    const out: Vector2[] = [];
+    for (let i = 0; i <= count; i++) {
+        const angle = startRad + (sweepRad * i) / count;
+        out.push({ x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) });
+    }
+    return out;
+}
+
+function polyline(...points: [number, number][]): Vector2[] {
+    return points.map(([x, y]) => ({ x, y }));
+}
+
+function loopStroke(radius: number): StrokePoint[] {
+    const center = { x: 300, y: 300 };
+    const sweep = 2 * Math.PI + 30 / radius;
+    return sampleVertices(arcVertices(center, radius, 0, sweep));
+}
+
+function outAndBack(): StrokePoint[] {
+    return sampleVertices(polyline([0, 0], [200, 0], [100, 0]));
+}
+
+function hairpin(): StrokePoint[] {
+    return sampleVertices([
+        ...polyline([0, 0], [150, 0]),
+        ...arcVertices({ x: 150, y: 3 }, 3, -Math.PI / 2, Math.PI).slice(1),
+        ...polyline([0, 6]),
+    ]);
+}
+
+function sixtyDegreeCorner(): StrokePoint[] {
+    const radians = (60 * Math.PI) / 180;
+    const end = { x: 150 - 150 * Math.cos(radians), y: 150 * Math.sin(radians) };
+    return sampleVertices([...polyline([0, 0], [150, 0]), end]);
+}
+
+function wideSwitchback(): StrokePoint[] {
+    return sampleVertices([
+        ...polyline([0, 0], [150, 0]),
+        ...arcVertices({ x: 150, y: 12 }, 12, -Math.PI / 2, Math.PI).slice(1),
+        ...polyline([0, 24]),
+    ]);
+}
+
+function jitterAtPause(): StrokePoint[] {
+    const approach = sampleVertices(polyline([0, 0], [100, 0]));
+    const jitter = Array.from({ length: 24 }, (_, k) => ({
+        x: 100 + 2.5 * Math.cos(2.4 * k),
+        y: 2.5 * Math.sin(2.4 * k),
+        t: (approach.length + k) * SAMPLE_INTERVAL_MS,
+    }));
+    const onward = sampleVertices(polyline([100, 0], [160, 0])).slice(1);
+    const resumeAt = approach.length + jitter.length;
+    return [
+        ...approach,
+        ...jitter,
+        ...onward.map((p, i) => ({ ...p, t: (resumeAt + i) * SAMPLE_INTERVAL_MS })),
+    ];
+}
+
+function retraceToStart(): StrokePoint[] {
+    return sampleVertices(polyline([0, 0], [120, 0], [0, 0]));
+}
+
+function retraceThroughStart(): StrokePoint[] {
+    return sampleVertices(polyline([0, 0], [120, 0], [0, 0], [-30, 0]));
+}
+
+function resumeFromCut(): StrokePoint[] {
+    return sampleVertices(polyline([0, 0], [150, 0], [90, 0], [90, 60]));
+}
+
+function hesitationThatTurnsAway(): StrokePoint[] {
+    return sampleVertices(polyline([0, 0], [150, 0], [138, 0], [138, 60]));
+}
+
+function hesitationAtPenUp(): StrokePoint[] {
+    return sampleVertices(polyline([0, 0], [150, 0], [138, 0]));
+}
+
+interface NamedFixture {
+    name: string;
+    samples: StrokePoint[];
+}
+
+const FIXTURES: NamedFixture[] = [
+    { name: 'out and back', samples: outAndBack() },
+    { name: 'hairpin inside the corridor', samples: hairpin() },
+    { name: '60 degree corner', samples: sixtyDegreeCorner() },
+    { name: 'loop of radius 40', samples: loopStroke(40) },
+    { name: 'loop of radius 8', samples: loopStroke(8) },
+    { name: 'switchback wider than the corridor', samples: wideSwitchback() },
+    { name: 'jitter at a pause', samples: jitterAtPause() },
+    { name: 'retrace to the start', samples: retraceToStart() },
+    { name: 'retrace through the start', samples: retraceThroughStart() },
+    { name: 'drawing resumes from the cut', samples: resumeFromCut() },
+    { name: 'hesitation that turns away', samples: hesitationThatTurnsAway() },
+    { name: 'hesitation at pen-up', samples: hesitationAtPenUp() },
+];
+
+interface SteppedStroke {
+    state: RetraceState;
+    steps: RetraceStepResult[];
+}
+
+function stepThrough(samples: StrokePoint[], config: RetraceConfig): SteppedStroke {
+    const state = createRetraceState();
+    const steps = samples.map((sample) => stepRetrace(state, sample, config));
+    finishRetrace(state);
+    return { state, steps };
+}
+
+function countActions(steps: RetraceStepResult[], action: RetraceStepResult['action']): number {
+    return steps.filter((step) => step.action === action).length;
+}
+
+function keptState(points: [number, number][], phase: RetraceState['phase']): RetraceState {
+    const state = createRetraceState();
+    for (const [x, y] of points) {
+        stepRetrace(state, { x, y, t: state.kept.length * SAMPLE_INTERVAL_MS }, PASS_THROUGH);
+    }
+    state.phase = phase;
+    return state;
+}
+
+function xs(points: StrokePoint[]): number[] {
+    return points.map((p) => p.x);
+}
+
+describe('retraceStroke: the erase cases', () => {
+    it('erases a straight out-and-back down to the point the pen returned to', () => {
+        const result = retraceStroke(outAndBack(), CORRIDOR);
+        const last = result.points[result.points.length - 1];
+        expect(last.x).toBeCloseTo(100, 9);
+        expect(last.y).toBe(0);
+        result.points.forEach((p) => expect(p.y).toBe(0));
+        const x = xs(result.points);
+        x.slice(1).forEach((value, i) => expect(value).toBeGreaterThan(x[i]));
+        expect(result.eraseEvents).toBe(1);
+        expect(result.erasedSamples).toBeGreaterThan(30);
+    });
+
+    it('erases a hairpin whose return leg runs inside the corridor', () => {
+        const result = retraceStroke(hairpin(), CORRIDOR);
+        expect(result.eraseEvents).toBe(1);
+        result.points.forEach((p) => expect(p.x).toBeLessThanOrEqual(3 + 1e-9));
+    });
+
+    it('keeps a meant 60 degree corner', () => {
+        const samples = sixtyDegreeCorner();
+        const result = retraceStroke(samples, CORRIDOR);
+        expect(result.points).toEqual(samples);
+        expect(result.eraseEvents).toBe(0);
+    });
+
+    it.each([40, 8])('keeps a loop of radius %d that closes on its start and runs 30 px past it', (radius) => {
+        const samples = loopStroke(radius);
+        const result = retraceStroke(samples, CORRIDOR);
+        expect(result.points).toEqual(samples);
+        expect(result.eraseEvents).toBe(0);
+    });
+
+    it('keeps a switchback wider than the corridor', () => {
+        const samples = wideSwitchback();
+        const result = retraceStroke(samples, CORRIDOR);
+        expect(result.points).toEqual(samples);
+        expect(result.eraseEvents).toBe(0);
+    });
+
+    it('does not erase on jitter at a pause', () => {
+        const samples = jitterAtPause();
+        const result = retraceStroke(samples, CORRIDOR);
+        expect(result.points).toEqual(samples);
+        expect(result.eraseEvents).toBe(0);
+    });
+
+    it('keeps the first sample when retracing back to the start, and draws on from it', () => {
+        const toStart = retraceStroke(retraceToStart(), CORRIDOR);
+        expect(toStart.points[0]).toEqual({ x: 0, y: 0, t: 0 });
+        toStart.points.forEach((p) => expect(p.x).toBeLessThanOrEqual(3 + 1e-9));
+
+        const samples = retraceThroughStart();
+        const through = retraceStroke(samples, CORRIDOR);
+        expect(through.points[0]).toEqual(samples[0]);
+        through.points.slice(1).forEach((p) => expect(p.x).toBeLessThan(0));
+        expect(through.points[through.points.length - 1].x).toBe(-30);
+    });
+
+    it('resumes drawing from the cut', () => {
+        const result = retraceStroke(resumeFromCut(), CORRIDOR);
+        expect(result.eraseEvents).toBe(1);
+        result.points.forEach((p) => {
+            expect(p.x).toBeLessThanOrEqual(90);
+            if (p.y > 0) expect(p.x).toBe(90);
+        });
+        const last = result.points[result.points.length - 1];
+        expect(last).toMatchObject({ x: 90, y: 60 });
+    });
+});
+
+describe('retraceStroke: pending samples', () => {
+    it('flushes a hesitation that turned away, keeping every sample in order', () => {
+        const samples = hesitationThatTurnsAway();
+        const { steps } = stepThrough(samples, CORRIDOR);
+        expect(countActions(steps, 'pend')).toBeGreaterThan(0);
+        expect(countActions(steps, 'flush')).toBe(1);
+        const result = retraceStroke(samples, CORRIDOR);
+        expect(result.points).toEqual(samples);
+        expect(result.eraseEvents).toBe(0);
+    });
+
+    it('keeps a hesitation still pending at pen-up, because it never reached the engage distance', () => {
+        const samples = hesitationAtPenUp();
+        const result = retraceStroke(samples, CORRIDOR);
+        expect(result.points).toEqual(samples);
+        expect(result.eraseEvents).toBe(0);
+    });
+
+    it('reports the pending samples dropped on engagement', () => {
+        const { steps } = stepThrough(outAndBack(), CORRIDOR);
+        const engage = steps.find((step) => step.action === 'engage');
+        expect(engage?.droppedPending.length).toBe(5);
+        expect(engage?.cut).not.toBeNull();
+    });
+
+    it('draws on from the cut: engaging, cutting along the line, then disengaging at the end', () => {
+        const { steps } = stepThrough(resumeFromCut(), CORRIDOR);
+        expect(countActions(steps, 'engage')).toBe(1);
+        expect(countActions(steps, 'disengage')).toBe(1);
+        expect(countActions(steps, 'cut')).toBeGreaterThan(10);
+    });
+});
+
+describe('stepRetrace: the step contract', () => {
+    it('reports a cut that reproduces the truncation of kept', () => {
+        const state = createRetraceState();
+        for (const sample of outAndBack()) {
+            const before = state.kept.slice();
+            const step = stepRetrace(state, sample, CORRIDOR);
+            if (step.cut === null) {
+                expect(step.removed).toEqual([]);
+                continue;
+            }
+            expect(step.action === 'engage' || step.action === 'cut').toBe(true);
+            expect(step.removed).toEqual(before.slice(step.cut.keepCount));
+            expect(state.kept.length).toBe(step.cut.keepCount + (step.cut.t > 0 ? 1 : 0));
+            expect(state.kept.slice(0, step.cut.keepCount)).toEqual(before.slice(0, step.cut.keepCount));
+        }
+    });
+
+    it('keeps keptArc the running arc length of kept, from zero, through every cut', () => {
+        const { state } = stepThrough(outAndBack(), CORRIDOR);
+        expect(state.keptArc.length).toBe(state.kept.length);
+        expect(state.keptArc[0]).toBe(0);
+        let arc = 0;
+        state.kept.forEach((p, i) => {
+            if (i > 0) arc += Math.hypot(p.x - state.kept[i - 1].x, p.y - state.kept[i - 1].y);
+            expect(state.keptArc[i]).toBeCloseTo(arc, 9);
+        });
+    });
+
+    it('never mutates a sample and keeps the offered sample objects themselves', () => {
+        const samples = outAndBack().map((p) => Object.freeze({ ...p }));
+        const result = retraceStroke(samples, CORRIDOR);
+        expect(result.points[0]).toBe(samples[0]);
+        expect(result.points[1]).toBe(samples[1]);
+    });
+
+    it('drops a sample whose direction is undetermined while engaged', () => {
+        const state = keptState([[0, 0], [3, 0], [6, 0]], 'engaged');
+        const step = stepRetrace(state, { x: 4, y: 0, t: 99 }, CORRIDOR);
+        expect(step.action).toBe('drop');
+        expect(step.cut).toBeNull();
+        expect(state.kept).toHaveLength(3);
+        expect(state.phase).toBe('engaged');
+    });
+
+    it('disengages and draws on when the pen leaves the exit corridor while engaged', () => {
+        const state = keptState([[0, 0], [3, 0], [6, 0]], 'engaged');
+        state.motionTrail.push({ x: 10, y: 0, t: 0 });
+        const sample = { x: 4, y: 30, t: 99 };
+        const step = stepRetrace(state, sample, CORRIDOR);
+        expect(step.action).toBe('disengage');
+        expect(state.phase).toBe('drawing');
+        expect(state.kept[state.kept.length - 1]).toBe(sample);
+    });
+
+    it('measures the corridor against the exit radius while engaged and the capture radius otherwise', () => {
+        const probe = { x: 3, y: 10, t: 99 };
+        const retreating = (phase: RetraceState['phase']) => {
+            const state = keptState([[0, 0], [3, 0], [6, 0]], phase);
+            state.motionTrail.push({ x: 9, y: 10, t: 0 });
+            return stepRetrace(state, probe, CORRIDOR).action;
+        };
+        expect(retreating('engaged')).toBe('cut');
+        expect(retreating('drawing')).toBe('append');
+    });
+
+    it('seeks the projection only within the search window of the kept end', () => {
+        const line = Array.from({ length: 68 }, (_, i): [number, number] => [i * 3, 0]);
+        const sample = { x: 50, y: 0, t: 999 };
+        const stepWithWindow = (searchWindow: number) => {
+            const state = keptState(line, 'drawing');
+            state.motionTrail.push({ x: 56, y: 0, t: 0 });
+            return stepRetrace(state, sample, { ...CORRIDOR, searchWindow }).action;
+        };
+        expect(stepWithWindow(64)).toBe('append');
+        expect(stepWithWindow(300)).toBe('engage');
+    });
+
+    it('has no projection on a kept stroke of one point, so retracing past the anchor draws on', () => {
+        const state = keptState([[0, 0]], 'drawing');
+        state.motionTrail.push({ x: 6, y: 0, t: 0 });
+        const step = stepRetrace(state, { x: 0, y: 0, t: 99 }, CORRIDOR);
+        expect(step.action).toBe('append');
+        expect(state.kept).toHaveLength(2);
+    });
+});
+
+describe('the batch fold equals the incremental steps', () => {
+    it.each(FIXTURES.map((f): [string, StrokePoint[]] => [f.name, f.samples]))('%s', (_name, samples) => {
+        const { state, steps } = stepThrough(samples, CORRIDOR);
+        const folded = retraceStroke(samples, CORRIDOR);
+        expect(folded.points).toEqual(state.kept);
+        expect(folded.eraseEvents).toBe(countActions(steps, 'engage'));
+        const removedTotal = steps.reduce((sum, step) => sum + step.removed.length + step.droppedPending.length, 0);
+        expect(folded.erasedSamples).toBe(removedTotal);
+    });
+
+    it.each(FIXTURES.map((f): [string, StrokePoint[]] => [f.name, f.samples]))(
+        '%s keeps its first sample',
+        (_name, samples) => {
+            expect(retraceStroke(samples, CORRIDOR).points[0]).toEqual(samples[0]);
+        },
+    );
+});
+
+describe('pass-through', () => {
+    it('retraceStroke returns a new array equal to its input with a zero tally', () => {
+        const samples = outAndBack();
+        const result = retraceStroke(samples, PASS_THROUGH);
+        expect(result.points).toEqual(samples);
+        expect(result.points).not.toBe(samples);
+        expect(result.eraseEvents).toBe(0);
+        expect(result.erasedSamples).toBe(0);
+    });
+
+    it('appends every sample and keeps no motion trail', () => {
+        const { state, steps } = stepThrough(outAndBack(), PASS_THROUGH);
+        expect(steps.every((step) => step.action === 'append')).toBe(true);
+        expect(state.motionTrail).toEqual([]);
+    });
+
+    it('gateCapture returns a new array of its input values', () => {
+        const samples = outAndBack();
+        const gated = gateCapture(samples, { variant: 'pass-through' });
+        expect(gated).toEqual(samples);
+        expect(gated).not.toBe(samples);
+    });
+
+    it('runStrokePipeline with both stages omitted deep-equals both explicitly pass-through', () => {
+        const samples = outAndBack();
+        const explicit: StrokePipelineConfig = {
+            ...DEFAULT_STROKE_PIPELINE_CONFIG,
+            captureGate: { variant: 'pass-through' },
+            retrace: { variant: 'pass-through' },
+        };
+        expect(DEFAULT_STROKE_PIPELINE_CONFIG.captureGate).toBeUndefined();
+        expect(DEFAULT_STROKE_PIPELINE_CONFIG.retrace).toBeUndefined();
+        expect(runStrokePipeline(samples, DEFAULT_STROKE_PIPELINE_CONFIG)).toEqual(
+            runStrokePipeline(samples, explicit),
+        );
+    });
+});
+
+describe('runStrokePipeline with the gate and retrace on', () => {
+    const SANDBOX_CONFIG: StrokePipelineConfig = {
+        ...DEFAULT_STROKE_PIPELINE_CONFIG,
+        captureGate: CAPTURE_GATE_VARIANT_DEFAULTS['min-distance'],
+        retrace: CORRIDOR,
+    };
+
+    function denseOutAndBack(): StrokePoint[] {
+        const capture: StrokePoint[] = [];
+        const push = (x: number) => capture.push({ x, y: 0, t: capture.length * 4 });
+        for (let x = 0; x <= 200; x++) push(x);
+        for (let x = 199; x >= 100; x--) push(x);
+        return capture;
+    }
+
+    it('makes result.raw the retraced gated capture and keeps the correspondence matched to it', () => {
+        const capture = denseOutAndBack();
+        const result = runStrokePipeline(capture, SANDBOX_CONFIG);
+        const gated = gateCapture(capture, CAPTURE_GATE_VARIANT_DEFAULTS['min-distance']);
+        const expected = retraceStroke(gated, CORRIDOR);
+        expect(result.raw).toEqual(expected.points);
+        expect(result.retrace).toEqual({
+            admittedCount: gated.length,
+            eraseEvents: expected.eraseEvents,
+            erasedSamples: expected.erasedSamples,
+        });
+        expect(result.retrace.eraseEvents).toBe(1);
+        expect(result.retrace.admittedCount).toBeLessThan(capture.length);
+        expect(result.correspondence.length).toBe(result.raw.length);
+    });
+
+    it('gives a one-point stroke from a single-sample capture, with no fit', () => {
+        const result = runStrokePipeline([{ x: 10, y: 10, t: 0 }], SANDBOX_CONFIG);
+        expect(result.raw).toHaveLength(1);
+        expect(result.fit).toBeNull();
+        expect(result.correspondence).toEqual([{ x: 10, y: 10 }]);
+        expect(result.closed).toBe(false);
+        expect(result.corners.cornerIndices).toEqual([]);
+        expect(result.retrace).toEqual({ admittedCount: 1, eraseEvents: 0, erasedSamples: 0 });
+    });
+
+    it('skips the later stages for an empty capture', () => {
+        const result = runStrokePipeline([], SANDBOX_CONFIG);
+        expect(result.raw).toEqual([]);
+        expect(result.smoothed).toEqual([]);
+        expect(result.corners.points).toEqual([]);
+        expect(result.correspondence).toEqual([]);
+    });
+});

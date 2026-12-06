@@ -2,7 +2,7 @@
 title: "Pen Retrace Stage: Fixed Design Decisions"
 type: decision-spec
 area: dashboard
-status: proposed
+status: implementing
 date: 2026-12-06
 ---
 

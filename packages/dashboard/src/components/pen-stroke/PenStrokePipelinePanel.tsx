@@ -7,12 +7,9 @@ import {
 } from '@proc-geo/core';
 import { usePenStrokeStore } from '../../stores/usePenStrokeStore';
 import SliderNumberInput from './SliderNumberInput';
+import PenStrokeRetraceSection from './PenStrokeRetraceSection';
 
-/**
- * One section per pipeline stage: a dropdown for the stage's variant, plus
- * slider + number input pairs for that variant's numerical parameters.
- * Every change hot-recomputes the full pipeline from the stored raw input.
- */
+/** One section per pipeline stage, the capture gate and retrace first; every change reruns the pipeline from the stored capture. */
 export default function PenStrokePipelinePanel() {
     const smoothing = usePenStrokeStore((s) => s.smoothing);
     const simplification = usePenStrokeStore((s) => s.simplification);
@@ -30,6 +27,8 @@ export default function PenStrokePipelinePanel() {
         <Paper withBorder p="sm">
             <Stack gap="md">
                 <Text size="sm" fw={600}>Pipeline</Text>
+
+                <PenStrokeRetraceSection />
 
                 <Stack gap="xs">
                     <Select

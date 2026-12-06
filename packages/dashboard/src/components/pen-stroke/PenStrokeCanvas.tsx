@@ -5,9 +5,9 @@ import type { KonvaEventObject } from 'konva/lib/Node';
 import { lerpStroke, smoothStroke } from '@proc-geo/core';
 import type { StrokePoint } from '@proc-geo/core';
 import { usePenStrokeStore } from '../../stores/usePenStrokeStore';
-
-const STROKE_COLOR = '#4dd0e1';
-const DRAWING_COLOR = '#7a8288';
+import PenStrokeLiveLayer from './PenStrokeLiveLayer';
+import { STROKE_COLOR } from './pen-stroke-colors';
+import { useLiveLayerRefs, useLiveStroke } from './useLiveStroke';
 
 const PREVIEW_WINDOW_MS = 1600;
 const PREVIEW_MAX_POINTS = 256;
@@ -19,9 +19,10 @@ const BUDGET_COLOR = '#f06595';
 
 /**
  * Single-stroke drawing canvas: LMB (or pen/touch) down begins a stroke and
- * wipes the previous one, dragging captures raw (x, y, t, pressure) samples,
- * release terminates the line. After release the canvas shows the lerped
- * morph between the raw capture and its spline correspondence.
+ * wipes the previous one, dragging offers raw (x, y, t, pressure) samples to the
+ * live stroke (which gates, retraces and paints them without touching the
+ * store), release terminates the line. After release the canvas shows the lerped
+ * morph between the retraced stroke and its spline correspondence.
  *
  * With the live smoothing preview enabled, hovering (pen up) leaves a
  * short-lived ghost trail: the raw cursor path plus where the currently
@@ -39,17 +40,15 @@ export default function PenStrokeCanvas() {
     const containerRef = useRef<HTMLDivElement>(null);
     const [size, setSize] = useState({ width: 800, height: 600 });
 
-    const rawPoints = usePenStrokeStore((s) => s.rawPoints);
     const isDrawing = usePenStrokeStore((s) => s.isDrawing);
     const result = usePenStrokeStore((s) => s.result);
     const lerpAlpha = usePenStrokeStore((s) => s.lerpAlpha);
     const previewEnabled = usePenStrokeStore((s) => s.smoothingPreviewEnabled);
     const budgetPreviewEnabled = usePenStrokeStore((s) => s.budgetPreviewEnabled);
     const copySummary = usePenStrokeStore((s) => s.copySummary);
-    const beginStroke = usePenStrokeStore((s) => s.beginStroke);
-    const appendPoint = usePenStrokeStore((s) => s.appendPoint);
-    const endStroke = usePenStrokeStore((s) => s.endStroke);
 
+    const liveRefs = useLiveLayerRefs();
+    const live = useLiveStroke(liveRefs);
     const hoverBufferRef = useRef<StrokePoint[]>([]);
     const previewRawRef = useRef<Konva.Line>(null);
     const previewSmoothRef = useRef<Konva.Line>(null);
@@ -113,7 +112,7 @@ export default function PenStrokeCanvas() {
         const p = samplePointer(e);
         if (p) {
             hoverBufferRef.current = [];
-            beginStroke(p);
+            live.begin(p);
         }
     };
 
@@ -121,7 +120,7 @@ export default function PenStrokeCanvas() {
         const p = samplePointer(e);
         if (!p) return;
         if (isDrawing) {
-            appendPoint(p);
+            live.offer(p);
         } else if (previewEnabled) {
             const buffer = hoverBufferRef.current;
             buffer.push(p);
@@ -130,15 +129,13 @@ export default function PenStrokeCanvas() {
     };
 
     const handlePointerUp = () => {
-        if (isDrawing) endStroke();
+        if (isDrawing) live.end();
     };
 
     const displayPoints = useMemo(() => {
-        if (!isDrawing && result) {
-            return lerpStroke(result.raw, result.correspondence, lerpAlpha).flatMap((p) => [p.x, p.y]);
-        }
-        return rawPoints.flatMap((p) => [p.x, p.y]);
-    }, [isDrawing, result, lerpAlpha, rawPoints]);
+        if (isDrawing || !result) return [];
+        return lerpStroke(result.raw, result.correspondence, lerpAlpha).flatMap((p) => [p.x, p.y]);
+    }, [isDrawing, result, lerpAlpha]);
 
     const showBudget = budgetPreviewEnabled && !isDrawing && copySummary !== null;
     const budgetPoints = useMemo(
@@ -165,7 +162,7 @@ export default function PenStrokeCanvas() {
                     {displayPoints.length >= 4 && (
                         <Line
                             points={displayPoints}
-                            stroke={isDrawing ? DRAWING_COLOR : STROKE_COLOR}
+                            stroke={STROKE_COLOR}
                             strokeWidth={2}
                             lineCap="round"
                             lineJoin="round"
@@ -173,6 +170,7 @@ export default function PenStrokeCanvas() {
                         />
                     )}
                 </Layer>
+                <PenStrokeLiveLayer refs={liveRefs} />
                 {previewEnabled && (
                     <Layer listening={false}>
                         <Line

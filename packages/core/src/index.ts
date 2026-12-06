@@ -439,6 +439,34 @@ export {
 export type { ClosureConfig, SeamNeighbours } from './stroke-spline';
 export { isStrokeClosed, isSeamCorner, closeFittedChain, CLOSURE_VARIANT_DEFAULTS } from './stroke-spline';
 
+// ── Stroke → spline: capture gate and retrace ────────────────────────────────
+export type {
+    CaptureGateConfig,
+    RetraceConfig,
+    RetraceTally,
+    PipelineRetraceReport,
+    CorridorRetraceConfig,
+    PenRelation,
+    RetraceAction,
+    RetraceCut,
+    RetracePhase,
+    RetraceProjection,
+    RetraceResult,
+    RetraceState,
+    RetraceStepResult,
+} from './stroke-spline';
+export {
+    isAdmitted,
+    gateCapture,
+    createRetraceState,
+    stepRetrace,
+    finishRetrace,
+    retraceStroke,
+    lerpStrokePoint,
+    CAPTURE_GATE_VARIANT_DEFAULTS,
+    RETRACE_VARIANT_DEFAULTS,
+} from './stroke-spline';
+
 // ── D0L system ────────────────────────────────────────────────────────────────
 export {
     compile as compileDolSystem,
