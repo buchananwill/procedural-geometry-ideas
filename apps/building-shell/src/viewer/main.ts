@@ -4,7 +4,7 @@
 // `(await buildShellDetailed(f)).shell`.
 import {errorMessage} from '../errors.ts';
 import {GABLE_SETTING_FIXTURES, HOLED_FIXTURES, PORT_FIXTURES, RING_CONFLICT_FIXTURES, RISE_FIXTURES, SHELL_FIXTURES, ShellFixture, storeysOf} from '../fixture.ts';
-import {ShellBuild, buildShellDetailed, droppedRingsWarning, swallowedWarning} from '../shell.ts';
+import {ShellBuild, buildShellDetailed, droppedRingsWarning, strandedWarning, swallowedWarning} from '../shell.ts';
 import type {Vec3} from '../tags.ts';
 import {readInput} from '../wire/input-adapter.ts';
 import {GOLDEN_FIXTURES} from '../../tests/golden-fixtures.ts';
@@ -207,6 +207,9 @@ function renderReport(b: ShellBuild): void {
   // Covered-storey roofs decision 11: the warning that plate islands lie under a lower storey's roof, each named.
   const swallowed = swallowedWarning(r.swallowed);
   item(`swallowed (${r.swallowed.length})`, swallowed ?? 'none', swallowed !== null);
+  // Covered-storey roofs decision 25: the warning that pieces of a roof are cut off above the storeys over it, each named.
+  const stranded = strandedWarning(r.stranded);
+  item(`stranded (${r.stranded.length})`, stranded ?? 'none', stranded !== null);
   box.append(dl);
   const details = el('details');
   details.append(el('summary', 'ShellReport as JSON'));

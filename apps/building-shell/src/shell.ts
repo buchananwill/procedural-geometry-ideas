@@ -14,6 +14,9 @@ import {ShellUnion, unionShell} from './union.ts';
 /** One island of a storey's roof Building: the storey, and the island's index among that plan's islands. */
 export interface PlateIslandRef { storey: number; island: number }
 
+/** One piece of a storey's roof cut off above the storeys over it (covered-storey roofs decision 25): its storey. */
+export interface StrandedPiece { storey: number }
+
 export interface ShellReport {
   conflicts: string[];
   survivingInternal: number;
@@ -41,6 +44,11 @@ export interface ShellReport {
    * and its wall prisms are built.
    */
   swallowed: PlateIslandRef[];
+  /**
+   * Covered-storey roofs decision 25 (BSA.D388): the warning that pieces of a storey's roof are cut off above the storeys
+   * over it and touch none of its plate, one entry per piece, storey ascending; empty when none is. No geometry changes.
+   */
+  stranded: StrandedPiece[];
 }
 
 export interface BuildingShell {
@@ -100,6 +108,17 @@ export function swallowedWarning(swallowed: readonly PlateIslandRef[]): string |
   return `${list} ${byCount(n, 'lies', 'lie')} under a lower storey's roof: ${byCount(n, 'it builds', 'they build')} no roof`;
 }
 
+/**
+ * Covered-storey roofs decision 25: the report's warning in words, naming the storey of each stranded piece of roof; null when
+ * none is stranded.
+ */
+export function strandedWarning(stranded: readonly StrandedPiece[]): string | null {
+  const n = stranded.length;
+  if (!n) return null;
+  const list = joinNames(stranded.map(({storey}) => `a piece of storey ${storey}'s roof`));
+  return `${list} ${byCount(n, 'is', 'are')} cut off above an upper storey: ${byCount(n, 'it touches', 'they touch')} no plate`;
+}
+
 /** A BuildingShell with the intermediate records it was read from, for tests and the viewer. */
 export interface ShellBuild {
   shell: BuildingShell;
@@ -144,6 +163,7 @@ function report(fixture: ShellFixture, u: ShellUnion, faces: ShellFace[], edges:
     newConventions,
     droppedRings: internalRings(fixture),
     swallowed: swallowedIslands(u.plans),
+    stranded: u.stranded,
   };
 }
 

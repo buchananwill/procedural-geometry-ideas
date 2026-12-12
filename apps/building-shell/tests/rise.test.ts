@@ -140,8 +140,8 @@ const INDEPENDENT: Record<string, IndependentRow> = {
   FlatTopRise: {limit: ['y', 500, -1], at: [500, 20], z: 250 + 200},
   // The floor cap, 1 cm under storey 2's floor at 500, under the far slope's t(30) × 480 = 277.1.
   OverhangCappedRise: {limit: ['y', 500, -1], at: [500, 20], z: 500 - 1},
-  // The wall-top cap at storey 1's plate, 500, outside storey 1's plan (y < 100).
-  SetBackCappedRise: {limit: ['y', 500, -1], at: [500, 50], z: 500},
+  // Covered-storey roofs decision 20: no wall-top cap, so the rise stands at its limit, the N slope's 450 at y = 50 (under the rakes' 150 t(75) = 559.8), outside storey 1's plan (y < 100).
+  SetBackCappedRise: {limit: ['y', 500, -1], at: [500, 50], z: 250 + 450},
   // No rise, its band clipped away under the flush storey above (covered-storey roofs decision 14): the top is storey 1's own S hip, 50 above its plate at 500.
   BuriedRise: {limit: ['y', 500, -1], at: [500, 50], z: 500 + 50},
   // Journal F75's drafts: Ring 1's far slope (y = 800) limits; at x = 900 the two 22.5° rakes, from x = 600 and from
@@ -209,10 +209,10 @@ describe('journal decision 209, M1: each rise fixture against hand-named planes 
     expect(intervalTop(b.union, x + 0.013, y + 0.017, 250.5)).toBeCloseTo(want.z, 1);
   });
 
-  it('names the cap that won: the floor, the wall top, the rise\'s own maxHeight', () => {
+  it('names the cap that won: the floor, the rise\'s own maxHeight, and none (decision 20 deletes the wall-top cap)', () => {
     const cap = (name: string) => planStorey(rise(name), 0).rises?.map(r => [r.cap, r.capCm]);
     expect(cap('OverhangCappedRise')).toEqual([['floor', 249]]);
-    expect(cap('SetBackCappedRise')).toEqual([['wallTop', 250]]);
+    expect(cap('SetBackCappedRise')).toEqual([[undefined, undefined]]);
     // The storey above stands flush on BuriedRise's wall top and covers it, and its 75 degree apex would stand through that
     // storey (covered-storey roofs decision 14): the band is clipped away, so no rise starts.
     expect(cap('BuriedRise')).toBeUndefined();
@@ -339,12 +339,11 @@ describe('decision 21 and journal decision 204: the gates', () => {
     expect(componentGenera(b.union.mesh)).toEqual([0]);
   });
 
-  // Journal decision 204, F72: a rise is capped at the wall top of the storey directly above. Mutation: no wall-top cap;
-  // the 75° rise stands 149.7 cm through the set-back storey's eave.
-  it('the wall-top cap holds a rise under the set-back storey directly above beneath that storey', async () => {
-    const b = await build(rise('SetBackCappedRise'));
-    expect(b.union.plans[0].rises?.[0].capCm).toBe(250);
-    expect(riseBreakthrough(b.union)).toBeLessThanOrEqual(RISE_ORACLE_TOL_CM);
+  // Covered-storey roofs decision 20 deletes journal decision 204, F72's wall-top cap: a rise under the set-back storey directly
+  // above takes no cap, and the cut and the wedge's ending (decisions 17 and 22 to 24) answer its breakthrough instead.
+  it('decision 20: a rise under the set-back storey directly above takes no cap', () => {
+    const [r] = planStorey(rise('SetBackCappedRise'), 0).rises ?? [];
+    expect([r.cap, r.capCm]).toEqual([undefined, undefined]);
   });
 
   // Decision 16: a fixture with no authored runs writes what it always has, one run per side its whole length.

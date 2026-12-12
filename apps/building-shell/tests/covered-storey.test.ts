@@ -1,17 +1,23 @@
 // Covered-storey roofs, unit U1 (`building-shell-covered-storey-roofs-decisions.md`): the plate outline and the drops.
-// Decisions 1 to 16 and 20, `ShellReport.swallowed`, and tests 37, 38, 39 (without its cricket clauses), the first clause
-// of 42, and 46.
+// Decisions 1 to 16, `ShellReport.swallowed`, and tests 37, 38, 39 (without its cricket clauses), the first clause of 42,
+// and 46.
+// Unit U2: the ends and the cuts. Decisions 17 to 25, 36 less its crickets, 20's deletion of the wall-top cap,
+// `ShellReport.stranded`, and tests 43, 44 and 45.
 import {beforeAll, describe, expect, it} from 'vitest';
-import {coverClip, keptRoofHeight, plateRings, stackTopAt, wallTopCover, withDrops} from '../src/cover.ts';
+import {buryDepth, buryExcess, withCutsAndEnds} from '../src/bury.ts';
+import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
+import {CUTTER_INSET_CM, coverClip, cutIslands, keptRoofHeight, plateRings, stackTopAt, wallTopCover, withDrops} from '../src/cover.ts';
 import {
   COURTYARD_RECTS, COVERED_STOREY_FIXTURES, TOWER_STOREY_COUNTS, ShellFixture, SideForm, fixtureByName, named, ring, storeyRings, towerThroughPlate,
 } from '../src/fixture.ts';
 import {Wasm, getManifold} from '../src/manifold.ts';
 import {GableRise, claimedBands, tanDeg} from '../src/ring-forms.ts';
+import {RISE_CAP_NAMES} from '../src/rise.ts';
 import {Pt, Rect, Wall, buildFromRects} from '../src/roof/model.ts';
 import type {ShellBuild} from '../src/shell.ts';
-import {swallowedWarning} from '../src/shell.ts';
-import {StoreyPlan, planBuilding, planStorey} from '../src/storey.ts';
+import {strandedWarning, swallowedWarning} from '../src/shell.ts';
+import {StoreyPlan, buildStoreyParts, makePartContext, planBuilding, planStorey} from '../src/storey.ts';
+import {makeShellTags} from '../src/tags.ts';
 import {sourceLabel} from '../src/viewer/readout.ts';
 import {faceSignature, memoBuilds, shellFixture} from './test-builds.ts';
 import {topHeight} from './top-surface.ts';
@@ -467,5 +473,151 @@ describe('test 46: the swallowed tower', () => {
     expect(b.union.parts.filter(p => p.storey === 1).map(p => p.kind)).toEqual(['wallPrism']);
     expect(b.shell.faces.filter(face => face.tag.storey === 1)).toEqual([]);
     expectCleanBuild(b);
+  });
+});
+
+// ---- Unit U2: the cutter, the wedge's end and the stranded check ------------------------------------------------------
+
+/** World height of a hip roof at 45 degrees over `[x0, y0, x1, y1]` at plan point `p`: `plate` and the distance to the nearest wall. */
+const pyramidAt = (plate: number, [x0, y0, x1, y1]: Rect, {x, y}: Pt): number => plate + Math.min(x - x0, x1 - x, y - y0, y1 - y);
+
+describe('decision 20: the wall-top cap is deleted', () => {
+  it('names only the maxHeight and floor caps', () => {
+    expect([...RISE_CAP_NAMES]).toEqual(['maxHeight', 'floor']);
+  });
+});
+
+describe('decisions 22 to 24: which islands cut', () => {
+  it('the cutter is inset more than the shell\'s tolerance', () => {
+    expect(CUTTER_INSET_CM).toBe(1);
+    expect(CUTTER_INSET_CM).toBeGreaterThan(SHELL_TOLERANCE_CM);
+  });
+
+  it('an island whose outline stands over a roof no higher than the stack cuts', () => {
+    const f = covered('CutStrip');
+    const cuts = cutIslands(f, planStorey(f, 0));
+    expect(cuts.map(c => [c.storey, c.island])).toEqual([[1, 0]]);
+    expect(cuts[0].loops).toHaveLength(1);
+  });
+
+  it('an island the roof pokes above at its outline cuts nothing, all or nothing: the tower of the long block', () => {
+    const f = covered('LongBlockTower');
+    expect(cutIslands(f, planStorey(f, 0))).toEqual([]);
+  });
+
+  it('an island that holds a well the roof pokes above at cuts nothing: the frame', () => {
+    const f = covered('FrameOnPlate');
+    expect(cutIslands(f, planStorey(f, 0))).toEqual([]);
+  });
+
+  it('an island over no kept roof of storey n cuts nothing (decision 24): a storey beside the plate, not over it', () => {
+    const f = shellFixture('BesideNotOver', [ring([0, 0, 500, 500], 0, 1, 45), ring([600, 0, 900, 500], 1, 1, 45)]);
+    expect(cutIslands(f, planStorey(f, 0))).toEqual([]);
+  });
+
+  it('a storey with nothing above it has no cut', () => {
+    const f = covered('CutStrip');
+    expect(cutIslands(f, planStorey(f, 1))).toEqual([]);
+  });
+});
+
+describe('decisions 17 to 19: where a wedge ends', () => {
+  const gabledWest = (): StoreyPlan => planBuilding('wedge', 0, 0, 250, buildFromRects([[0, 0, 1000, 600]], [{x: 0, form: 'gable'}]));
+  const bothEnds = planBuilding('ends', 0, 0, 250, buildFromRects([[0, 0, 1000, 1000]], [{x: 0, form: 'gable'}, {x: 1000, form: 'gable'}]));
+
+  it('a gable wedge whose far wall is a hip ends where the hip roof rises to meet its section: 300 cm in, half the 600 cm band', () => {
+    const plan = gabledWest();
+    const [piece] = plan.roof.pieces;
+    const depth = buryDepth(plan, piece, []);
+    expect(depth).toBeCloseTo(300, 1);
+    if (depth === undefined) throw new Error('the wedge is never buried');
+    expect(buryExcess(plan, piece, [], depth)).toBeLessThanOrEqual(SHELL_TOLERANCE_CM);
+    expect(buryExcess(plan, piece, [], depth - 1)).toBeGreaterThan(SHELL_TOLERANCE_CM);
+  });
+
+  it('a gable wedge whose far wall is a gable stands out of the hip roof to its reach and is never buried', () => {
+    const [west, east] = bothEnds.roof.pieces;
+    expect(buryDepth(bothEnds, west, [])).toBeUndefined();
+    expect(buryDepth(bothEnds, east, [])).toBeUndefined();
+  });
+
+  it('a wedge wholly inside the storey above is buried at depth 0, ends there and builds no part, its roof cut away under that storey', () => {
+    const lower = planBuilding('hidden', 0, 0, 250, buildFromRects([[0, 0, 1000, 600]], [{x: 0, form: 'gable'}], tanDeg(10)));
+    const upper = planBuilding('hidden', 1, 250, 500, buildFromRects([[0, 0, 1000, 600]], []));
+    const [piece] = lower.roof.pieces;
+    expect(buryDepth(lower, piece, [upper])).toBe(0);
+    const [ended] = withCutsAndEnds([lower, upper]);
+    expect(ended.roof.pieces.map(p => p.farDist)).toEqual([0]);
+    expect(ended.cuts.map(c => [c.storey, c.island])).toEqual([[1, 0]]);
+    const parts = buildStoreyParts(makePartContext(wasm, makeShellTags()), ended);
+    expect(parts.map(p => p.kind)).toEqual(['wallPrism', 'hip']);
+  });
+
+  it('ends the wedges of every plan top down and leaves the plans it is given as they were', () => {
+    const plan = gabledWest();
+    const [ended] = withCutsAndEnds([plan]);
+    expect(ended.roof.pieces[0].farDist).toBeCloseTo(300, 1);
+    expect(plan.roof.pieces[0].farDist).toBe(1000);
+  });
+});
+
+describe('test 43: the strip', () => {
+  const f = covered('CutStrip');
+  const storey1: Rect = [50, 0, 1000, 1000];
+  /** Storey 1's roof: its 500 cm plate and the 22.5 degree hip over its plan. */
+  const at22 = (p: Pt): number => 500 + tanDeg(22.5) * pyramidAt(0, storey1, p);
+
+  it('storey 1\'s island cuts, and no part of storey 0\'s roof stands above storey 1\'s roof', async () => {
+    const b = await build(f);
+    const samples: Pt[] = [{x: 500, y: 500}, {x: 300, y: 700}, {x: 800, y: 200}, {x: 100, y: 450}, {x: 600, y: 900}];
+    for (const p of samples) expect(topHeight(b.union.mesh, p), `(${p.x}, ${p.y})`).toBeCloseTo(at22(p), 1);
+    expect(b.union.plans[0].cuts.map(c => [c.storey, c.island])).toEqual([[1, 0]]);
+    expect(b.shell.report.stranded).toEqual([]);
+  });
+});
+
+describe('test 44: the long block', () => {
+  const f = covered('LongBlockTower');
+
+  it('the tower cuts nothing, and the lower ridge sinks into its slopes at x = 950 and x = 1050', async () => {
+    const b = await build(f);
+    expect(b.union.plans[0].cuts).toEqual([]);
+    expect(b.shell.report.stranded).toEqual([]);
+    // The lower ridge stands 250 + 500 = 750 along y = 500; the tower's pyramid stands 500 + min distance to its walls.
+    const top = (x: number): number | undefined => topHeight(b.union.mesh, {x, y: 500});
+    expect(top(900)).toBeCloseTo(750, 1);
+    expect(top(950)).toBeCloseTo(750, 1);
+    expect(top(1000)).toBeCloseTo(800, 1);
+    expect(top(1050)).toBeCloseTo(750, 1);
+    expect(top(1100)).toBeCloseTo(750, 1);
+  });
+});
+
+describe('test 45: the frame', () => {
+  const f = covered('FrameOnPlate');
+
+  it('storey 0 keeps its roof, and the well shows its four 45 degree faces', async () => {
+    const b = await build(f);
+    expect(b.union.plans[0].cuts).toEqual([]);
+    expect(b.shell.report.stranded).toEqual([]);
+    const well: Pt[] = [{x: 400, y: 500}, {x: 600, y: 500}, {x: 500, y: 400}, {x: 500, y: 600}];
+    for (const p of well) expect(topHeight(b.union.mesh, p), `(${p.x}, ${p.y})`).toBeCloseTo(pyramidAt(250, [0, 0, 1000, 1000], p), 1);
+    const slopes = b.shell.faces.filter(face => face.tag.kind === 'Roof' && face.tag.storey === 0 && Math.abs(Math.abs(face.normal[2]) - Math.SQRT1_2) < 1e-6);
+    expect(new Set(slopes.map(face => face.normal.map(v => v.toFixed(4)).join(','))).size).toBe(4);
+  });
+});
+
+describe('decision 25: the stranded warning', () => {
+  it('names each stranded piece by its storey', () => {
+    expect(strandedWarning([])).toBeNull();
+    expect(strandedWarning([{storey: 1}])).toBe('a piece of storey 1\'s roof is cut off above an upper storey: it touches no plate');
+    expect(strandedWarning([{storey: 0}, {storey: 0}, {storey: 2}]))
+      .toBe('a piece of storey 0\'s roof, a piece of storey 0\'s roof and a piece of storey 2\'s roof are cut off above an upper storey: they touch no plate');
+  });
+
+  it('no fixture of the covered-storey roster strands a piece', async () => {
+    const names = COVERED_STOREY_FIXTURES.map(x => x.name);
+    const builds = await Promise.all(names.map(name => build(covered(name))));
+    builds.forEach((b, i) => expect(b.shell.report.stranded, names[i]).toEqual([]));
   });
 });

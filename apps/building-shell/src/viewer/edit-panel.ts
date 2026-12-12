@@ -8,7 +8,7 @@ import {errorMessage} from '../errors.ts';
 import {RING_FORMS, RING_SIDES, RISE_FACINGS, topStorey} from '../fixture.ts';
 import type {FixtureRing, RingForm, RingSide, RiseFacing} from '../fixture.ts';
 import {DEFAULT_RISE_FACING} from '../ring-forms.ts';
-import {ShellReport, byCount, droppedRingsWarning, swallowedWarning} from '../shell.ts';
+import {ShellReport, byCount, droppedRingsWarning, strandedWarning, swallowedWarning} from '../shell.ts';
 import type {Draft, DraftAction, FieldName, Refusal} from './draft.ts';
 import {canRedo, canUndo, resolveSides} from './draft.ts';
 import {CAP_TOO_LOW_NOTE, PITCH_STEP_DEG, canHalveStretch, canSplitStretch, capTooLowToBuild, sideLengthCm} from './edit.ts';
@@ -28,10 +28,10 @@ export interface PanelView {
   pipelineMessage: string | null;
   /**
    * The report of the draft's own build, whose warnings are shown: the Rings dropped from the solve as fully internal
-   * (journal decisions 261 and 262) and the plate islands swallowed under a lower roof (covered-storey roofs decision 11).
-   * Null when the build on show is not the draft's.
+   * (journal decisions 261 and 262), the plate islands swallowed under a lower roof (covered-storey roofs decision 11) and the
+   * pieces of roof stranded above an upper storey (decision 25). Null when the build on show is not the draft's.
    */
-  report: Pick<ShellReport, 'droppedRings' | 'swallowed'> | null;
+  report: Pick<ShellReport, 'droppedRings' | 'swallowed' | 'stranded'> | null;
   /** Journal decision 198, M2: why a valid draft is not being built (a build that did not finish, a very tall draft), offered with Build; null when it is. */
   held: string | null;
   notice: Notice | null;
@@ -264,13 +264,16 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
   // Covered-storey roofs decision 11: the build's warning that plate islands were swallowed, beside it.
   const swallowedNote = el('div', undefined, 'refusals warn');
   swallowedNote.id = 'edit-swallowed';
+  // Covered-storey roofs decision 25: the build's warning that pieces of a roof are stranded, beside it.
+  const strandedNote = el('div', undefined, 'refusals warn');
+  strandedNote.id = 'edit-stranded';
   const notice = el('div', undefined, 'notice');
   notice.id = 'edit-notice';
   const link = el('input', undefined, 'link');
   link.id = 'edit-link-text';
   link.readOnly = true;
   link.addEventListener('focus', () => link.select());
-  body.append(title, list, droppedNote, swallowedNote, listActions, fields, actions, held, refusals, pipeline);
+  body.append(title, list, droppedNote, swallowedNote, strandedNote, listActions, fields, actions, held, refusals, pipeline);
 
   for (const input of [loadInput, startLoad]) {
     input.addEventListener('change', async () => {
@@ -502,6 +505,9 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
     const swallowedText = swallowedWarning(v.report?.swallowed ?? []);
     swallowedNote.textContent = swallowedText ?? '';
     swallowedNote.hidden = swallowedText === null;
+    const strandedText = strandedWarning(v.report?.stranded ?? []);
+    strandedNote.textContent = strandedText ?? '';
+    strandedNote.hidden = strandedText === null;
     notice.textContent = v.notice?.text ?? '';
     notice.className = v.notice?.bad ? 'notice bad' : 'notice';
     link.hidden = v.link === null;

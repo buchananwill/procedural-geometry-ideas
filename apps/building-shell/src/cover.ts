@@ -3,6 +3,7 @@ import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {ShellFixture, StoreyRing, rectWithinUnion, storeyRects, storeyRings, storeysOf, topStorey} from './fixture.ts';
 import {Keep, Wasm, toVec2, withSections} from './manifold.ts';
 import {runsOf, sortedUnique} from './numbers.ts';
+import {LineStretch, stretchesAlong} from './profile.ts';
 import {BandClip, FacePoly, alongLine, builtSurface, inwardOf, insideIsland, onLineAt, pieceRect, storeyPieces} from './rise.ts';
 import {GableRise, LineId, ringLoops, tanDeg} from './ring-forms.ts';
 import type {Piece} from './roof/algoB.ts';
@@ -69,18 +70,46 @@ export function wallTopCover(f: ShellFixture, n: number, w: Wall, p: Pt): WallTo
 const plansAbove = (f: ShellFixture, n: number): Building[] =>
   Array.from({length: Math.max(n + 1, ...storeysOf(f)) - n}, (_, k) => planOutline(f, n + 1 + k));
 
+/** The plate of the storey `k` above storey n: storey n's own at 0. */
+export type PlateOver = (k: number) => number;
+
+/** What stands over storey n: the plan of each storey above it, lowest first, and the plate of each level of that stack. */
+export interface StackAbove { plans: readonly Building[]; plateOf: PlateOver }
+
+/** The stack over storey `n` of a fixture, every storey `f.storeyHeight` tall. */
+const stackOfFixture = (f: ShellFixture, n: number): StackAbove => ({plans: plansAbove(f, n), plateOf: k => (n + 1 + k) * f.storeyHeight});
+
 /**
- * Decision 21 over `plans` (`plansAbove`): the world height at which the stack of storeys above storey `n` stops standing at
- * plan point `p`: the plate of the highest storey m above n such that the plans of storeys n + 1 to m each hold `p` (outline
- * included, holes' interiors not); storey n's own plate where storey n + 1's plan does not hold it.
+ * Decision 21 over a stack: the world height at which the stack of storeys above storey n stops standing at plan point `p`:
+ * the plate of the highest storey m above n such that the plans of storeys n + 1 to m each hold `p` (outline included,
+ * holes' interiors not); storey n's own plate where storey n + 1's plan does not hold it.
  */
-function stackTopOver(plans: readonly Building[], n: number, storeyHeight: number, p: Pt): number {
+function stackTopOver({plans, plateOf}: StackAbove, p: Pt): number {
   const stood = plans.findIndex(plan => !plan.comps.some(comp => insideIsland(comp, p, true)));
-  return (n + 1 + (stood < 0 ? plans.length : stood)) * storeyHeight;
+  return plateOf(stood < 0 ? plans.length : stood);
 }
 
 /** Decision 21: the world height at which the stack of storeys above storey `n` stops standing at plan point `p`, read from the storey plans (`stackTopOver`). */
-export const stackTopAt = (f: ShellFixture, n: number, p: Pt): number => stackTopOver(plansAbove(f, n), n, f.storeyHeight, p);
+export const stackTopAt = (f: ShellFixture, n: number, p: Pt): number => stackTopOver(stackOfFixture(f, n), p);
+
+/**
+ * The storeys over `plan` among `plans`, lowest first: storey n + 1, n + 2 and on, as far as every one is there. A storey
+ * absent from `plans` ends the stack, as a storey with no Ring does.
+ */
+export function storeysOver(plan: StoreyPlan, plans: readonly StoreyPlan[]): StoreyPlan[] {
+  const above: StoreyPlan[] = [];
+  let next = plans.find(p => p.storey === plan.storey + 1);
+  while (next) {
+    above.push(next);
+    const storey: number = next.storey + 1;
+    next = plans.find(p => p.storey === storey);
+  }
+  return above;
+}
+
+/** The stack over `plan`, read from the storey plans above it (`storeysOver`): each storey's wall outline and plate. */
+export const stackOf = (plan: StoreyPlan, above: readonly StoreyPlan[]): StackAbove =>
+  ({plans: above.map(up => up.wallBuilding), plateOf: k => (k === 0 ? plan.plate : above[k - 1].plate)});
 
 /** A claimed band's gable, claimed whole: its ends and the tan of the rake that rises from each (decision 14). */
 interface BandProfile { lo: number; hi: number; tanLo: number; tanHi: number }
@@ -104,16 +133,16 @@ function highestOver({lo, hi, tanLo, tanHi}: BandProfile, a: number, c: number):
 /** A stretch of a claimed band between two corners of the plans above, and whether storey n + 1's plan stands over its wall top. */
 interface Stretch { lo: number; hi: number; covered: boolean }
 
-/** What clipping the claimed bands of one line reads: the plans above storey n, the Building the storey's walls make, and the corners of every plan above along the line. */
-interface LineClip { n: number; storeyHeight: number; plans: readonly Building[]; line: LineId; b: Building; corners: number[] }
+/** What clipping the claimed bands of one line reads: the stack over storey n, the Building the storey's walls make, and the corners of every plan above along the line. */
+interface LineClip { stack: StackAbove; line: LineId; b: Building; corners: number[] }
 
 /**
  * Decision 14, the stretch `s` of a band whose gable is `profile`, claimed whole: whether it stands no higher above the
  * plate of storey n than `stackTopAt` allows at every point of the stretch.
  */
 function stretchFits(c: LineClip, profile: BandProfile, s: Stretch): boolean {
-  const stack = stackTopOver(c.plans, c.n, c.storeyHeight, onLineAt(c.line, (s.lo + s.hi) / 2, 0));
-  return (c.n + 1) * c.storeyHeight + highestOver(profile, s.lo, s.hi) <= stack + SHELL_TOLERANCE_CM;
+  const stack = stackTopOver(c.stack, onLineAt(c.line, (s.lo + s.hi) / 2, 0));
+  return c.stack.plateOf(0) + highestOver(profile, s.lo, s.hi) <= stack + SHELL_TOLERANCE_CM;
 }
 
 /**
@@ -129,7 +158,7 @@ function clippedBand(c: LineClip, band: GableRise): GableRise[] {
   const stops = sortedUnique([band.lo, band.hi, ...c.corners.filter(s => s > band.lo && s < band.hi)]);
   const stretches = stops.slice(1).map((hi, k): Stretch => {
     const lo = stops[k];
-    return {lo, hi, covered: coverAt(c.plans[0], onLineAt(c.line, (lo + hi) / 2, 0), inward) === 'covered'};
+    return {lo, hi, covered: coverAt(c.stack.plans[0], onLineAt(c.line, (lo + hi) / 2, 0), inward) === 'covered'};
   });
   const kept = runsOf(stretches, (p, q) => p.covered === q.covered)
     .filter(run => !run[0].covered || run.every(s => stretchFits(c, profile, s))).flat();
@@ -141,10 +170,10 @@ function clippedBand(c: LineClip, band: GableRise): GableRise[] {
  * through the storey covering it. A storey with no storey above clips nothing.
  */
 export function coverClip(f: ShellFixture, n: number): BandClip {
-  const plans = plansAbove(f, n);
-  const cornerPoints = plans.flatMap(plan => plan.comps.flatMap(compLoops).flat());
+  const stack = stackOfFixture(f, n);
+  const cornerPoints = stack.plans.flatMap(plan => plan.comps.flatMap(compLoops).flat());
   return (line, bands, b) => {
-    const clip: LineClip = {n, storeyHeight: f.storeyHeight, plans, line, b, corners: cornerPoints.map(p => alongLine(line, p))};
+    const clip: LineClip = {stack, line, b, corners: cornerPoints.map(p => alongLine(line, p))};
     return bands.flatMap(band => clippedBand(clip, band));
   };
 }
@@ -168,19 +197,24 @@ const islandRoof = (plan: StoreyPlan, island: number): IslandRoof => ({
  */
 export interface RoofPatch { comp: number; poly: Pt[]; planes: number[] }
 
-/** The patches of `plan`'s kept islands, from `islandRoof`, the lists `keptRoofHeight` reads. */
-const roofPatches = (plan: StoreyPlan): RoofPatch[] => plan.building.comps.flatMap((_, island) => {
-  if (plan.drops[island] !== 'kept') return [];
-  const {faces, pieces} = islandRoof(plan, island);
-  return [
-    ...faces.map((f): RoofPatch => ({comp: island, poly: ccwLoop(f.poly), planes: [f.plane]})),
-    ...pieces.map((p): RoofPatch => ({comp: island, poly: ccwLoop(pieceRect(plan.building, p)), planes: p.planes})),
-  ];
-});
+/** The indices of `plan`'s islands whose roof is kept. */
+const keptIslands = (plan: StoreyPlan): number[] => plan.building.comps.flatMap((_, island) => (plan.drops[island] === 'kept' ? [island] : []));
+
+/** The hip faces of `plan`'s kept islands as patches, from `islandRoof`: the roof solve's skeleton alone. */
+export const hipPatches = (plan: StoreyPlan): RoofPatch[] => keptIslands(plan).flatMap(island =>
+  islandRoof(plan, island).faces.map((f): RoofPatch => ({comp: island, poly: ccwLoop(f.poly), planes: [f.plane]})));
+
+/** The gable pieces of `plan`'s kept islands as patches, a rise's included, each over its region as its far distance sets it. */
+const piecePatches = (plan: StoreyPlan): RoofPatch[] => keptIslands(plan).flatMap(island =>
+  islandRoof(plan, island).pieces.map((p): RoofPatch => ({comp: island, poly: ccwLoop(pieceRect(plan.building, p)), planes: p.planes})));
+
+/** The patches of `plan`'s kept islands: their hip faces, then their pieces; the lists `keptRoofHeight` reads. */
+export const roofPatches = (plan: StoreyPlan): RoofPatch[] => [...hipPatches(plan), ...piecePatches(plan)];
 
 /**
  * The world height of storey `plan`'s kept roof as solved at plan point `p`: the hip roof raised by its algorithm B gable
- * pieces and rises, before any cut or ending (decision 10), read by `builtSurface` over `islandRoof`. Only the islands whose
+ * pieces and rises, before any cut or ending (decision 10: a plan `withCutsAndEnds` has ended reads its shortened pieces), read by
+ * `builtSurface` over `islandRoof`. Only the islands whose
  * roof is kept (`plan.drops`) stand. Undefined where `p` is off every kept island's hip roof. The surface U2's cut
  * condition reads too, and the surface `roofAbove` reads as regions.
  */
@@ -284,3 +318,71 @@ export function withDrops(wasm: Wasm, plans: readonly StoreyPlan[]): StoreyPlan[
 export const swallowedIslands = (plans: readonly StoreyPlan[]): PlateIslandRef[] =>
   [...plans].sort((p, q) => p.storey - q.storey)
     .flatMap(plan => plan.drops.flatMap((drop, island) => (drop === 'swallowed' ? [{storey: plan.storey, island}] : [])));
+
+// ---- The cutter (decisions 21 to 24) ---------------------------------------------------------------------------------
+
+/**
+ * Decision 23: a cutter prism's inset inside its island, and its start above the plate. More than `SHELL_TOLERANCE_CM`,
+ * so every cut face lies strictly inside the stack (BSA.D388).
+ */
+export const CUTTER_INSET_CM = 1;
+
+/** The kept roof's height over a stretch of an island's outline, and the world height the stack stands at there. */
+interface StretchReading { roof: number; stack: number }
+
+/** One stretch's reading: nothing where the kept roof does not stand over it. */
+type OutlineReader = (loops: readonly (readonly Pt[])[]) => StretchReading[];
+
+/**
+ * Decision 22, one stretch of a line from `a` along the unit axis `dir`, cut where the roof changes plane (`stretchesAlong`):
+ * the roof is one plane over it, so its height read at the stretch's quarter points (`keptRoofHeight`) is carried along that
+ * plane to both ends, and the highest of the two ends is the roof's highest over the stretch. The stack is read at its middle.
+ */
+function readStretch(plan: StoreyPlan, above: StackAbove, a: Pt, dir: Pt, {from, to}: LineStretch): StretchReading[] {
+  const at = (t: number): Pt => add(a, mul(dir, t));
+  const near = from + (to - from) / 4, far = from + (3 * (to - from)) / 4;
+  const low = keptRoofHeight(plan, at(near)), high = keptRoofHeight(plan, at(far));
+  if (low === undefined || high === undefined) return [];
+  const slope = (high - low) / (far - near);
+  return [{roof: Math.max(low - slope * (near - from), high + slope * (to - far)), stack: stackTopOver(above, at((from + to) / 2))}];
+}
+
+/**
+ * Decision 22: storey `plan`'s kept roof read along every edge of the loops it is given. The cuts of each edge are every
+ * polygon boundary the roof is made of (`roofPatches`, the islands' loops) and every plan above, and every place two roof
+ * planes stand level, so no peak between two read points is missed.
+ */
+function outlineReader(plan: StoreyPlan, above: StackAbove): OutlineReader {
+  const patches = roofPatches(plan);
+  const polys = [...patches.map(x => x.poly), ...plan.building.comps.flatMap(compLoops), ...above.plans.flatMap(b => b.comps.flatMap(compLoops))];
+  const planes = patches.flatMap(x => x.planes.map(id => plan.building.planes[id]));
+  return loops => loops.flatMap(loop => loop.flatMap((a, i) => {
+    const b = loop[(i + 1) % loop.length];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!(length > 0)) return [];
+    const dir = mul(sub(b, a), 1 / length);
+    return stretchesAlong(a, dir, length, polys, planes).flatMap(s => readStretch(plan, above, a, dir, s));
+  }));
+}
+
+/**
+ * Decisions 22 to 24 over a stack: the islands of the plan over `plan` (`above.plans[0]`, storey n + 1's outline of every
+ * Ring standing on it) that cut storey n's roof parts. An island cuts only if its outline stands over storey n's kept
+ * roof, so one over none has nothing to subtract (and an overhang above a gap cuts nothing, decision 24), and the roof
+ * there stands no higher than the stack, within `SHELL_TOLERANCE_CM`, at every point of that outline: all or nothing per
+ * island. `PlanIsland.island` indexes the wall outline's islands, and `storey` is n + 1.
+ */
+export function cutIslandsOver(plan: StoreyPlan, above: StackAbove): PlanIsland[] {
+  const over = above.plans[0];
+  if (!over) return [];
+  const read = outlineReader(plan, above);
+  return over.comps.flatMap((comp, island): PlanIsland[] => {
+    const loops = compLoops(comp);
+    const readings = read(loops);
+    const fits = readings.every(r => r.roof <= r.stack + SHELL_TOLERANCE_CM);
+    return readings.length > 0 && fits ? [{storey: plan.storey + 1, island, loops}] : [];
+  });
+}
+
+/** The islands of storey n + 1's plan whose cut applies to storey n's roof parts (decisions 22 to 24), the stack read from the fixture. */
+export const cutIslands = (f: ShellFixture, plan: StoreyPlan): PlanIsland[] => cutIslandsOver(plan, stackOfFixture(f, plan.storey));

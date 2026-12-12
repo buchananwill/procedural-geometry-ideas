@@ -33,7 +33,7 @@ interface PortPin {
 }
 
 const report = (r: Partial<ShellReport> & Pick<ShellReport, 'conflicts' | 'partialCells'>): ShellReport => ({
-  survivingInternal: 0, unclassifiedEdges: 0, cheeks: 0, tucks: 0, newEdgeKinds: [], newConventions: [CONVENTION_ROOF_LINES_CUT], droppedRings: [], swallowed: [], ...r,
+  survivingInternal: 0, unclassifiedEdges: 0, cheeks: 0, tucks: 0, newEdgeKinds: [], newConventions: [CONVENTION_ROOF_LINES_CUT], droppedRings: [], swallowed: [], stranded: [], ...r,
 });
 
 /** The port fixtures' names, as `PORT_FIXTURES` lists them. */

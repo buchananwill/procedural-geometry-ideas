@@ -366,7 +366,7 @@ export const towerThroughPlate = (k: number): ShellFixture => fixture(`TowerThro
 export const TOWER_STOREY_COUNTS: readonly number[] = [1, 2, 3, 4, 5, 6];
 
 /**
- * Covered-storey roofs tests 37, 38, 42 and 46 (`building-shell-covered-storey-roofs-decisions.md`), each a layout the spec
+ * Covered-storey roofs tests 37, 38, 42 to 46 (`building-shell-covered-storey-roofs-decisions.md`), each a layout the spec
  * rules on. Not in `EXPORTED_FIXTURES` or the golden set, and not listed by the viewer.
  * - `StackedGableOneRing`, `StackedGableThreeRings`, `StackedGableOneUnderTwo` (test 37): a 1000 cm square gabled W and E at
  *   45, as one Ring over three storeys, as three stacked Rings, and as a one-storey Ring under a two-storey Ring. The three
@@ -387,6 +387,13 @@ export const TOWER_STOREY_COUNTS: readonly number[] = [1, 2, 3, 4, 5, 6];
  *   storeys 0 to 2 at 18.5 over that corner, and a 500 by 1000 cm Ring 3 on storeys 0 to 2 at 45 abutting its N wall. The
  *   tower covers Ring 0's N wall top over x 1600 to 2000, where the whole gable stands 400 tan 22.5 = 166 cm against the
  *   tower's 250, so the N gable keeps its length and shares one ridge with the S gable at x = 1000.
+ * - `CutStrip` (test 43): storey 0 `[0, 0, 1000, 1000]` at 45, storey 1 `[50, 0, 1000, 1000]` at 22.5. Storey 1's island cuts
+ *   storey 0's roof, so no part of it stands above storey 1's roof.
+ * - `LongBlockTower` (test 44): storey 0 `[0, 0, 2000, 1000]` at 45, with a one-storey tower `[700, 200, 1300, 800]` at 45 on
+ *   it. The lower ridge meets the tower's W and E walls at 500 cm, above their 250 cm tops, so the tower cuts nothing, and
+ *   the ridge sinks into the tower's slopes at x = 950 and x = 1050.
+ * - `FrameOnPlate` (test 45): storey 0 `[0, 0, 1000, 1000]` at 45, under the four frame Rings (`COURTYARD_RECTS`) at 30 on
+ *   storey 1. Storey 0 keeps its roof, and the well shows its four 45 degree faces.
  */
 export const COVERED_STOREY_FIXTURES: readonly ShellFixture[] = (() => {
   const square: Rect = [0, 0, 1000, 1000];
@@ -406,6 +413,9 @@ export const COVERED_STOREY_FIXTURES: readonly ShellFixture[] = (() => {
       ring([0, 0, 2000, 2000], 0, 2, 22.5, {S: gable, N: gable}), ring([1500, 1500, 3500, 3500], 0, 1, 22.5),
       ring([1600, 1600, 2200, 2200], 0, 3, 18.5), ring([500, 2000, 1000, 3000], 0, 3, 45),
     ]),
+    fixture('CutStrip', [ring(square, 0, 1, 45), ring([50, 0, 1000, 1000], 1, 1, 22.5)]),
+    fixture('LongBlockTower', [ring([0, 0, 2000, 1000], 0, 1, 45), ring([700, 200, 1300, 800], 1, 1, 45)]),
+    fixture('FrameOnPlate', [ring(square, 0, 1, 45), ...COURTYARD_RECTS.map(r => ring(r, 1, 1, 30))]),
   ];
 })();
 

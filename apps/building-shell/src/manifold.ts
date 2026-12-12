@@ -1,7 +1,9 @@
 // The one place manifold-3d's WASM is loaded, and the helpers every module that builds with it shares. Every module that
 // needs Manifold awaits `getManifold()`.
-import Module, {type ManifoldToplevel, type Vec2} from 'manifold-3d';
+import Module, {type Manifold, type ManifoldToplevel, type Mesh, type Vec2} from 'manifold-3d';
+import {errorMessage} from './errors.ts';
 import type {Pt} from './roof/model.ts';
+import type {TriSoup} from './weld.ts';
 
 export type Wasm = ManifoldToplevel;
 
@@ -31,3 +33,32 @@ export function withSections<T>(body: (keep: Keep) => T): T {
 
 /** A plan point as Manifold's `Vec2`. */
 export const toVec2 = (p: Pt): Vec2 => [p.x, p.y];
+
+/**
+ * Spec decision 11: a welded soup enters Manifold through `ofMesh`, its faceIDs kept; a refusal is a hard error naming
+ * `name`. The caller frees the Manifold.
+ */
+export function soupManifold(wasm: Wasm, soup: TriSoup, name: string): Manifold {
+  let m: Manifold;
+  try {
+    const mesh = new wasm.Mesh({
+      numProp: 3,
+      vertProperties: new Float32Array(soup.positions),
+      triVerts: new Uint32Array(soup.tris),
+      faceID: new Uint32Array(soup.faceIDs),
+    });
+    m = wasm.Manifold.ofMesh(mesh);
+  } catch (e) {
+    throw new Error(`${name}: Manifold refuses the part: ${errorMessage(e)}`, {cause: e});
+  }
+  const status = m.status();
+  if (status !== 'NoError') { m.delete(); throw new Error(`${name}: Manifold refuses the part as ${status}`); }
+  return m;
+}
+
+/** A Manifold's mesh read back as a soup, its faceIDs kept; `numProp` is 3, so a vertex is its three coordinates. */
+export function soupOf(mesh: Mesh): TriSoup {
+  const positions: number[] = [];
+  for (let v = 0; v < mesh.numVert; v++) positions.push(mesh.vertProperties[mesh.numProp * v], mesh.vertProperties[mesh.numProp * v + 1], mesh.vertProperties[mesh.numProp * v + 2]);
+  return {positions, tris: Array.from(mesh.triVerts), faceIDs: Array.from(mesh.faceID)};
+}

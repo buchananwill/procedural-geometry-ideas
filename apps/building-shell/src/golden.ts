@@ -207,6 +207,7 @@ export const ShellReportSchema = z.strictObject({
   newConventions: z.array(z.string()),
   droppedRings: z.array(z.number().int().nonnegative()),
   swallowed: z.array(z.strictObject({storey: z.number().int().nonnegative(), island: z.number().int().nonnegative()})),
+  stranded: z.array(z.strictObject({storey: z.number().int().nonnegative()})),
 });
 
 /** The residue classes the golden set enrols a member of, each by its stable name (journal decision 161). */

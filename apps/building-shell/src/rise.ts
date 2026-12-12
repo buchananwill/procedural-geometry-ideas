@@ -23,6 +23,7 @@ import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {RiseFacing, RiseLimit, ShellFixture, StoreyRing, storeyRings, storeysOf} from './fixture.ts';
 import {GableRise, LineId, UnionWall, WallLine, claimedBands, ringSideLines, tanDeg} from './ring-forms.ts';
 import {sortedUnique} from './numbers.ts';
+import {WALK_EPS, lineCuts, planeCrossings} from './profile.ts';
 import type {Piece} from './roof/algoB.ts';
 import {Building, Comp, Plane, Pt, Wall, compLoops, dot, planeAt, pointInPoly, sub, wallLabel} from './roof/model.ts';
 import {WALL_LINE_EPS, alongX, atAlong, bboxReach, endWall, extentOf, farWall, holdsSpan, spanOf} from './roof/wall-line.ts';
@@ -55,13 +56,10 @@ export const FLOOR_CAP_GAP_CM = 1;
  * - **The margin**: 5 cm, nearly twice the worst measured. A cap that low is a rise no one sees.
  * - It is no derivation of the shell's tolerances: it is 500 times `SHELL_TOLERANCE_CM` and about 1,300 times
  *   `CLEAN_TOLERANCE_CM`. The failure is the aspect of a corner sliver, not a length below a weld or cleaning step.
- * - The floor cap and the wall-top cap stand at least a storey height less `FLOOR_CAP_GAP_CM` above the plate, so they
- *   reach it only on storeys under 6 cm tall; the rule reads the lowest cap whatever its source all the same.
+ * - The floor cap stands at least a storey height less `FLOOR_CAP_GAP_CM` above the plate, so it reaches it only on
+ *   storeys under 6 cm tall; the rule reads the lowest cap whatever its source all the same.
  */
 export const RISE_MIN_CAP_CM = 5;
-
-/** Coordinates within this are one point, for the walk's exact intersections. */
-const WALK_EPS = 1e-7;
 
 // ---- Which gables algorithm B keeps (decision 5 as amended, journal decision 220) -----------------------------------
 
@@ -263,30 +261,15 @@ function onBoundary(p: Pt, poly: readonly Pt[]): boolean {
 /** Whether `p` lies in a polygon, its boundary included (`closed`) or not. */
 export const inPoly = (p: Pt, poly: readonly Pt[], closed: boolean): boolean => (onBoundary(p, poly) ? closed : pointInPoly(p, [...poly]));
 
-/** The parameters `t` at which the line `o + t n` meets a polygon's boundary: every crossing and every vertex on it. */
-function lineCuts(o: Pt, n: Pt, poly: readonly Pt[]): number[] {
-  // The walk runs square to an axis-aligned wall, so `n` is a unit axis: `x` (or `y`) is fixed along the line.
-  const fixedX = Math.abs(n.y) > 0.5;
-  const fixed = fixedX ? o.x : o.y;
-  const param = (q: Pt): number => (fixedX ? (q.y - o.y) * n.y : (q.x - o.x) * n.x);
-  const out: number[] = [];
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i], b = poly[(i + 1) % poly.length];
-    const fa = (fixedX ? a.x : a.y) - fixed, fb = (fixedX ? b.x : b.y) - fixed;
-    if (Math.abs(fa) <= WALK_EPS) out.push(param(a));
-    if (fa * fb < 0 && Math.abs(fb) > WALK_EPS) {
-      const k = fa / (fa - fb);
-      out.push(param({x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k}));
-    }
-  }
-  return out;
-}
-
 /**
- * Whether `p` lies in an island's true footprint: inside its outer loop and outside every hole. Strictly, off every loop;
- * `closed`, its outer loop included and its holes' loops not.
+ * Whether `p` lies in the region the loops hold: inside the outer loop (the first) and outside every hole (the rest).
+ * Strictly, off every loop; `closed`, the outer loop included and the holes' loops not.
  */
-export const insideIsland = (comp: Comp, p: Pt, closed = false): boolean => inPoly(p, comp.outer, closed) && !comp.holes.some(h => inPoly(p, h, !closed));
+export const insideLoops = (loops: readonly (readonly Pt[])[], p: Pt, closed = false): boolean =>
+  inPoly(p, loops[0], closed) && !loops.slice(1).some(h => inPoly(p, h, !closed));
+
+/** Whether `p` lies in an island's true footprint (`insideLoops` of its loops). */
+export const insideIsland = (comp: Comp, p: Pt, closed = false): boolean => insideLoops(compLoops(comp), p, closed);
 
 /**
  * The skeleton's faces of one island: their planes and polygons, the walk's hip roof, whether each face's slope is in
@@ -389,17 +372,7 @@ function walk(b: Building, comp: Comp, o: Pt, n: Pt, polys: readonly (readonly P
   if (end !== undefined) cuts.add(end);
   for (const poly of polys) for (const t of lineCuts(o, n, poly)) if (t > 0) cuts.add(t);
   // Where two planes are equal along the line, the surface may change from one to the other.
-  const at = (id: number): [number, number] => {
-    const pl = b.planes[id];
-    return [planeAt(pl, o), pl.gx * n.x + pl.gy * n.y];
-  };
-  const lines = [...new Set(planes)].map(at);
-  for (let i = 0; i < lines.length; i++) {
-    for (let j = i + 1; j < lines.length; j++) {
-      const ds = lines[i][1] - lines[j][1];
-      if (Math.abs(ds) > 1e-12) { const t = (lines[j][0] - lines[i][0]) / ds; if (t > 0) cuts.add(t); }
-    }
-  }
+  for (const t of planeCrossings([...new Set(planes)].map(id => b.planes[id]), o, n)) cuts.add(t);
   const ts = sortedUnique(cuts);
   for (let k = 0; k + 1 < ts.length; k++) {
     if (ts[k + 1] - ts[k] <= WALK_EPS) continue;
@@ -699,17 +672,14 @@ export const floorCap: CapPolicy = ctx => {
   return m === undefined ? undefined : m * ctx.f.storeyHeight - ctx.plan.plate - FLOOR_CAP_GAP_CM;
 };
 
-/** Decision 12 (journal decision 204, F72): the wall top (the plate) of the storey directly above, where it overlaps the reach. */
-export const wallTopCap: CapPolicy = ctx => (storeysOf(ctx.f).includes(ctx.plan.storey + 1) && overlaps(ctx, ctx.plan.storey + 1) ? ctx.f.storeyHeight : undefined);
-
 /** Decision 12's caps by name (journal decision 209, N1), in the order a tie between them is read. */
-export const RISE_CAP_NAMES = ['maxHeight', 'floor', 'wallTop'] as const;
+export const RISE_CAP_NAMES = ['maxHeight', 'floor'] as const;
 
 /** One of `RISE_CAP_NAMES`. */
 export type RiseCapName = typeof RISE_CAP_NAMES[number];
 
 /** Decision 12's caps. The lowest that applies caps the rise, the first by `RISE_CAP_NAMES` among equals. */
-export const RISE_CAPS: Readonly<Record<RiseCapName, CapPolicy>> = {maxHeight: maxHeightCap, floor: floorCap, wallTop: wallTopCap};
+export const RISE_CAPS: Readonly<Record<RiseCapName, CapPolicy>> = {maxHeight: maxHeightCap, floor: floorCap};
 
 // ---- The piece (decisions 8 to 10) ---------------------------------------------------------------------------------
 
@@ -783,7 +753,7 @@ export interface RiseOnLine { line: LineId; rise: GableRise }
 
 /**
  * A storey gable whose rise its own `maxHeight` holds within `RISE_MIN_CAP_CM` of the plate builds no piece, so it
- * replaces no slope (journal decision 243, rule 1). The floor and wall-top caps stand at least a storey height less
+ * replaces no slope (journal decision 243, rule 1). The floor cap stands at least a storey height less
  * `FLOOR_CAP_GAP_CM` above the plate, so on any storey taller than 6 cm only `maxHeight` can, and the gables are read
  * from bands without heights.
  */

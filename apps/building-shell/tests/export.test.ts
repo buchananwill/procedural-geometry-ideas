@@ -33,7 +33,7 @@ describe('the export (decision 33)', () => {
         expect(back).toEqual(want);
         expect(Object.keys(want).sort()).toEqual(['cells', 'edges', 'faces', 'fixture', 'netEdges', 'report', 'vertices']);
         expect(Object.keys(want.report).sort()).toEqual(
-          ['cheeks', 'conflicts', 'droppedRings', 'newConventions', 'newEdgeKinds', 'partialCells', 'survivingInternal', 'swallowed', 'tucks', 'unclassifiedEdges']);
+          ['cheeks', 'conflicts', 'droppedRings', 'newConventions', 'newEdgeKinds', 'partialCells', 'stranded', 'survivingInternal', 'swallowed', 'tucks', 'unclassifiedEdges']);
       }
     } finally {
       await rm(dir, {recursive: true, force: true});
