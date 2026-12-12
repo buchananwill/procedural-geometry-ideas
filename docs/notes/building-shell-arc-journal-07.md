@@ -232,6 +232,9 @@ session 3's own.
    `D:\Coding\building-shell-scratch\experiments`** (moved unchanged by the user's ruling, PBA.D16, 2026-12-06). Read
    every `experiments/<name>/` citation in journals 05 and 06, and the code of record in
    `skeleton-flat-ring-and-third-front-decisions.md`, there.
+2. **The C++ arc MCF (modular-building-cell-free, Piste Perfect) asks whether the shell can drop Cells from its document
+   and goldens, or mark them non-normative** (its message, 2026-12-12). Put to the user; this arc does not touch Cells.
+   MCF was told this arc's scope: roof production only, face kinds unchanged, two new report warnings.
 
 ## Decisions
 
