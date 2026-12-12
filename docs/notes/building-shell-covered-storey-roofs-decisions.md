@@ -156,6 +156,14 @@ export interface ShellReport {
    stretch under a neighbouring Ring of the same storey is built.
 7. **Cover, abutment and stack heights are read from the storey plans, never from a Ring's own extent.**
 8. **A fixture's top storey is solved over the same outline as today**, since every Ring standing on it ends there.
+69. **Splitting a Ring leaves its shell unchanged except where the storey above wholly holds one half** (added
+    2026-12-12, BSA.D377). That split turns a slab with a box on it into a column beside a wing, and the two may roof
+    differently. The robustness twin test skips exactly those splits and asserts every other.
+70. **Test: the column and the wing.** Take a one-storey Ring R `[0,0,1000,400]` under a one-storey Ring C
+    `[0,0,500,400]`, all walls at 45°, against the same plan drawn as R1 `[0,0,500,400]` and R2 `[500,0,1000,400]`
+    under C, and as a two-storey X `[0,0,500,400]` beside R2. Once crickets are built, all three top surfaces agree to
+    0.1 cm, because the cricket on R2's wall against the column is the gable the slab's continuing ridge makes (added
+    2026-12-12, BSA.D377).
 
 **Plate islands that build no roof**
 

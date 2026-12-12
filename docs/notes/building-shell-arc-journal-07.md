@@ -328,6 +328,17 @@ session 3's own.
     changes and the ruling BSA.F127 needs, so each is re-pinned once.
   - The reviser ran vitest against its brief, to find the red tests; that is accepted as discovery, not verification,
     and verification stays the lead's.
+- **377. The user, 2026-12-12: The split-twin invariant of journal decision 124 is narrowed, and the per-Ring outline
+  and stacked equivalence stand** (the user, 2026-12-12, on BSA.F127's three groupings, built in the editor: "I can make
+  them all look the same, by placing gables on the right walls of some of the rings").
+  - Splitting a Ring leaves its shell unchanged except where the storey above wholly holds one half: that split turns a
+    slab with a box on it into a column beside a wing, and the two may roof differently.
+  - The author restores the slab's shape by gabling the wing's wall against the column, which the wall-top rule allows
+    because that wall is abutted, not covered; the automatic cricket (spec decisions 26 to 35) builds the same gable
+    unaided where the wing's side walls share a pitch, its ridge stays under the column's wall plate, and the slab's own
+    hip end lies under the column.
+  - Spec decision 69 states the narrowing and test 70 the cricket's equality; the robustness twin test skips the exempt
+    splits and asserts every other.
 
 ## Findings
 
