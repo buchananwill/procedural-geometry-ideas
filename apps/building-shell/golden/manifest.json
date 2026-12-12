@@ -65,10 +65,7 @@
   },
   {
    "fixture": "TallerUpper",
-   "cppReplayable": false,
-   "reasons": [
-    "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
-   ],
+   "cppReplayable": true,
    "expectedGenus": [
     0
    ],
@@ -78,13 +75,16 @@
    "clean": true,
    "shell": "TallerUpper.json",
    "union": "TallerUpper.union.json",
+   "input": "TallerUpper.input.json",
    "report": {
-    "conflicts": [],
+    "conflicts": [
+     "TallerUpper: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)"
+    ],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 92,
+    "partialCells": 66,
     "newEdgeKinds": [],
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
@@ -2555,7 +2555,7 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 144,
+    "partialCells": 112,
     "newEdgeKinds": [],
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
