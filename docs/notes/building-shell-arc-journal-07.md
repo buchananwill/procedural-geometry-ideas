@@ -44,12 +44,16 @@ surrounds a gable, and that what has no objective answer is the author's setting
 
 ## 2. State as at bootstrap
 
-- Branch `feature/covered-storey-roofs`, cut from `main` at `afe94a6` on 2026-12-12; head `513b6c5` (the spec, approved,
-  and this journal). No upstream, nothing pushed.
-- **Measured at `513b6c5`** by a Haiku verifier, 2026-12-12 (record and logs in the session scratchpad, `baseline/`):
-  building-shell 9,886 passed, 1 failed, the red-by-design `uniform-1-129` in `holed-grid-fuzz.test.ts`, with its open
-  issue note; typecheck clean. Core and dashboard were not run: this arc does not touch them.
-- The untracked `Saved/` holds the pen-backtrack arc's review reports; never stage it.
+- Branch `feature/covered-storey-roofs`, cut from `main` at `afe94a6` on 2026-12-12. No upstream, nothing pushed or
+  merged.
+- **Measured at `5cbd4b9`** (U1's code at `0206358`) by a Haiku verifier, 2026-12-12 (record and logs in the session
+  scratchpad, `verify-u1/`): building-shell 9,801 passed, 12 failed of 9,813; typecheck clean (BSA.F130). The twelve:
+  the eight tuck tests of BSA.D384, the three `viewer-facts` tests over the stale `src/viewer/catalogue-facts.ts`
+  (BSA.D385), and `uniform-1-129` (red by design since before this arc).
+- **The baseline**, measured at `513b6c5`: 9,886 passed, 1 failed (`uniform-1-129`) of 9,887. The 74-test drop since is
+  unaccounted (BSA.F130).
+- The untracked `Saved/` holds review reports and is never staged; `examples/NarrowUpperStorey-draft.input (9).json` is
+  untracked and unexplained.
 
 ## 3. Operational manual
 
@@ -127,6 +131,9 @@ and the split-twin conflict the user ruled (BSA.F127, BSA.D377); new tucks are e
 fresh ones from the spec and these entries.
 
 **After this arc merges, its own work unit:** the shell drops its Cells or marks them non-normative (BSA.D381).
+
+5. **The Opus audit also accounts for BSA.F130's 74-test drop**, test by test, against `513b6c5`: each lost test is
+   either replaced, cured into another, or a coverage loss to restore.
 
 ## 5. Open items
 
@@ -485,3 +492,9 @@ session 3's own.
     `s2h250/SplitCourt8` and its twin have the same bare contacts and tuck on different ones.
   - No prevention is clearly cheap: embedding, trimming or pushing a part each adds faces to tag and moves the contact
     to the upper plate, a known tuck site; burying it again would change decision 2's outline.
+- **F130. U1 is verified at `5cbd4b9` (code `0206358`): building-shell 9,801 passed and 12 failed of 9,813; typecheck
+  clean.** (the Haiku verifier's record at 5cbd4b9, 2026-12-12; totals checked by the lead in its test.log) The twelve
+  are exactly the expected ones: the eight tuck tests of BSA.D384, the three `viewer-facts` tests over the stale
+  generated table, and `uniform-1-129`.
+  - The suite holds 74 fewer tests than the baseline's 9,887 at `513b6c5`. U1 deleted and rewrote pins (cured conflict
+    pins, `Tuck*` reproducers, the wall-top cap's test and back), and no one has accounted for the drop test by test.
