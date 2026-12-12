@@ -406,6 +406,18 @@ session 3's own.
   `ISSUE-building-shell-union-tuck.md`.** No prevention is cheaper than the labelling that already covers all 97 builds;
   the eight named tests of the correct result stay red under the note. The rise from 4 to 97 tucked split-court builds
   is stated in the note, so the Cell-free unit and MCF read it as a known cost.
+- **385. U1's second review is ruled: 43 findings, every confirmed one accepted, the one unconfirmed upheld.**
+  - Safety F1, upheld: the swallow region must read each lower roof patch clipped to its own island, as `gablePiece`
+    builds it, not to the union of every kept island; otherwise an island in another island's notch or courtyard can
+    read as swallowed under a piece that is never built there. `keptRoofHeight`, which U2's cut condition will read, and
+    the swallow region come from one patch list, so the two cannot drift; that also answers shape F2's duplicated
+    surface.
+  - Safety F2 is accepted in full: a test that asserts a pinned Cheek's signature is the defect pin the project rule
+    forbids. The conflicts-cured test asserts only the cure it is about.
+  - Shape findings raised again from cycle 1 (F12, F17, F18, F19, F2, F3) are accepted as reported: a rename or a
+    comment does not answer a shape finding.
+  - `src/viewer/catalogue-facts.ts` stays stale until the user allows its regeneration, which the permission classifier
+    refused to a delegate; it is not the reviser's to work around.
 
 ## Findings
 
