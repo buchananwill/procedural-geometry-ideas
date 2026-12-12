@@ -1,0 +1,281 @@
+---
+title: "Building Shell Arc: Session 7 Journal"
+type: workflow
+area: building-shell
+status: active
+date: 2026-12-12
+record_of: ["./building-shell-covered-storey-roofs-decisions.md", "./building-shell-gable-rise-proposal.md", "./building-shell-viewer-editing-proposal.md", "./building-shell-gable-stretch-settings-decisions.md", "./building-shell-prototype-decisions.md", "./skeleton-wavefront-order-decisions.md", "./holed-skeleton-roadmap.md", "./holed-skeleton-vision.md", "./skeleton-loops-input-decisions.md", "./skeleton-join-and-divide-decisions.md", "./skeleton-edge-acceptance-decisions.md", "./ISSUE-skeleton-edge-accepted-before-its-face-closes.md", "./skeleton-loop-consumers-decisions.md", "./skeleton-simultaneous-rings-decisions.md", "./skeleton-loop-contact-decisions.md", "./dashboard-holed-fixtures-decisions.md", "./building-shell-holed-roof-decisions.md"]
+---
+
+# Building shell arc: session 7 journal
+
+**This is the head of the thread**, continuing [session 6](./building-shell-arc-journal-06.md). Decisions continue at
+369 and findings at F123, cited project-wide as BSA.D369 and BSA.F123.
+
+## Reading order for a fresh context
+
+1. §2, §4 and §5 below, then §3 for the operational manual.
+2. Earlier decisions and findings only where this journal cites them, each with `journal.py show <id>`. **Do not read
+   any journal end to end**, this one included.
+
+## 1. The arc's charter
+
+The user (2026-11-12): the manifold-based roof solver is now ported to C++. Two extensions are wanted, and this
+session produces a **proposal for each**, with the lead onboarding through delegates:
+
+1. **Editing in the web viewer**: the simplest UI for adding Rings and storeys, resizing Rings, adjusting the pitch
+   of roof sections, and choosing hipped or gable runs.
+2. **Gables at (at least somewhat) arbitrary locations along a straight wall** whose remainder is hipped. Today the
+   solver does not support the mix. A narrow step-out in plan fakes it, and the user rules that workaround
+   unsatisfactory.
+
+The vision is still the spec's four-step model: every storey built alone, stacked, one union on raw geometry, Cells
+only on the final faces.
+
+**What the charter became.** The user accepted both proposals on the first day, and both were built overnight
+(decisions 192, 196, 200). On the second day the user tried the editor, and the session turned into the user
+finding wrong roofs by building them and the lead tracing each to a rule and changing it. The charter's second
+item is now wider than "a gable on part of a wall": it is that the roof's rules apply consistently whatever
+surrounds a gable, and that what has no objective answer is the author's setting (§4, "How the user is steering").
+
+## 2. State as at bootstrap
+
+**Not yet measured.** Session 6's §2 is the last measured state; re-measure, then replace this with
+`journal.py set state`.
+
+## 3. Operational manual
+
+Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operational-manual), with one addition.
+
+- **The C++ UI/UX polish arc lead is the Claude session `claude-work-ec`** (arc MBU, modular-building-ux; it
+  confirmed this on 2026-11-12). It cannot read this repo, so send it essentials as text. The data-typing refactor
+  is led by a different session.
+- **The C++ project is at `D:\Coding\resort_game\PistePerfect_5_7`** and this session may read it (the user,
+  2026-11-12). It is about 500k lines on top of the engine, so **go in with a named target, never a browse**. F63
+  names the first ones: `Shell/BuildingShellTags.h` (`EBuildingShellKind`), `Roof/ModularRoof.h`
+  (`IsModularClampFlatFace`), `Rules/ModularClampRoof.h`, and decision MB.D525 in that project's journal.
+
+- **A delegate's browser snapshot goes in a folder below `D:\Coding\`, never at the root of a drive** (learned
+  2026-11-13). The snapshot must be on D: for the WASM to load (the selector's delegate found Vite would not serve
+  `manifold.wasm` across drives). The harness refuses to remove a folder at a drive's root, so a snapshot at
+  `D:\wpv3-snapshot` could not be cleaned up by the delegate or the lead and was left for the user. Explorer then
+  reported it "in use", wrongly: nothing held it, and a pnpm install's nested junctions defeat Explorer. What
+  removes one is `cmd /c "rd /s /q <folder>"` from PowerShell. From the `!` prefix, which is Git Bash, write
+  `cmd //c "rd /s /q <folder>"`, or Git Bash rewrites `/c` as a path.
+- **In PowerShell `rd` is `Remove-Item`** and takes no `/s /q`. Windows PowerShell 5.1's `Remove-Item -Recurse` is
+  unreliable on junctions.
+
+**Added in session 4, for work in `packages/core` and across packages:**
+
+- **One editor in the working tree at a time.** A reviewer or a measurement works from its own copy:
+  `git archive <commit> | tar -x -C <a directory of its own under the system temp directory>`, with junctions to the
+  repo's `node_modules` removed by `rmdir` before the copy is deleted. The session scratchpad is shared between agents,
+  and one agent's copy there was deleted by another: each agent names a directory of its own.
+- **Heavy suites are run one at a time.** Building-shell's Vitest has a 5 s timeout per test, and it failed spuriously
+  twice when core's Jest or the sweep harness ran beside it.
+- **The sweep harness** is run from `packages/core` with `SWEEP_OUT=<prefix>` and `--testPathPatterns=sweep-harness`;
+  without `SWEEP_OUT` it is skipped. Its output files are compared between trees; they are the byte-identity gate for
+  single-loop solves, with `full-graph-digest.test.ts`, the recursion census and building-shell's golden drift test.
+- **The dashboard's Jest reads `@proc-geo/core` and `@proc-geo/test-fixtures` from `dist/`.** Build both before running
+  it, and again after changing either. One of its tests fails by name when core's built declarations are stale.
+- **Core's Jest does not type-check its tests** (ts-jest runs with `isolatedModules`); `tsc --noEmit` on core covers the
+  source only.
+- **A delegate's commit carries its own model's co-author line,** whatever line the brief gives it; the delegates'
+  harness rule takes precedence.
+- **A stated closed form is checked by building it.** Twice this session a rule the lead approved on reasoning alone was
+  wrong when built: a clearance bound per wall (BSA.D312) and the holed hip solid's bottom at the plate (BSA.D326).
+- **Fourteen tests are red by design** at the close of session 4, listed in §4. A suite figure is read against that
+  list, not against zero.
+
+## 4. Next work
+
+**As at 2026-11-16, `ae63ed7`: the build of BSA.D348 is verified, reviewed and revised (BSA.D354), and the
+entropy-reducing pass is complete (BSA.D366). Branch `feature/skeleton-holes`, nothing pushed or merged. Session 6's
+journal entries from BSA.D355 on are uncommitted.**
+
+**The arc's close-out, what is left, in order:**
+1. **An independent verification of `ae63ed7`,** which no verifier has run: the suites of core, building-shell and
+   dashboard against the figures below; the sweep against `apps/building-shell/experiments/entropy-pass/baseline/`; and
+   the mutation gates of the flat-ring spec's decision 55 run again on the restructured code. Recommended by the lead
+   before the merge; not dispatched.
+2. **Small things the pass left:** node 5's decision 22 narrowed to layers not resolved whole; `HOLED_REFUSAL_ISSUES`
+   re-pointed from the resolved three-front note, which needs a ruling on where decision 21's three-run refusals are
+   recorded; core's README moved off the deprecated entries.
+3. **The merge to `main`, with the user.** The branch this one was cut from,
+   `feature/building-shell-covered-storeys-and-sections`, is not on `main` either.
+4. **A handoff document for the C++ port:** the delta in rules since the port's last sync, each tied to its decision and
+   tests; a full file map of the solver as the pass left it, by function name and never by line; the ten kinds of
+   `SkeletonInputRefusal` and building-shell's `IslandRefusal` as the port's status types; the ownership of `LayerLinks`
+   and the step scope (BSA.D360); the nine red-by-design tests as known defects; the refusals that remain by name; the
+   parity risk of the position-based tie-break (BSA.D347).
+5. **After the merge, its own unit:** the flat rule on single-loop steps, in its shallow form (BSA.D349).
+
+**Figures to verify against, the implementers' own on `aa82032`:** core 6,714 passed, 8 failed, 10 skipped;
+building-shell 9,886 passed, 1 failed; dashboard 609; typecheck clean on core, test-fixtures and building-shell, the
+dashboard's 4 known errors in `DolProductionComposer.tsx`. The nine red tests: five in `weighted-time-order.test.ts`,
+three in `straight-bisector.test.ts`, `uniform-1-129` in `holed-grid-fuzz.test.ts`, each with an open issue note.
+
+**Left for the user, none decided by the lead:**
+- Converting the legacy pins of `KNOWN_DEFECT_POLYGONS` and core's remaining "still alive" tests (BSA.D337).
+- The weighted defect: BSA.F115 shows the primary-only rule can be relaxed narrowly, at zero offset.
+- The along-edge class with canonicalisation off is still wrong below magnitude 0.1 (BSA.F110).
+- Node 8, contact between loops: approved spec, not built, no caller.
+- The seven items BSA.D356 did not order, chief among them the unechoed step refusal, the selector DSL off the shell
+  path, and the dashboard off the legacy entries.
+- Whether the ten refusal kinds of BSA.D363 keep their names before the port takes them as an enum.
+- Session 4's list, items 4 to 9, and session 3's carried items, untouched.
+
+## 5. Open items
+
+Carried by reference: [session 1 §5](./building-shell-arc-journal.md#5-open-items), plus the "Raised and not yet ruled"
+list in the covered-storeys findings. Session 2's items follow, with those session 3 closed or changed marked, and then
+session 3's own.
+
+**From session 2:**
+
+- ~~**A pipeline hard error reached by ordinary editing** (F64), and `s1h263/Court25`'s class.~~ Both Cell-laying throws
+  are the union's tuck, labelled since `150e45c` (BSA.F87, BSA.D277). F64's own random layout was not rebuilt to confirm
+  it.
+- **Conflict reporting depends on triangulation** (F69). A fix belongs to the re-tag pass, not to rises.
+- **Fused contact between a rise and an overhanging floor** needs an Edge kind for Gable–Underside (F71) before it can
+  be a policy.
+- **Golden inputs that build a rise are not C++-replayable** until the port builds rises (F74, session 2's decision
+  249).
+- **Whether the C++ shell-to-net adapter accepts a horizontal Roof face** (F63, F65). Unread on the C++ side.
+- **The courtyard cut's overshoot** (session 1's decision 172): six of its fixtures were tucks and are cured (BSA.D276,
+  BSA.D277). `s13/Court13`, `s2/Court15`, `s7/Court38`, `CutOvershootProbe` and the `Courtyard@` cases have no fold and
+  are unchanged. A skeleton that takes a hole would remove the cut they depend on (BSA.D280).
+- ~~**`s13/Court21` throws in Cell laying.**~~ Cured by the tuck pass; it builds with 1 Cheek (BSA.D277).
+- **`cleanMesh` fails on a low cap at a convex corner** (F83). `RISE_MIN_CAP_CM = 5` guards it.
+- **A stretch standing apart that a file splits into several runs builds several gables** (session 2's decision 256,
+  M1).
+- **The page imports the golden fixture set at start-up** (session 2's decision 248). Its load time is unmeasured.
+- **Two measurement probes throw on a rise with no limit** (session 2's decision 238), and
+  `experiments/gable-rises/claimed-band.ts` still restates the two-pitch sub-rule that BSA.D264 removed.
+- **The editor's tests of `main.ts` and `edit-panel.ts` are browser runs by delegates**, not suite tests.
+- **Shrinking a Ring past a rise and growing it back loses the rise** (session 2's decision 216).
+- **The build blocks the main thread** (F64). No Worker.
+- **Type backlog**: `saveMark` takes an inline object type; `offsetAlong` in `viewer/edit.ts` repeats `sideOffset` in
+  `ring-forms.ts`.
+- **The long links** (F64): about 1,000 characters per Ring, uncompressed.
+
+**Added in session 3:**
+
+- **A courtyard with a wing jutting out on both sides throws "no raw Ring wall cuts the courtyard"** (BSA.F90). It has
+  no red test and no issue note, which BSA.D266 calls for; neither was written because the user said to dispatch no fix.
+  Input in BSA.F90.
+- **The cut branch of `buildPieces` in the pinned roof copy** still shapes a cut piece's ends from walls beyond the cut
+  (BSA.F89). BSA.D278's rule only keeps such cuts away from it.
+- **The scope of BSA.D266 is not ruled:** the older throw pins (33 throwing catalogue entries at F79, fewer since the
+  tuck pass); pins of surviving Internal faces, Unclassified Edges and conflicts; and `KNOWN_DEFECT_POLYGONS` in
+  `@proc-geo/test-fixtures`, whose pinned signatures the project's CLAUDE.md states as policy.
+- **Five opt-in throws had no record** (BSA.F85): `s12/Court16` at three heights and `s6/Court8` at two. BSA.F87 found
+  them to be tucks; whether they build since `150e45c` was not measured.
+- **None of the four packages of this session has had an independent review** (`f388632..011455d`).
+- **Why Manifold leaves a tuck is unknown** (BSA.F87, BSA.D277). The experiment of pushing a covered gable into the Ring
+  that covers it was offered and not run.
+- **A Ring of zero area or zero storeys is dropped as vacuously covered**, and the `input@1` report says nothing of
+  dropped Rings (BSA.D271).
+- **The random generator draws a Ring inside another in about 9 percent of its draws**, which are now single-Ring cases
+  (BSA.F86); and no generator draws a wing beside a courtyard (BSA.F89).
+- **Stale names left in the code:** the emptied residue classes in `golden.ts` and `pin-table.ts` (BSA.D277, BSA.D279),
+  and Cheek pins worded "cheeks 1, expected 0", which predates BSA.D260.
+- **`COURTYARD_JUT_WING` is a test fixture only**, so the viewer's selector does not list it (BSA.D279).
+- **BSA.D268 links two issue notes that were merged** into [the union tuck note](./ISSUE-building-shell-union-tuck.md).
+- **Owed to the C++ port** when a session has it: `droppedRings`, `tucks`, the `Tuck` kind, the cut rule of BSA.D278,
+  and the removal of the two-pitch sub-rule.
+
+**Added in session 4, the holed skeleton:**
+- **An exterior edge is accepted before its face closes** on five solves (BSA.F95, BSA.F96), with an open issue note and
+  a red test. Whether and when to fix it is the user's (BSA.D291).
+- **The direct-strike split path has no neighbour guard** (BSA.F96, BSA.F98). Guarding it helps six sweep cells and
+  harms `offedge:plus:k8:s47514`; that cell is undiagnosed and nothing is applied.
+- **`partitionSpan` is the last id arithmetic in the event path** (stage 1 spec decision 33). Node 4's spec replaces it.
+- **For node 4's spec, from the stage 1 review (BSA.F97):** the struck segment is searched over the whole graph; the
+  guard is asked of the first validating segment only; `ringsOfSubPolygon` returns `null` when an edge bounds two
+  segments; `asWholeEvents` wants one ring per merge; the partition dedupe is keyed on exterior id; `hasInteriorLoop` is
+  not segment-aware.
+- **54 along-edge sweep cells now fail on a degenerate ring with no event,** where they used to fail on a shattered
+  partition (BSA.F96). Incomplete before and after.
+- **The never-born splice is sound only for a whole ring of unborn bisectors,** and a throw in mid-layer leaves pending
+  tokens in the link arrays (BSA.F97).
+- **The project CLAUDE.md is stale in three places:** `handleInteriorEdges` is `handleInteriorNGon` (BSA.F91); the
+  corpus is 53 clean and 7 defect (BSA.F92); `src/roof/` is not a byte-identical copy and its test pins behaviour
+  (BSA.F94).
+- **Added at the close of session 4, each smaller than §4's list for the user:** the direct-strike split path has no
+  neighbour guard, and guarding it helps six sweep cells and harms one (BSA.F98); sub-floor cycles round hub nodes on
+  three sweep cells (BSA.D302); 54 along-edge sweep cells fail on a degenerate ring with no event (BSA.F96); the
+  dashboard's step-through drops step failures on single loops, and on a single-loop refusal draws the stale skeleton as
+  live (BSA.D308, BSA.D324); the conflict list misses real overlaps of up to about 5 square metres, as before
+  (BSA.F105); the early-acceptance file's roster cases cost four minutes of suite time for a guard that is now true by
+  construction (BSA.D304); the piece rule's fallback and the splice of a never-born bisector are reached by no roster
+  (BSA.D318, BSA.F97).
+- **Owed to the C++ port, recorded and not designed** (BSA.D281): everything in this session. The solver's wavefront
+  links, the holed input and loop table, the acceptance predicate, join and divide, the cross-ring events, the guard,
+  the loop-aware consumers; and in building-shell the holed `Comp`, the deletion of the cut, 25 renamed goldens and
+  every courtyard golden's bytes.
+- **The dashboard's typecheck has 4 errors in `DolProductionComposer.tsx`** (lines 107, 170, 171, 224; dnd-kit event
+  types), predating the build of BSA.D348 and outside this arc (BSA.F116). Its Jest suite is green.
+- **From the review of the build of BSA.D348 (BSA.F117, BSA.D351), none designed against:** a ring mis-paired between
+  two collinear, same-facing, equal-weight walls passes the flatness test; no test asserts that a decision-44 refusal
+  makes no node, because no specimen of one exists since E′ was cured; decision 19 reads a level member's direction from
+  its node and parents and never its basis, which `addBisectionEdge` can reverse on a near-antiparallel ridge; whether
+  two gaps can truly face one wall is unproved.
+- **Building-shell's viewer imports from `tests/` in six places** (BSA.F122): `GOLDEN_FIXTURES` in `viewer/main.ts`, the
+  pin table, residue pins and robustness fixtures in `viewer/pinned-cases.ts`, a type in `viewer/defect-sources.ts`. The
+  C++ port does not take the viewer, so it is not fixed in this arc's close-out.
+1. **The untracked scratch folders under `apps/building-shell/experiments/` now live at
+   `D:\Coding\building-shell-scratch\experiments`** (moved unchanged by the user's ruling, PBA.D16, 2026-12-06). Read
+   every `experiments/<name>/` citation in journals 05 and 06, and the code of record in
+   `skeleton-flat-ring-and-third-front-decisions.md`, there.
+
+## Decisions
+
+- **369. The user, 2026-12-12: The covered-storey roofs spec is approved**
+  (`building-shell-covered-storey-roofs-decisions.md`, 66 decisions), after one design conversation on BSA.F123 and
+  BSA.F124 that ruled every rule in it. The rulings, each stated in full in the spec:
+  - A storey's roof is solved over the Rings that end on it, less any the storey above wholly covers (spec decisions 1
+    to 8); Rings ending on one storey still share a solve, and authored sections stay deferred.
+  - A plate nothing exposes builds no roof: covered by the storey above silently, swallowed by a lower roof with a
+    warning (9 to 12).
+  - A wedge starts only on a wall top the storey above does not cover from the inside (13 to 16), and ends at the first
+    depth where its whole cross-section is buried in its host (17 to 20); the wall-top cap is deleted, the floor cap
+    stays.
+  - An upper storey's island cuts the roofs below it with an infinite prism, all or nothing, when its walls stand above
+    wherever the lower roof meets them (21 to 25).
+  - Crickets keep every roof-to-wall junction draining, are not editable here, and their bounds are named policies for
+    the C++ grammar (26 to 35).
+  - No Ring's storey count, pitch or form may create a non-local feature (60 to 66); the three drafts become fixtures,
+    draft 6 with the tower's storey count swept.
+  - BSA.D233's run-through stands: the wedge ending removes only hidden geometry there (spec predictions 50 to 52).
+- **370. The spec is built on `feature/covered-storey-roofs`, cut from `main` at `afe94a6`, in four units, each through
+  the web team's write, review, revise and verify loop.**
+  - U1, the outline and the drops: spec decisions 1 to 16 and 20, the `swallowed` report field, and tests 37, 38, 39 and
+    46, with 39 and 42 asserted without their cricket clauses.
+  - U2, the ends and the cuts: decisions 17 to 19, 21 to 25 and 36, the `stranded` field, and tests 43 to 45.
+  - U3, crickets: decisions 26 to 35, tests 40 and 41, and the cricket clauses of 39 and 42. It measures
+    `CRICKET_TOP_MARGIN_CM` and the grazing tolerance of decision 19.
+  - U4, the predictions and locality: decisions 48 to 66 measured over the golden set and the fixture roster, the
+    perturbation test, the golden re-export with every difference attributed, and the amendments of the spec's
+    section 4.
+  - Why this order: each unit reads the one before it. The cut and the wedge ends need the plate outline, and crickets
+    need the roof as cut.
+
+## Findings
+
+- **F123. Prototype decision 4 nests a lower storey's gable inside the top one, and stacked Rings build exactly what one
+  tall Ring does.** (the lead's probes on main at afe94a6, 2026-12-12, scratch scripts not kept) A 1000 cm square gabled
+  W and E at 45° builds, on each end wall, a 62,500 cm² Gable of storey 0 inside storey 1's 187,500 cm² one, as one
+  two-storey Ring and as two stacked Rings alike; over three storeys storey 1's nests in storey 2's, and storey 0's
+  reaches exactly to storey 2's plate. Face lists are identical across one Ring, three stacked and one-under-two.
+  - Cause: algorithm B's whole-wall gable piece has no cap (rises are capped at the wall top of the storey above,
+    `wallTopCap`), and the re-tag order gives equal-kind faces on one plane to the lower storey (`retagCompare`).
+- **F124. The per-storey plan merge lets a Ring that continues upward shape the roof of a Ring that stops.** (the lead's
+  probes on main at afe94a6, 2026-12-12, on the user's three drafts in examples/) In `NarrowUpperStorey-draft.input (6)`
+  storey 2, ring 0's top storey, is solved over ring 0 plus the tower's overhang; the tower's 22.5° N wall owns a face
+  from x = 263 to the tower, cuts ring 0's 60° N face to a 63 cm sliver, and leaves the roof up to 207 cm below ring 0
+  built alone. In draft 7 the same face at 15.5° reaches y = 706, up to 250 cm low: the user's "non-local dormer". Ring
+  1 is in no storey-2 plan; the tower's pitch is the cause. Elsewhere the build equals each Ring built alone and joined
+  by the union, to 1 cm; both are closed, with no Cheek or conflict, so the defect is silent.
+  - In draft 8 the merged solve gives a saddle against ring 3's S wall from x = 586.8 to 913.2 only, leaving two
+    horizontal stretches of junction at 86.6 cm, each 86.6 / tan 45° long.
