@@ -22,11 +22,10 @@
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {RiseFacing, RiseLimit, ShellFixture, StoreyRing, storeyRings, storeysOf} from './fixture.ts';
 import {GableRise, LineId, UnionWall, WallLine, claimedBands, ringSideLines, tanDeg} from './ring-forms.ts';
-import {sortedUnique} from './numbers.ts';
-import {WALK_EPS, lineCuts, pointAlong, stretchesAlong} from './profile.ts';
+import {WALK_EPS, pointAlong, stretchesAlong} from './profile.ts';
 import type {Piece} from './roof/algoB.ts';
 import {inPoly, insideIsland, onBoundary} from './plan-region.ts';
-import {Building, Comp, Plane, Pt, Wall, compLoops, dot, planeAt, sub, wallLabel} from './roof/model.ts';
+import {Building, Comp, Plane, Pt, Wall, compLoops, dist, dot, planeAt, sub, wallLabel} from './roof/model.ts';
 import {WALL_LINE_EPS, alongX, atAlong, bboxReach, endWall, extentOf, farWall, holdsSpan, spanOf} from './roof/wall-line.ts';
 import type {StoreyPlan} from './storey.ts';
 
@@ -346,10 +345,10 @@ export function builtSurface(b: Building, comp: Comp, faces: readonly FacePoly[]
  */
 function walk(b: Building, comp: Comp, o: Pt, n: Pt, polys: readonly (readonly Pt[])[], planes: readonly number[], surface: Surface, end?: number): number | undefined {
   // Without an `end`, the line runs as far as the footprint's farthest corner: past it, no stretch is inside.
-  const length = end ?? Math.max(...comp.outer.map(v => Math.hypot(v.x - o.x, v.y - o.y))) + 1;
+  const length = end ?? Math.max(...comp.outer.map(v => dist(v, o))) + 1;
   // Where two planes are equal along the line, the surface may change from one to the other.
-  for (const {from, to} of stretchesAlong(o, n, length, polys, [...new Set(planes)].map(id => b.planes[id]))) {
-    const p = pointAlong(o, n, (from + to) / 2);
+  for (const {lo, hi} of stretchesAlong(o, n, length, polys, [...new Set(planes)].map(id => b.planes[id]))) {
+    const p = pointAlong(o, n, (lo + hi) / 2);
     if (!insideIsland(comp, p)) return undefined;
     const id = surface(p);
     // The faces tile the footprint, so a stretch inside it that no face holds is a sliver of round-off; a stretch whose
@@ -399,19 +398,9 @@ export const gableOverWalk: GableOverWalk = (ctx, wall) => {
   return RISE_FACING_STRATEGIES[ctx.rise.facing].over(ctx, ctx.gables.filter(g => sameLineId(g, line)));
 };
 
-/** The parameters along the walk's line where it crosses the island's outline: its outer loop and its holes. */
-const islandCuts = (comp: Comp, o: Pt, n: Pt): number[] => compLoops(comp).flatMap(poly => lineCuts(o, n, poly));
-
 /** Whether the walk from `o` along `n` stays strictly inside the island over `(0, d)`. */
-function staysInside(comp: Comp, o: Pt, n: Pt, d: number): boolean {
-  const ts = sortedUnique([0, d, ...islandCuts(comp, o, n).filter(t => t > 0 && t < d)]);
-  for (let k = 0; k + 1 < ts.length; k++) {
-    if (ts[k + 1] - ts[k] <= WALK_EPS) continue;
-    const m = (ts[k] + ts[k + 1]) / 2;
-    if (!insideIsland(comp, {x: o.x + n.x * m, y: o.y + n.y * m})) return false;
-  }
-  return true;
-}
+const staysInside = (comp: Comp, o: Pt, n: Pt, d: number): boolean =>
+  stretchesAlong(o, n, d, compLoops(comp), []).every(({lo, hi}) => insideIsland(comp, pointAlong(o, n, (lo + hi) / 2)));
 
 /**
  * Journal decision 243, rule 2: where a rise ends. **A rise that meets a wall whose own gable stands over its walk line

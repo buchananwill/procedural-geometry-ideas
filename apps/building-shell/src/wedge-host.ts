@@ -1,19 +1,14 @@
 // A wedge and the host it may be buried in, read at one depth from its wall (covered-storey roofs decisions 17 to 19, BSA.D388,
-// BSA.D391).
-//
-// A wedge is a gable piece or a rise. Its section at depth `d` from its wall is the band-wide line at that depth, under the wedge's
-// top (the lowest of its planes), where the wedge stands: inside its island, outside every cut of its storey. The host is read as
-// the height up to which it stands unbroken over each plan point from the wedge's plate: the storey's own hip faces, then every
-// part of every storey above, each wall prism from its floor to its plate and each roof's parts from its plate up, the cut ones
-// gone. Every height is a plane between the cuts `stretchesAlong` makes, so how far a section stands out of the host is read
-// exactly.
-import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {RoofPatch, hipPatches, roofPatches} from './cover.ts';
-import {inPoly, insideIsland, insideLoops} from './plan-region.ts';
-import {HeightPlane, endsOf, pointAlong, stretchesAlong} from './profile.ts';
+// BSA.D391). A wedge is a gable piece or a rise; its section at a depth is the band-wide line there, under the wedge's top.
+// Only what stands over the wedge's rectangle is read: a polygon or roof patch that stands over no point of it is left out.
+import {NEGLIGIBLE_AREA_CM2, SHELL_TOLERANCE_CM} from './constants.ts';
+import {worldPlane, RoofPatch, hipPatches, roofPatches} from './kept-roof.ts';
+import type {Interval} from './numbers.ts';
+import {inPoly, insideIsland, insideLoops, polyMeetsBox} from './plan-region.ts';
+import {endsOf, pointAlong, stretchesAlong} from './profile.ts';
 import {pieceRect} from './rise.ts';
 import type {Piece} from './roof/algoB.ts';
-import {BBox, Pt, bboxOf, compLoops, planeAt, polyArea} from './roof/model.ts';
+import {BBox, HeightPlane, Pt, bboxOf, compLoops, planeAt, polyArea} from './roof/model.ts';
 import {alongX, atAlong} from './roof/wall-line.ts';
 import type {StoreyPlan} from './storey.ts';
 
@@ -30,50 +25,49 @@ export interface BoxedPoly { poly: Pt[]; box: BBox }
 export interface WedgeHost {
   plan: StoreyPlan;
   piece: Piece;
-  /** The wedge's own storey, its hip faces alone (a wedge is never buried in a wedge of its own storey), then every storey above. */
+  /** The wedge's own storey, its hip faces alone (a wedge is never buried in a wedge of its own storey), then every storey above that stands over the wedge. */
   levels: HostLevel[];
   /** The plan outlines the host's membership tests change at. */
   outlines: BoxedPoly[];
-  /** The wedge's region in plan: nothing outside it is read. */
+  /** The wedge's rectangle in plan: nothing that stands over no point of it is read. */
   region: BBox;
 }
 
-/** A height interval of one host part over a plan point. */
-export interface HostSpan { lo: number; hi: number }
-
 /** Whether two boxes meet, their edges included. */
-export const boxMeets = (a: BBox, b: BBox): boolean => a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0;
-
-/** A plane of storey `plan`'s Building as a world height over the plan. */
-export const worldPlane = (plan: StoreyPlan, id: number): HeightPlane => {
-  const pl = plan.building.planes[id];
-  return {gx: pl.gx, gy: pl.gy, c: pl.c + plan.plate};
-};
+const boxMeets = (a: BBox, b: BBox): boolean => a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0;
 
 /** A height that does not vary over the plan. */
 const constantPlane = (c: number): HeightPlane => ({gx: 0, gy: 0, c});
 
 /** The world height of the lowest of storey `plan`'s `planes` at `q`. */
 const lowestTop = (plan: StoreyPlan, planes: readonly number[], q: Pt): number =>
-  plan.plate + Math.min(...planes.map(id => planeAt(plan.building.planes[id], q)));
+  Math.min(...planes.map(id => planeAt(worldPlane(plan, id), q)));
 
-/** A host level's roof: the patches big enough to be a part and in `region`, each with its box. */
+/** A host level's roof: the patches big enough to be a part and standing over `region`, each with its box. */
 const levelOf = (plan: StoreyPlan, patches: RoofPatch[], region: BBox): HostLevel => ({
   plan,
-  patches: patches.filter(x => polyArea(x.poly) > SHELL_TOLERANCE_CM ** 2).map((patch): HostPatch => ({patch, box: bboxOf(patch.poly)})).filter(x => boxMeets(x.box, region)),
+  patches: patches.filter(x => polyArea(x.poly) > NEGLIGIBLE_AREA_CM2 && polyMeetsBox(x.poly, region)).map((patch): HostPatch => ({patch, box: bboxOf(patch.poly)})),
 });
+
+/** Whether a storey stands over `region`: a roof patch or a wall outline does. */
+const standsOver = (level: HostLevel, region: BBox): boolean =>
+  level.patches.length > 0 || level.plan.wallBuilding.comps.some(comp => compLoops(comp).some(loop => polyMeetsBox(loop, region)));
 
 /** The host of `piece`, a wedge of storey `plan`, over the storeys `above` it, lowest first and each as cut and ended. */
 export function hostOf(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[]): WedgeHost {
   const region = bboxOf(pieceRect(plan.building, piece));
-  const levels = [levelOf(plan, hipPatches(plan), region), ...above.map(up => levelOf(up, roofPatches(up), region))];
+  const own = levelOf(plan, hipPatches(plan), region);
+  const over = above.map(up => levelOf(up, roofPatches(up), region)).filter(level => standsOver(level, region));
   const outlines = [
-    ...compLoops(plan.building.comps[piece.wall.comp]),
-    ...levels.flatMap(level => level.plan.building.comps.flatMap(compLoops)),
-    ...above.flatMap(up => up.wallBuilding.comps.flatMap(compLoops)),
-  ].map((poly): BoxedPoly => ({poly, box: bboxOf(poly)})).filter(x => boxMeets(x.box, region));
-  return {plan, piece, levels, outlines, region};
+    ...own.plan.building.comps.flatMap(compLoops),
+    ...over.flatMap(level => [...level.plan.building.comps, ...level.plan.wallBuilding.comps].flatMap(compLoops)),
+  ].filter(poly => polyMeetsBox(poly, region)).map((poly): BoxedPoly => ({poly, box: bboxOf(poly)}));
+  return {plan, piece, levels: [own, ...over], outlines, region};
 }
+
+/** Every polygon a section is cut at: the outlines and the roof patches of `levels`. */
+export const hostPolys = (outlines: readonly BoxedPoly[], levels: readonly HostLevel[]): Pt[][] =>
+  [...outlines.map(x => x.poly), ...levels.flatMap(level => level.patches.map(x => x.patch.poly))];
 
 /** Whether `q` lies inside an island whose prism cuts storey `plan`'s roof parts (`plan.cuts`). */
 const inCuts = (plan: StoreyPlan, q: Pt): boolean => plan.cuts.some(island => insideLoops(island.loops, q));
@@ -81,20 +75,20 @@ const inCuts = (plan: StoreyPlan, q: Pt): boolean => plan.cuts.some(island => in
 /** Whether the wedge stands at `q`: inside its island, outside every cut of its storey. */
 const standsAt = ({plan, piece}: WedgeHost, q: Pt): boolean => insideIsland(plan.building.comps[piece.wall.comp], q) && !inCuts(plan, q);
 
-/** The world height of a host storey's roof parts at `q`: the highest patch holding `q`, none lower than the plate. */
-function roofTop({plan, patches}: HostLevel, q: Pt): number {
+/** The world height of a host storey's roof parts at `q`: the highest patch holding `q`, none lower than the plate; undefined where none does. */
+function roofTop({plan, patches}: HostLevel, q: Pt): number | undefined {
   const tops = patches
     .filter(({patch}) => inPoly(q, patch.poly, true) && insideIsland(plan.building.comps[patch.comp], q, true))
     .map(({patch}) => lowestTop(plan, patch.planes, q));
-  return Math.max(plan.plate, ...tops);
+  return tops.length ? Math.max(plan.plate, ...tops) : undefined;
 }
 
 /** The parts a storey above the wedge's stands over `q`: its wall prism where its wall outline holds `q`, its roof parts unless a cut removed them there. */
-function spansAt(level: HostLevel, q: Pt): HostSpan[] {
+function spansAt(level: HostLevel, q: Pt): Interval[] {
   const {plan} = level;
   const prism = plan.wallBuilding.comps.some(comp => insideIsland(comp, q, true)) ? [{lo: plan.floor, hi: plan.plate}] : [];
-  const roof = inCuts(plan, q) ? [] : [{lo: plan.plate, hi: roofTop(level, q)}];
-  return [...prism, ...roof];
+  const top = inCuts(plan, q) ? undefined : roofTop(level, q);
+  return top === undefined ? prism : [...prism, {lo: plan.plate, hi: top}];
 }
 
 /**
@@ -105,7 +99,7 @@ function spansAt(level: HostLevel, q: Pt): HostSpan[] {
 function hostTop(levels: readonly HostLevel[], q: Pt): number {
   const [own, ...over] = levels;
   const spans = over.flatMap(level => spansAt(level, q)).sort((a, b) => a.lo - b.lo);
-  return spans.reduce((top, {lo, hi}) => (lo <= top + SHELL_TOLERANCE_CM ? Math.max(top, hi) : top), roofTop(own, q));
+  return spans.reduce((top, {lo, hi}) => (lo <= top + SHELL_TOLERANCE_CM ? Math.max(top, hi) : top), roofTop(own, q) ?? own.plan.plate);
 }
 
 /**
@@ -132,12 +126,11 @@ export function endGaps(host: WedgeHost, depth: number): number[] {
   const length = piece.bandHi - piece.bandLo;
   const o = atAlong(piece.wall, piece.bandLo, depth);
   const lineBox = bboxOf([o, pointAlong(o, dir, length)]);
-  const onLine = ({box}: {box: BBox}): boolean => boxMeets(box, lineBox);
+  const onLine = ({box}: Pick<HostPatch, 'box'>): boolean => boxMeets(box, lineBox);
   const levels = host.levels.map((level): HostLevel => ({plan: level.plan, patches: level.patches.filter(onLine)}));
-  const polys = [...host.outlines.filter(onLine).map(x => x.poly), ...levels.flatMap(level => level.patches.map(x => x.patch.poly))];
   const gap = (q: Pt): number => lowestTop(plan, piece.planes, q) - hostTop(levels, q);
-  return stretchesAlong(o, dir, length, polys, hostPlanes(host, levels)).flatMap(stretch => {
-    if (!standsAt(host, pointAlong(o, dir, (stretch.from + stretch.to) / 2))) return [];
+  return stretchesAlong(o, dir, length, hostPolys(host.outlines.filter(onLine), levels), hostPlanes(host, levels)).flatMap(stretch => {
+    if (!standsAt(host, pointAlong(o, dir, (stretch.lo + stretch.hi) / 2))) return [];
     return endsOf(stretch, t => gap(pointAlong(o, dir, t))) ?? [];
   });
 }

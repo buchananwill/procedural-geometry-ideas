@@ -1,11 +1,11 @@
 // Step 1 of the four-step model: every storey built as if it were the only storey, as separate raw tagged parts
 // (spec decisions 2 to 11). Parts are never pre-unioned: the one union is `union.ts`'s.
 import type {Mesh} from 'manifold-3d';
-import {SHELL_TOLERANCE_CM} from './constants.ts';
+import {NEGLIGIBLE_AREA_CM2, SHELL_TOLERANCE_CM} from './constants.ts';
 import {PlanIsland, RoofDrop, coverClip, heldRings, keptDrops, planOutline, plateRings} from './cover.ts';
-import {PlanCut, cutHipSolid, cutPlanes, planCut, subtractCutters, unreadCutterFaces} from './cut.ts';
+import {PlanCut, cutHipSolid, cutPlanes, pendingFaces, planCut, subtractCutters} from './cut.ts';
 import {ShellFixture, StoreyRing, storeyRings} from './fixture.ts';
-import {Wasm, soupOf, toVec2, withSections} from './manifold.ts';
+import {Wasm, regionOf, soupOf, toVec2, withSections} from './manifold.ts';
 import {insideIsland} from './plan-region.ts';
 import {PrismSide, extrudeLoops, horizontal, triangulateLoops} from './prism.ts';
 import {UnionWall, checkedRings, ringLoops, unionWallForms, wallSel} from './ring-forms.ts';
@@ -297,9 +297,6 @@ export interface Generating { plane: Plane3; tag: PartlessTag; along?: WallLineZ
 /** One triangle of a divided face, with the tag it takes. */
 export interface TaggedTri { tri: Vec3[]; tag: PartlessTag }
 
-/** Below this area (cm²) a triangle has no reliable normal, and is matched by offset alone. */
-const NORMAL_AREA_FLOOR = SHELL_TOLERANCE_CM ** 2;
-
 /**
  * Journal decisions 45 and 80: the generating plane a triangle lies on. A plane matches when all three corners lie
  * within `SHELL_TOLERANCE_CM` of it and the triangle's normal points the plane's way. No normal bound applies: on
@@ -312,7 +309,8 @@ export function matchGenerating(partName: string, soup: TriSoup, t: number, gens
   const at = (): string => [0, 1, 2].map(ax => (corners.reduce((s, v) => s + soup.positions[3 * v + ax], 0) / 3).toFixed(3)).join(', ');
   const hits = gens.flatMap((g, gi) => {
     const facing = dot3(cr, g.plane.n);
-    if (twiceArea / 2 > NORMAL_AREA_FLOOR && facing <= 0) return [];
+    // A triangle no larger than `NEGLIGIBLE_AREA_CM2` has no reliable normal, and is matched by offset alone.
+    if (twiceArea / 2 > NEGLIGIBLE_AREA_CM2 && facing <= 0) return [];
     const dist = Math.max(...corners.map(v => Math.abs(
       g.plane.n[0] * soup.positions[3 * v] + g.plane.n[1] * soup.positions[3 * v + 1] + g.plane.n[2] * soup.positions[3 * v + 2] - g.plane.d)));
     return dist <= SHELL_TOLERANCE_CM ? [gi] : [];
@@ -434,9 +432,10 @@ export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number, cut
  * above the plate and to the island's footprint, with Manifold operations; then tagged on its final mesh by matching
  * each triangle to the part's generating planes (journal decision 45). A piece with nothing left is a hard error
  * naming the fixture, storey and line (journal decision 73). The storey's cuts are then subtracted (covered-storey roofs
- * decision 23): their faces are Internal generating planes, and a piece the cuts leave nothing of builds no part.
+ * decision 23): their faces are Internal generating planes. A cutter starts above the plate, so the layer on the plate always
+ * stays.
  */
-function gablePiece(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, k: number, piece: Piece): RawPart | undefined {
+function gablePiece(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, k: number, piece: Piece): RawPart {
   const {wasm} = ctx;
   const b = plan.building;
   const w = piece.wall;
@@ -449,7 +448,7 @@ function gablePiece(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, k: number,
   const H = Math.min(...piece.planes.map(id => Math.max(...rect.map(p => planeAt(b.planes[id], p)))));
   if (!(H > SHELL_TOLERANCE_CM)) throw empty(`its planes rise ${H} cm at most over its band`);
 
-  const solid = withSections<Mesh | 'trimmed' | 'cut'>(keep => {
+  const solid = withSections<Mesh | 'trimmed'>(keep => {
     let m = keep(keep(keep(new wasm.CrossSection([rect.map(toVec2)])).extrude(H + 10)).translate([0, 0, plan.plate]));
     for (const id of piece.planes) {
       const pl = b.planes[id];
@@ -458,14 +457,12 @@ function gablePiece(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, k: number,
     }
     m = keep(m.trimByPlane([0, 0, 1], plan.plate));
     // Holed roof decision 26: trimmed to the island with its holes, so no piece reaches into a courtyard.
-    const foot = keep(keep(keep(new wasm.CrossSection(compLoops(comp).map(l => l.map(toVec2)))).extrude(H + 30)).translate([0, 0, plan.plate - 10]));
+    const foot = keep(keep(regionOf(wasm, keep, compLoops(comp), 'EvenOdd').extrude(H + 30)).translate([0, 0, plan.plate - 10]));
     m = keep(m.intersect(foot));
     if (m.isEmpty()) return 'trimmed';
-    m = subtractCutters(cut, keep, unreadCutterFaces(), partName(plan, name), m);
-    return m.isEmpty() ? 'cut' : m.getMesh();
+    return subtractCutters(cut, keep, pendingFaces(0).face, partName(plan, name), m).getMesh();
   });
   if (solid === 'trimmed') throw empty('nothing is left after the trims');
-  if (solid === 'cut') return undefined;
   const mesh = solid;
 
   const fromManifold: TriSoup = {...soupOf(mesh), faceIDs: []};
@@ -517,7 +514,7 @@ function wallIslandOf(plan: StoreyPlan, roof: Comp): number {
  * of the roof outline and one solid per gable piece, a rise's included, where the island's roof is kept (`plan.drops`).
  * Each wall prism is followed by the hip solids of the roof islands that stand on its island, which fixes the order raw
  * parts are issued in, so part ids and faceIDs. Decisions 17 and 23: the roof parts are cut by `plan.cuts`, and a wedge
- * ended at depth 0 (`farDist` 0, wholly hidden) or cut away wholly builds no part.
+ * ended at depth 0 (`farDist` 0, wholly hidden) builds no part.
  */
 export function buildStoreyParts(ctx: PartContext, plan: StoreyPlan): RawPart[] {
   const out: RawPart[] = [];
@@ -529,8 +526,7 @@ export function buildStoreyParts(ctx: PartContext, plan: StoreyPlan): RawPart[] 
   });
   storeyPieces(plan).forEach((piece, k) => {
     if (plan.drops[piece.wall.comp] !== 'kept' || piece.farDist <= 0) return;
-    const part = gablePiece(ctx, plan, cut, k, piece);
-    if (part) out.push(part);
+    out.push(gablePiece(ctx, plan, cut, k, piece));
   });
   return out;
 }

@@ -1,13 +1,13 @@
 import type {CrossSection} from 'manifold-3d';
-import {SHELL_TOLERANCE_CM} from './constants.ts';
+import {NEGLIGIBLE_AREA_CM2, SHELL_TOLERANCE_CM} from './constants.ts';
 import {ShellFixture, StoreyRing, rectWithinUnion, storeyRects, storeyRings, storeysOf, topStorey} from './fixture.ts';
+import {RoofPatch, roofPatches} from './kept-roof.ts';
 import {Keep, Wasm, regionOf, withSections} from './manifold.ts';
-import {runsOf, sortedUnique} from './numbers.ts';
+import {Interval, runsOf, sortedUnique} from './numbers.ts';
 import {insideIsland} from './plan-region.ts';
-import {BandClip, FacePoly, alongLine, builtSurface, inwardOf, onLineAt, pieceRect, storeyPieces} from './rise.ts';
+import {BandClip, alongLine, inwardOf, onLineAt} from './rise.ts';
 import {GableRise, LineId, ringLoops, tanDeg} from './ring-forms.ts';
-import type {Piece} from './roof/algoB.ts';
-import {Building, Plane, Pt, Wall, add, buildFromLoops, ccwLoop, compLoops, mul, planeAt, sub} from './roof/model.ts';
+import {Building, Plane, Pt, Wall, add, buildFromLoops, compLoops, mul, planeAt, sub} from './roof/model.ts';
 import {WALL_LINE_EPS, endWallAt} from './roof/wall-line.ts';
 import type {PlateIslandRef} from './shell.ts';
 import type {StoreyPlan} from './storey.ts';
@@ -129,7 +129,7 @@ function highestOver({lo, hi, tanLo, tanHi}: BandProfile, a: number, c: number):
 }
 
 /** A stretch of a claimed band between two corners of the plans above, and whether storey n + 1's plan stands over its wall top. */
-interface Stretch { lo: number; hi: number; covered: boolean }
+interface Stretch extends Interval { covered: boolean }
 
 /** What clipping the claimed bands of one line reads: the stack over storey n, the Building the storey's walls make, and the corners of every plan above along the line. */
 interface LineClip { stack: StackAbove; line: LineId; b: Building; corners: number[] }
@@ -176,54 +176,6 @@ export function coverClip(f: ShellFixture, n: number): BandClip {
   };
 }
 
-// ---- The kept roof ---------------------------------------------------------------------------------------------------
-
-/** What the roof solve and the rises built over one island of a storey, as decision 10 reads it: its skeleton faces and its gable pieces, a rise's included. */
-export interface IslandRoof { faces: FacePoly[]; pieces: Piece[] }
-
-/** Island `island` of `plan`'s roof, before any cut or ending: every face built and none replaced. */
-const islandRoof = (plan: StoreyPlan, island: number): IslandRoof => ({
-  faces: plan.roof.faces.filter(f => f.wall.comp === island).map((f): FacePoly => ({plane: f.wall.plane, poly: f.poly, built: true, replaced: false})),
-  pieces: storeyPieces(plan).filter(p => p.wall.comp === island),
-});
-
-/**
- * One planar stretch of a storey's roof as solved (decision 10): over the convex plan polygon `poly` of island `comp` the
- * roof stands at the lowest of `planes`. A hip face is one plane over its skeleton face; a gable piece, a rise's included,
- * is the lowest of its planes over its band's rectangle, and the roof stands at the higher of the hip face and the pieces
- * over it.
- */
-export interface RoofPatch { comp: number; poly: Pt[]; planes: number[] }
-
-/** The indices of `plan`'s islands whose roof is kept. */
-const keptIslands = (plan: StoreyPlan): number[] => plan.building.comps.flatMap((_, island) => (plan.drops[island] === 'kept' ? [island] : []));
-
-/** The hip faces of `plan`'s kept islands as patches, from `islandRoof`: the roof solve's skeleton alone. */
-export const hipPatches = (plan: StoreyPlan): RoofPatch[] => keptIslands(plan).flatMap(island =>
-  islandRoof(plan, island).faces.map((f): RoofPatch => ({comp: island, poly: ccwLoop(f.poly), planes: [f.plane]})));
-
-/** The gable pieces of `plan`'s kept islands as patches, a rise's included, each over its region as its far distance sets it. */
-const piecePatches = (plan: StoreyPlan): RoofPatch[] => keptIslands(plan).flatMap(island =>
-  islandRoof(plan, island).pieces.map((p): RoofPatch => ({comp: island, poly: ccwLoop(pieceRect(plan.building, p)), planes: p.planes})));
-
-/** The patches of `plan`'s kept islands: their hip faces, then their pieces; the lists `keptRoofHeight` reads. */
-export const roofPatches = (plan: StoreyPlan): RoofPatch[] => [...hipPatches(plan), ...piecePatches(plan)];
-
-/**
- * The world height of storey `plan`'s kept roof as solved at plan point `p`: the hip roof raised by its algorithm B gable
- * pieces and rises, as the plan holds them (a plan `withCutsAndEnds` has ended reads its shortened pieces), read by
- * `builtSurface` over `islandRoof`. Only the islands whose roof is kept (`plan.drops`) stand. Undefined where `p` is off every
- * kept island's hip roof. The surface the cut condition reads, and the surface `roofAbove` reads as regions.
- */
-export function keptRoofHeight(plan: StoreyPlan, p: Pt): number | undefined {
-  for (const island of keptIslands(plan)) {
-    const {faces, pieces} = islandRoof(plan, island);
-    const id = builtSurface(plan.building, plan.building.comps[island], faces, pieces)(p);
-    if (id !== undefined) return plan.plate + planeAt(plan.building.planes[id], p);
-  }
-  return undefined;
-}
-
 /** `poly`, convex, cut to the points where `plane` stands at least `least` above the plate. */
 function clipAtLeast(poly: Pt[], plane: Plane, least: number): Pt[] {
   const gap = (p: Pt): number => planeAt(plane, p) - least;
@@ -243,8 +195,8 @@ export type RoofDrop = 'kept' | 'covered' | 'swallowed';
 /** The roof Building's no-drop default: every island kept. */
 export const keptDrops = (b: Building): RoofDrop[] => b.comps.map((): RoofDrop => 'kept');
 
-/** Whether a region is no larger than `SHELL_TOLERANCE_CM` squared: what boundary round-off leaves of an empty one. */
-const negligible = (region: CrossSection): boolean => region.area() <= SHELL_TOLERANCE_CM ** 2;
+/** Whether a region is no larger than `NEGLIGIBLE_AREA_CM2`: what boundary round-off leaves of an empty one. */
+const negligible = (region: CrossSection): boolean => region.area() <= NEGLIGIBLE_AREA_CM2;
 
 /** A lower storey's plan and its kept roof's patches, read once for every island above it. */
 export interface LowerRoof { plan: StoreyPlan; patches: RoofPatch[] }

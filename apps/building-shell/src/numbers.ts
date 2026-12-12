@@ -1,5 +1,8 @@
 // List helpers shared across the pipeline.
 
+/** A range of numbers, `lo` to `hi`: a stretch of a line, a run of depths, a span of heights. */
+export interface Interval { lo: number; hi: number }
+
 /** The distinct values of `values`, lowest first: the stops a line is cut at. */
 export const sortedUnique = (values: Iterable<number>): number[] => [...new Set(values)].sort((p, q) => p - q);
 

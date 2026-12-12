@@ -11,3 +11,6 @@
  *   and cap tolerance, and the furthest it may move any vertex, which is this tolerance itself.
  */
 export const SHELL_TOLERANCE_CM = 0.01;
+
+/** The area (cm²) of a region or triangle too small to be a part or to have a reliable normal: what boundary round-off leaves. */
+export const NEGLIGIBLE_AREA_CM2 = SHELL_TOLERANCE_CM ** 2;

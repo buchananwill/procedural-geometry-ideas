@@ -1,7 +1,7 @@
 // Whether a plan point lies in a polygon, in the loops of an island, or on their boundary: the plan tests every module that reads
 // a roof, a wall outline or a cut shares.
 import {WALK_EPS} from './profile.ts';
-import {Comp, Pt, compLoops, pointInPoly} from './roof/model.ts';
+import {BBox, Comp, Pt, compLoops, pointInPoly} from './roof/model.ts';
 
 /** Whether `p` lies within `WALK_EPS` of a polygon's boundary. */
 export function onBoundary(p: Pt, poly: readonly Pt[]): boolean {
@@ -13,6 +13,29 @@ export function onBoundary(p: Pt, poly: readonly Pt[]): boolean {
   }
   return false;
 }
+
+/** Whether the segment `a` to `b` meets the closed box `box` grown by `WALK_EPS`. */
+export function segmentMeetsBox(a: Pt, b: Pt, box: BBox): boolean {
+  let near = 0, far = 1;
+  for (const [from, to, lo, hi] of [[a.x, b.x, box.x0, box.x1], [a.y, b.y, box.y0, box.y1]]) {
+    const step = to - from;
+    if (step === 0) {
+      if (from < lo - WALK_EPS || from > hi + WALK_EPS) return false;
+      continue;
+    }
+    const [u, v] = [(lo - WALK_EPS - from) / step, (hi + WALK_EPS - from) / step].sort((p, q) => p - q);
+    near = Math.max(near, u);
+    far = Math.min(far, v);
+  }
+  return near <= far;
+}
+
+/**
+ * Whether the loop `poly`, simple but not necessarily convex, stands over any point of the closed box `box`: an edge meets it,
+ * or the loop holds the whole box. A hole's loop, read alone, holds a box inside the hole, which counts as met.
+ */
+export const polyMeetsBox = (poly: readonly Pt[], box: BBox): boolean =>
+  poly.some((a, i) => segmentMeetsBox(a, poly[(i + 1) % poly.length], box)) || pointInPoly({x: box.x0, y: box.y0}, [...poly]);
 
 /** Whether `p` lies in a polygon, its boundary included (`closed`) or not. */
 export const inPoly = (p: Pt, poly: readonly Pt[], closed: boolean): boolean => (onBoundary(p, poly) ? closed : pointInPoly(p, [...poly]));

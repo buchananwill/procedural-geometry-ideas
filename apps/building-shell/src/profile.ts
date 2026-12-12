@@ -1,8 +1,7 @@
 // A piecewise-planar surface read along one straight line: where the line meets a polygon's boundary and where two planes
-// stand level along it, so that between those cuts every height read along the line is one plane's. The walk of gable rise
-// decision 11 (`rise.ts`) reads a roof this way, and so do the cut condition (`cover.ts`) and the wedge's ending (`bury.ts`).
-import {sortedUnique} from './numbers.ts';
-import {Plane, Pt, add, mul, planeAt} from './roof/model.ts';
+// stand level along it, so that between those cuts every height read along the line is one plane's.
+import {Interval, sortedUnique} from './numbers.ts';
+import {HeightPlane, Pt, add, mul, planeAt} from './roof/model.ts';
 
 /** Coordinates within this are one point, for the walk's exact intersections. */
 export const WALK_EPS = 1e-7;
@@ -26,9 +25,6 @@ export function lineCuts(o: Pt, n: Pt, poly: readonly Pt[]): number[] {
   return out;
 }
 
-/** A plane as a height over the plan: `gx x + gy y + c`. */
-export type HeightPlane = Pick<Plane, 'gx' | 'gy' | 'c'>;
-
 /** `planes` with every plane that is exactly another's left out. */
 export const distinctPlanes = (planes: readonly HeightPlane[]): HeightPlane[] =>
   [...new Map(planes.map((pl): [string, HeightPlane] => [`${pl.gx},${pl.gy},${pl.c}`, pl])).values()];
@@ -48,17 +44,14 @@ export function planeCrossings(planes: readonly HeightPlane[], o: Pt, n: Pt): nu
   return out;
 }
 
-/** The stretch `[from, to]` of a line, as distances along it. */
-export interface LineStretch { from: number; to: number }
-
 /**
- * The stretches of the segment from `o` along the unit axis `n` for `length`, cut at every point where it meets the
- * boundary of one of `polys` and where two of `planes` stand level along it. Stretches no longer than `WALK_EPS` are
- * left out.
+ * The stretches of the segment from `o` along the unit axis `n` for `length`, as distances along it, cut at every point
+ * where it meets the boundary of one of `polys` and where two of `planes` stand level along it. Stretches no longer than
+ * `WALK_EPS` are left out.
  */
-export function stretchesAlong(o: Pt, n: Pt, length: number, polys: readonly (readonly Pt[])[], planes: readonly HeightPlane[]): LineStretch[] {
+export function stretchesAlong(o: Pt, n: Pt, length: number, polys: readonly (readonly Pt[])[], planes: readonly HeightPlane[]): Interval[] {
   const cuts = sortedUnique([0, length, ...polys.flatMap(poly => lineCuts(o, n, poly)), ...planeCrossings(planes, o, n)].filter(t => t >= 0 && t <= length));
-  return cuts.slice(1).map((to, k): LineStretch => ({from: cuts[k], to})).filter(s => s.to - s.from > WALK_EPS);
+  return cuts.slice(1).map((hi, k): Interval => ({lo: cuts[k], hi})).filter(s => s.hi - s.lo > WALK_EPS);
 }
 
 /**
@@ -66,12 +59,12 @@ export function stretchesAlong(o: Pt, n: Pt, length: number, polys: readonly (re
  * carried along its line to both ends. The ends themselves are not read, since a stretch ends on a boundary where what is
  * read can change. Undefined where `read` is undefined at a quarter point.
  */
-export function endsOf({from, to}: LineStretch, read: (t: number) => number | undefined): [number, number] | undefined {
-  const near = from + (to - from) / 4, far = from + (3 * (to - from)) / 4;
+export function endsOf({lo, hi}: Interval, read: (t: number) => number | undefined): [number, number] | undefined {
+  const near = lo + (hi - lo) / 4, far = lo + (3 * (hi - lo)) / 4;
   const atNear = read(near), atFar = read(far);
   if (atNear === undefined || atFar === undefined) return undefined;
   const slope = (atFar - atNear) / (far - near);
-  return [atNear - slope * (near - from), atFar + slope * (to - far)];
+  return [atNear - slope * (near - lo), atFar + slope * (hi - far)];
 }
 
 /** The point at `t` along the line from `o` in the direction `n`. */

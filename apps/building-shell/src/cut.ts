@@ -3,14 +3,15 @@
 // them by plane.
 import type {Manifold} from 'manifold-3d';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {PlanIsland, StackAbove, keptRoofHeight, roofPatches, stackOfFixture, stackTopOver} from './cover.ts';
-import type {ShellFixture} from './fixture.ts';
+import {PlanIsland, StackAbove, stackTopOver} from './cover.ts';
+import {keptRoofHeight, roofPatches} from './kept-roof.ts';
 import {Keep, Wasm, fromVec2, regionOf, soupManifold, soupOf, withSections} from './manifold.ts';
-import {LineStretch, endsOf, pointAlong, stretchesAlong} from './profile.ts';
+import {Interval, sortedUnique} from './numbers.ts';
+import {endsOf, pointAlong, stretchesAlong} from './profile.ts';
 import {PrismSide, extrudeLoops, horizontal} from './prism.ts';
-import {Plane, Pt, compLoops, mul, sub} from './roof/model.ts';
+import {Plane, Pt, compLoops, dist, norm, sub} from './roof/model.ts';
 import type {StoreyPlan} from './storey.ts';
-import {Plane3, ShellTags, Vec3, addFace} from './tags.ts';
+import {FaceTag, Plane3, ShellTags, Vec3, addFace} from './tags.ts';
 import type {TriSoup} from './weld.ts';
 
 // ---- Which islands cut (decisions 22 to 24) ----------------------------------------------------------------------------
@@ -37,17 +38,17 @@ function roofLines(plan: StoreyPlan, above: StackAbove): RoofLines {
 }
 
 /** Decision 22, one stretch of the line from `a` along the unit axis `dir`: the roof's highest over it and the stack at its middle; none where the kept roof does not stand over it. */
-function readStretch(plan: StoreyPlan, above: StackAbove, a: Pt, dir: Pt, stretch: LineStretch): StretchReading[] {
+function readStretch(plan: StoreyPlan, above: StackAbove, a: Pt, dir: Pt, stretch: Interval): StretchReading[] {
   const roof = endsOf(stretch, t => keptRoofHeight(plan, pointAlong(a, dir, t)));
   if (!roof) return [];
-  return [{roof: Math.max(...roof), stack: stackTopOver(above, pointAlong(a, dir, (stretch.from + stretch.to) / 2))}];
+  return [{roof: Math.max(...roof), stack: stackTopOver(above, pointAlong(a, dir, (stretch.lo + stretch.hi) / 2))}];
 }
 
 /** Decision 22: every stretch of the edge `a` to `b` of an outline, read. */
 function readEdge(plan: StoreyPlan, above: StackAbove, lines: RoofLines, a: Pt, b: Pt): StretchReading[] {
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  const length = dist(a, b);
   if (!(length > 0)) return [];
-  const dir = mul(sub(b, a), 1 / length);
+  const dir = norm(sub(b, a));
   return stretchesAlong(a, dir, length, lines.polys, lines.planes).flatMap(stretch => readStretch(plan, above, a, dir, stretch));
 }
 
@@ -74,9 +75,6 @@ export function cutIslandsOver(plan: StoreyPlan, above: StackAbove): PlanIsland[
   });
 }
 
-/** The islands of storey n + 1's plan whose cut applies to storey n's roof parts (decisions 22 to 24), the stack read from the fixture. */
-export const cutIslands = (f: ShellFixture, plan: StoreyPlan): PlanIsland[] => cutIslandsOver(plan, stackOfFixture(f, plan.storey));
-
 // ---- The cutter (decision 23) ----------------------------------------------------------------------------------------
 
 /** How high a cutter reaches above its start: without limit, as far as any storey stands. */
@@ -98,20 +96,23 @@ export const planCut = (wasm: Wasm, plan: StoreyPlan): PlanCut =>
  * the cutter, which is on the left of every loop, outer or hole.
  */
 function cutterSide(a: Pt, b: Pt): Plane3 {
-  const len = Math.hypot(b.x - a.x, b.y - a.y);
-  const n: Vec3 = [-(b.y - a.y) / len, (b.x - a.x) / len, 0];
+  const dir = norm(sub(b, a));
+  const n: Vec3 = [-dir.y, dir.x, 0];
   return {n, d: n[0] * a.x + n[1] * a.y};
 }
 
 /** One side of a cutter: on the edge `edge` of loop `loop`, the plane it leaves in the part it is cut from. */
-export interface CutterSide { loop: number; edge: number; plane: Plane3 }
+export interface CutterSide extends Omit<PrismSide, 'face'> { plane: Plane3 }
 
 /** A cutter's sides, one on each edge of each loop. */
 const cutterSides = (loops: readonly (readonly Pt[])[]): CutterSide[] =>
   loops.flatMap((loop, k) => loop.map((a, e) => ({loop: k, edge: e, plane: cutterSide(a, loop[(e + 1) % loop.length])})));
 
+/** The height a cutter starts at: `CUTTER_INSET_CM` above the plate, so every cut leaves the layer on the plate whole. */
+const cutStart = (plan: StoreyPlan): number => plan.plate + CUTTER_INSET_CM;
+
 /** The plane a cutter's bottom leaves in the part it is cut from: facing up, at its start. */
-const cutBottom = (plan: StoreyPlan): Plane3 => horizontal(plan.plate + CUTTER_INSET_CM, true);
+const cutBottom = (plan: StoreyPlan): Plane3 => horizontal(cutStart(plan), true);
 
 /** The faces a cut leaves in a part, each on the plane it faces out of the part along: a cutter's sides, and its bottom. */
 export const cutPlanes = (plan: StoreyPlan, loops: readonly (readonly Pt[])[]): Plane3[] => [...cutterSides(loops).map(s => s.plane), cutBottom(plan)];
@@ -119,15 +120,21 @@ export const cutPlanes = (plan: StoreyPlan, loops: readonly (readonly Pt[])[]): 
 /** The faceID a cutter's face on `plane` carries. */
 export type CutterFace = (plane: Plane3) => number;
 
-/** FaceIDs for a cutter's faces where nothing reads them, each face its own: a gable piece matches the faces a cut leaves by plane (`cutPlanes`). */
-export const unreadCutterFaces = (): CutterFace => {
-  let next = 0;
-  return () => next++;
+/**
+ * The faceIDs a part's cutters carry while Manifold subtracts them: each face of each cutter its own, numbered from `base` up,
+ * with the plane each stands for. Nothing is registered: only the faces that land on the part are (`cutHipSolid`), and a gable
+ * piece reads none, since it matches the faces a cut leaves by plane (`cutPlanes`).
+ */
+export interface PendingFaces { face: CutterFace; planes: Plane3[] }
+
+export const pendingFaces = (base: number): PendingFaces => {
+  const planes: Plane3[] = [];
+  return {face: plane => base + planes.push(plane) - 1, planes};
 };
 
 /** A cutter as a Manifold, its faces carrying the faceIDs `face` gives: its bottom, its top (which no part shows, the plane facing down), then its sides. The caller frees it. */
 function cutterManifold({wasm, plan}: PlanCut, loops: Pt[][], face: CutterFace, name: string): Manifold {
-  const bottom = plan.plate + CUTTER_INSET_CM;
+  const bottom = cutStart(plan);
   const soup: TriSoup = extrudeLoops(wasm, loops, bottom, bottom + CUTTER_RISE_CM, {
     bottom: face(cutBottom(plan)),
     top: face(horizontal(bottom + CUTTER_RISE_CM, false)),
@@ -141,12 +148,16 @@ export const subtractCutters = (cut: PlanCut, keep: Keep, face: CutterFace, name
   cut.cutters.reduce((rest, loops) => keep(rest.subtract(keep(cutterManifold(cut, loops, face, name)))), solid);
 
 /**
- * A hip solid, welded, with every cutter subtracted (decision 23). The cut faces carry the cutters' own Internal faceIDs, which
- * Manifold keeps through the subtraction. Undefined where nothing cuts.
+ * A hip solid, welded, with every cutter subtracted (decision 23). The cut faces carry the cutters' own faceIDs, which Manifold
+ * keeps through the subtraction; the faces that land on the part are then registered Internal, in the order the cutters made
+ * them, and no other, so a cutter's top and a cutter that misses the part leave no faceID behind. Undefined where nothing cuts.
  */
 export function cutHipSolid(cut: PlanCut, tags: ShellTags, id: number, name: string, soup: TriSoup): TriSoup | undefined {
   if (!cut.cutters.length) return undefined;
-  const {plan} = cut;
-  const face: CutterFace = plane => addFace(tags, {kind: 'Internal', storey: plan.storey, wall: -1, plane: -1, part: id}, plane);
-  return withSections(keep => soupOf(subtractCutters(cut, keep, face, name, keep(soupManifold(cut.wasm, soup, name))).getMesh()));
+  const base = tags.table.length;
+  const pending = pendingFaces(base);
+  const cutSoup = withSections(keep => soupOf(subtractCutters(cut, keep, pending.face, name, keep(soupManifold(cut.wasm, soup, name))).getMesh()));
+  const internal = (): FaceTag => ({kind: 'Internal', storey: cut.plan.storey, wall: -1, plane: -1, part: id});
+  const landed = new Map(sortedUnique(cutSoup.faceIDs.filter(f => f >= base)).map((f): [number, number] => [f, addFace(tags, internal(), pending.planes[f - base])]));
+  return {...cutSoup, faceIDs: cutSoup.faceIDs.map(f => landed.get(f) ?? f)};
 }
