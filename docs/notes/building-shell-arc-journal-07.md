@@ -40,8 +40,12 @@ surrounds a gable, and that what has no objective answer is the author's setting
 
 ## 2. State as at bootstrap
 
-**Not yet measured.** Session 6's §2 is the last measured state; re-measure, then replace this with
-`journal.py set state`.
+- Branch `feature/covered-storey-roofs`, cut from `main` at `afe94a6` on 2026-12-12; head `513b6c5` (the spec, approved,
+  and this journal). No upstream, nothing pushed.
+- **Measured at `513b6c5`** by a Haiku verifier, 2026-12-12 (record and logs in the session scratchpad, `baseline/`):
+  building-shell 9,886 passed, 1 failed, the red-by-design `uniform-1-129` in `holed-grid-fuzz.test.ts`, with its open
+  issue note; typecheck clean. Core and dashboard were not run: this arc does not touch them.
+- The untracked `Saved/` holds the pen-backtrack arc's review reports; never stage it.
 
 ## 3. Operational manual
 
@@ -260,6 +264,30 @@ session 3's own.
     section 4.
   - Why this order: each unit reads the one before it. The cut and the wedge ends need the plate outline, and crickets
     need the roof as cut.
+- **371. Each unit re-exports the golden set it changes, in its own commit, and lists every changed fixture with the
+  spec prediction that explains it**, so no unit's drift test stays red for the next one to inherit, and U4's
+  measurement starts from attributed changes, not a heap. A change no prediction explains stops the unit for a ruling
+  (spec decision 48).
+  - The viewer shows `swallowed` and `stranded` as warnings where it shows `droppedRings` today (`viewer/main.ts`,
+    `viewer/edit-panel.ts`); the spec states them as report warnings and is silent on display.
+  - `provenance.ts` reads `storeyForms`, so it moves to the plate Rings with the roof in U1.
+- **372. U1's stops and interpretations are ruled, and the spec's predictions are corrected where they were the lead's
+  error.** Decisions 13 to 15 stand as the user approved them; only the predictions that failed to follow them change.
+  - Prediction 58 was wrong (BSA.F125): it assumed today's swallowed fixtures stay swallowed, without tracing decisions
+    13 to 15 through them. It now reads that `swallowed` names only an upper storey whose plate lies wholly under a
+    lower roof that builds no gable on a wall top the upper storey covers, and that the `NarrowUpperStorey` family
+    emerges. The seven fixtures re-export.
+  - BSA.F126 is accepted: prediction 49 counts defects, and no tuck is new. `U8Seed6h300` re-exports, and the tuck issue
+    note lists it with both areas.
+  - Two predictions are added so attribution has a home: a multi-storey fixture whose visible shell is unchanged within
+    prediction 50's tolerances may change raw parts and hidden faces; a storey whose plate Rings are fewer than its
+    Rings changes shape over its plate Rings' plan and nowhere else (the `Court` fixtures).
+  - Interpretation 5 is corrected: a plate point is under a lower roof where any lower storey's kept roof stands there,
+    so two lower roofs can swallow an island together.
+  - Interpretation 8 is corrected: every Ring's authored sides are checked once, whether or not it is a plate Ring
+    anywhere, so a refusal does not vanish because a Ring is covered.
+  - Interpretations 1 to 4, 6, 7 and 9 to 11, and the `noneWinnerRefusals` move, are accepted. That `'covered'` is
+    unreachable through Rings is noted for U4's spec amendments.
 
 ## Findings
 
@@ -279,3 +307,14 @@ session 3's own.
   by the union, to 1 cm; both are closed, with no Cheek or conflict, so the defect is silent.
   - In draft 8 the merged solve gives a saddle against ring 3's S wall from x = 586.8 to 913.2 only, leaving two
     horizontal stretches of junction at 86.6 cm, each 86.6 / tan 45° long.
+- **F125. The `NarrowUpperStorey` family is no longer swallowed: clipping the covered gable lets the upper storey
+  emerge.** (the U1 implementer's golden export at e5a732c, 2026-12-12; not re-run by the lead) `NarrowUpperStorey`,
+  `NarrowUpperStoreyGabled`, `TallerUpper`, `PortNarrowUpper300`, `PortNarrowUpperGabled300`, `PortPokeOut250` and
+  `PortPokeOut300` each have a lower storey gabled whole on S under an upper storey flush on that wall. Spec decisions
+  13 to 15 clip the gable off the covered stretch, so the lower roof there is a hip slope, and storey 1 shows wall and
+  roof where it measured zero (`NarrowUpperStorey` 18,042 cm² of storey 1 wall each side, `PortNarrowUpper300` 25,981
+  cm²). `swallowed` is empty on the whole golden set.
+- **F126. `U8Seed6h300`'s tuck grows from 6,516 to 19,548 cm² per layer under the plate outline, its count unchanged.**
+  (the U1 implementer's golden export at e5a732c, 2026-12-12; not re-run by the lead) The tuck is the union's open
+  defect (`ISSUE-building-shell-union-tuck.md`, cause unknown, BSA.F87); the outline change moves the faces Manifold
+  tucks, and no new tuck appears anywhere.

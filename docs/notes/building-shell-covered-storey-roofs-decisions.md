@@ -323,10 +323,18 @@ export interface ShellReport {
 57. **Changed: no horizontal output edge joins a Roof face of storey n, falling toward the wall, to a Wall face of a
     storey above n.** The exception is a junction whose bounds allow no positive cricket pitch, each named per
     fixture.
-58. **`ShellReport.swallowed` is non-empty exactly on the fixtures whose upper storey today measures zero wall and
-    roof area**, such as `NarrowUpperStorey`'s buried variants.
+58. **`ShellReport.swallowed` names an upper storey only where its plate lies wholly under a lower roof that builds no
+    gable on a wall top the upper storey covers** (AMENDED 2026-12-12, BSA.D372).
+    - The `NarrowUpperStorey` family, swallowed today, now emerges: its lower S gable is clipped off the wall top the
+      upper storey covers, so the lower roof there is a hip slope.
+    - `swallowed` is empty on the golden set; test 46 is its case.
 59. **`ShellReport.stranded` is empty on every fixture.** Any piece it names is a case the all-or-nothing cut misses,
     recorded as a finding.
+67. **Stable: a multi-storey fixture whose visible shell keeps every face identity, plane and area within 1 cm²,
+    every Edge kind's length within 0.1 cm and every Cell may change only its raw parts and hidden faces** (added
+    2026-12-12, BSA.D372).
+68. **Changed: a storey whose plate Rings are fewer than the Rings standing on it changes shape over its plate Rings'
+    plan, and nowhere else** (added 2026-12-12, BSA.D372). The `Court` fixtures are of this class.
 
 **Locality**
 
