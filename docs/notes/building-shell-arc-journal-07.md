@@ -339,6 +339,19 @@ session 3's own.
     hip end lies under the column.
   - Spec decision 69 states the narrowing and test 70 the cricket's equality; the robustness twin test skips the exempt
     splits and asserts every other.
+- **378. The red tests left after the wall-top cap's restoration are classified fixture by fixture, under the project's
+  pin rule, before anything is re-pinned.**
+  - A pin whose fixture now builds clean is a cure: rewritten to assert the correct result, citing the spec decision
+    that cures it. So each `Tuck*` reproducer asserts that it builds closed with no tuck; asserting the absence of a
+    defect is not vacuous, since it fails when the tuck returns.
+  - A pin whose fixture now shows a different defect is not re-pinned: it becomes a red test of the correct result with
+    an open issue note, or it is fixed if the change caused it.
+  - The tuck pass's labelling keeps a positive control through `U8Seed6h300`, which still tucks; its tests assert the
+    labelling, never the tuck's existence.
+  - BSA.F128's draft-10 tuck keeps its red test and joins `ISSUE-building-shell-union-tuck.md`, with whether it tucked
+    before this spec measured.
+  - BSA.D377's narrowing is built into the robustness twin test now.
+  - The revision since the review (`d6e6e9c` to `157b8ea`) goes back to both reviewers before verification.
 
 ## Findings
 
@@ -380,3 +393,8 @@ session 3's own.
     for on draft 6 gives the first R's roof but the third only R's right half beside X.
   - They agree only where R's own W hip end lies wholly under C, where an abutment cricket turns the right half's W hip
     into R's continuing ridge.
+- **F128. `GableUnderTowerCorner` (the user's draft 10) builds closed, with no conflict or Cheek, but with one tuck; and
+  the 34 `Tuck*` reproducers in `tuck.test.ts` no longer tuck.** (the U1 reviser at b854a04 to 157b8ea, 2026-12-12; not
+  re-run by the lead) Whether draft 10 tucked before this spec is unmeasured. With the wall-top cap restored and
+  BSA.D375 built, the golden set moves only `TallerUpper` and `SetBackCappedRise` back to their `513b6c5` visible
+  shells; `swallowed` is empty on all 107 fixtures that build.
