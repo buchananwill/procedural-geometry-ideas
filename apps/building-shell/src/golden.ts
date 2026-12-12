@@ -9,7 +9,7 @@ import {plateRings} from './cover.ts';
 import {RING_SIDES, storeysOf} from './fixture.ts';
 import type {ShellFixture} from './fixture.ts';
 import type {ShellMesh} from './mesh.ts';
-import {ringSideLines, storeyLoops, unionWallForms} from './ring-forms.ts';
+import {ringLoops, ringSideLines, unionWallForms} from './ring-forms.ts';
 import type {ShellReport} from './shell.ts';
 import {roofForms} from './storey.ts';
 import type {RawPart, StoreyForms} from './storey.ts';
@@ -132,7 +132,7 @@ export function buildsARise(f: ShellFixture, forms: (f: ShellFixture, n: number)
       if (!(e instanceof PlanRefusal)) throw e;
     }
     try {
-      return unionWallForms(rings, storeyLoops(rings.map(r => r.ring.rect))).some(w => w.rises?.length);
+      return unionWallForms(rings, ringLoops(rings)).some(w => w.rises?.length);
     } catch (e) {
       if (e instanceof PlanRefusal) return false;
       throw e;

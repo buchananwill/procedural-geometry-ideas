@@ -4,7 +4,8 @@
 import type {Piece} from '../src/roof/algoB.ts';
 import {Building, Pt, dot, planeAt, sub} from '../src/roof/model.ts';
 import {evalFaces} from '../src/roof/surface.ts';
-import {StoreyPlan, storeyPieces} from '../src/storey.ts';
+import {storeyPieces} from '../src/rise.ts';
+import type {StoreyPlan} from '../src/storey.ts';
 import type {ShellUnion} from '../src/union.ts';
 
 /** How far the storey's bounding box reaches from a wall's line inward (`storey.ts`'s `bboxReach`). */

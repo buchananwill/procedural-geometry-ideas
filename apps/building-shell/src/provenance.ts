@@ -4,10 +4,11 @@
 // Browser-safe.
 import {RING_SIDES, ShellFixture, StoreyRing, storeyRings} from './fixture.ts';
 import type {ShellFace} from './faces.ts';
-import {WallLine, loopRuns, ringSideLines, storeyLoops} from './ring-forms.ts';
+import {WallLine, loopRuns, ringLoops, ringSideLines} from './ring-forms.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {plateRings} from './cover.ts';
 import {roofForms} from './storey.ts';
+import type {ShellKind} from './tags.ts';
 
 /**
  * One Cell's provenance: the Ring and the side its raw wall came from. `ringModelIndex` is the Ring's model index (its
@@ -31,11 +32,14 @@ function onFaceLine(l: WallLine, axis: 'x' | 'y', at: number, outward: number): 
   return l.axis === axis && l.n === (outward > 0 ? `-${axis}` : `+${axis}`) && Math.abs(l.at - at) <= SHELL_TOLERANCE_CM;
 }
 
+/** The face kinds that name a Ring side as their source. */
+export type SourcedKind = Extract<ShellKind, 'Wall' | 'Gable'>;
+
 /** The Rings whose sides a face of one kind can name, and the stretches of their lines where those sides show. */
-interface Visible { rings: StoreyRing[]; stretches: WallLine[] }
+export interface Visible { rings: StoreyRing[]; stretches: WallLine[] }
 
 /** The union walls of `rings`: the outline they trace. */
-const outlineWalls = (rings: readonly StoreyRing[]): WallLine[] => storeyLoops(rings.map(r => r.ring.rect)).flatMap(loopRuns);
+const outlineWalls = (rings: readonly StoreyRing[]): WallLine[] => ringLoops(rings).flatMap(loopRuns);
 
 /**
  * The stretches of a storey's lines where a Ring side shows, for a Wall face and for a Gable face (covered-storey roofs
@@ -46,7 +50,7 @@ const outlineWalls = (rings: readonly StoreyRing[]): WallLine[] => storeyLoops(r
  * union wall does; its band is that face's visible stretch, and the Ring and side that claim it are its source, whether or
  * not the line holds a union wall.
  */
-export function visibleStretches(fixture: ShellFixture, storey: number, kind: 'Wall' | 'Gable'): Visible {
+export function visibleStretches(fixture: ShellFixture, storey: number, kind: SourcedKind): Visible {
   if (kind === 'Wall') {
     const rings = storeyRings(fixture, storey);
     return {rings, stretches: outlineWalls(rings)};
@@ -66,7 +70,7 @@ export function visibleStretches(fixture: ShellFixture, storey: number, kind: 'W
  */
 export function makeSourceSpans(fixture: ShellFixture): (face: ShellFace) => SourceSpan[] {
   const seen = new Map<string, Visible>();
-  const visibleOf = (storey: number, kind: 'Wall' | 'Gable'): Visible => {
+  const visibleOf = (storey: number, kind: SourcedKind): Visible => {
     const key = `${kind}${storey}`;
     let v = seen.get(key);
     if (!v) { v = visibleStretches(fixture, storey, kind); seen.set(key, v); }

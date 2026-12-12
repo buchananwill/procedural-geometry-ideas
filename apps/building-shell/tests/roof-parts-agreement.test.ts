@@ -9,8 +9,8 @@ import {CASES} from '../src/roof/cases.ts';
 import {runB} from '../src/roof/algoB.ts';
 import {Building, Pt, cross, dot, sub} from '../src/roof/model.ts';
 import {planBuilding} from '../src/storey.ts';
-import type {ShellMesh} from '../src/mesh.ts';
 import {unionPlans} from '../src/union.ts';
+import {topHeight} from './top-surface.ts';
 
 const PLATE = 300;
 const STEP = 25;
@@ -27,26 +27,6 @@ const WALL_CLEARANCE = 0.5;
 
 let wasm: Wasm;
 beforeAll(async () => { wasm = await getManifold(); });
-
-/** The highest point of the mesh above plan point `p`, or null if no non-vertical triangle covers it. */
-function topHeight(mesh: ShellMesh, p: Pt): number | null {
-  const P = mesh.positions;
-  let best: number | null = null;
-  for (let t = 0; t < mesh.tris.length / 3; t++) {
-    const i = 3 * mesh.tris[3 * t], j = 3 * mesh.tris[3 * t + 1], k = 3 * mesh.tris[3 * t + 2];
-    const ax = P[i], ay = P[i + 1], bx = P[j], by = P[j + 1], cx = P[k], cy = P[k + 1];
-    if (p.x < Math.min(ax, bx, cx) - 1e-6 || p.x > Math.max(ax, bx, cx) + 1e-6) continue;
-    if (p.y < Math.min(ay, by, cy) - 1e-6 || p.y > Math.max(ay, by, cy) + 1e-6) continue;
-    const det = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
-    if (Math.abs(det) < 1e-9) continue;
-    const u = ((p.x - ax) * (cy - ay) - (cx - ax) * (p.y - ay)) / det;
-    const v = ((bx - ax) * (p.y - ay) - (p.x - ax) * (by - ay)) / det;
-    if (u < -1e-9 || v < -1e-9 || u + v > 1 + 1e-9) continue;
-    const z = P[i + 2] + u * (P[j + 2] - P[i + 2]) + v * (P[k + 2] - P[i + 2]);
-    if (best === null || z > best) best = z;
-  }
-  return best;
-}
 
 function clearOfWalls(b: Building, p: Pt): boolean {
   return b.walls.every(w => {
@@ -98,7 +78,7 @@ describe('solveRoofParts agrees with runB', () => {
         checked++;
         const want = surface.eval(p);
         const got = topHeight(u.mesh, p);
-        if (!want || got === null) { misses.push(`(${x},${y}): runB ${want?.h ?? 'null'}, union ${got}`); continue; }
+        if (!want || got === undefined) { misses.push(`(${x},${y}): runB ${want?.h ?? 'null'}, union ${got}`); continue; }
         if (Math.abs(got - (want.h + PLATE)) > SHELL_TOLERANCE_CM) misses.push(`(${x},${y}): runB ${want.h + PLATE}, union ${got}`);
       }
     }

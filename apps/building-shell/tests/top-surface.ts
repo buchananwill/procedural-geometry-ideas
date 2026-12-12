@@ -1,12 +1,13 @@
 // The top of a shell as seen from above: the highest point of the output mesh over a plan point. Independent of the
 // pipeline's own roof records, so a test can hold two builds to each other.
 import type {ShellMesh} from '../src/mesh.ts';
+import type {Pt} from '../src/roof/model.ts';
 
 /** How far outside a triangle a plan point may fall, in barycentric weight, and still count as on it. */
 const EDGE_SLACK = 1e-9;
 
-/** The highest `z` of any output triangle over `(x, y)`; undefined where the mesh has nothing over it. A vertical triangle has no plan area and is passed over. */
-export function topHeight(mesh: ShellMesh, x: number, y: number): number | undefined {
+/** The highest `z` of any output triangle over plan point `p`; undefined where the mesh has nothing over it. A vertical triangle has no plan area and is passed over. */
+export function topHeight(mesh: ShellMesh, {x, y}: Pt): number | undefined {
   const P = mesh.positions;
   let best: number | undefined;
   for (let t = 0; t < mesh.tris.length / 3; t++) {

@@ -4,6 +4,7 @@ import {CellNet, FrameTable, ShellCell, layCells, onLattice, vertexRecords} from
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {EdgeAssembly, EdgeKind, NEW_EDGE_KINDS, NetEdge, ShellEdge, ShellVertex, buildShellEdges, makeVertexRegistry} from './edges.ts';
 import {FaceAssembly, ShellFace, assembleFaces, reduceFaceLoops} from './faces.ts';
+import {swallowedIslands} from './cover.ts';
 import {ShellFixture, internalRings} from './fixture.ts';
 import {compareSources, makeSourceSpans} from './provenance.ts';
 import {Wasm, getManifold} from './manifold.ts';
@@ -78,9 +79,12 @@ export const ROOF_LINE_KINDS: readonly EdgeKind[] = ['Hip', 'Valley', 'Ridge'];
  */
 export function droppedRingsWarning(droppedRings: readonly number[]): string | null {
   if (!droppedRings.length) return null;
-  const names = droppedRings.length === 1 ? `Ring ${droppedRings[0]} is` : `Rings ${droppedRings.slice(0, -1).join(', ')} and ${droppedRings[droppedRings.length - 1]} are`;
+  const names = droppedRings.length === 1 ? `Ring ${droppedRings[0]} is` : `Rings ${joinNames(droppedRings.map(String))} are`;
   return `${names} fully internal and dropped from the solve: ${droppedRings.length === 1 ? 'it builds' : 'they build'} nothing`;
 }
+
+/** Names as the warnings list them: `a`, `a and b`, `a, b and c`. */
+const joinNames = (names: readonly string[]): string => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 /**
  * Covered-storey roofs decision 11: the report's warning in words, naming each swallowed plate island by its storey and
@@ -88,8 +92,7 @@ export function droppedRingsWarning(droppedRings: readonly number[]): string | n
  */
 export function swallowedWarning(swallowed: readonly PlateIslandRef[]): string | null {
   if (!swallowed.length) return null;
-  const names = swallowed.map(({storey, island}) => `island ${island} of storey ${storey}`);
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const list = joinNames(swallowed.map(({storey, island}) => `island ${island} of storey ${storey}`));
   return `${list} lie${swallowed.length === 1 ? 's' : ''} under a lower storey's roof: ${swallowed.length === 1 ? 'it builds' : 'they build'} no roof`;
 }
 
@@ -136,7 +139,7 @@ function report(fixture: ShellFixture, u: ShellUnion, faces: ShellFace[], edges:
     newEdgeKinds: NEW_EDGE_KINDS.filter(k => emitted.has(k)),
     newConventions,
     droppedRings: internalRings(fixture),
-    swallowed: [...u.plans].sort((p, q) => p.storey - q.storey).flatMap(plan => plan.drops.flatMap((drop, island) => (drop === 'swallowed' ? [{storey: plan.storey, island}] : []))),
+    swallowed: swallowedIslands(u.plans),
   };
 }
 

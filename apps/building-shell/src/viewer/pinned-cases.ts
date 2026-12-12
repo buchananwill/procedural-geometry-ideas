@@ -2,7 +2,7 @@
 // same pin tables and builds each fixture with the same generator the robustness sweeps use, imported from `tests/`, so
 // the list cannot drift from the suite. Pure: no scene, no DOM, no fetch, no Node globals. A fixture is generated only
 // when it is asked for (`pinnedFixture`), so listing the cases costs nothing at page load.
-import {SHELL_FIXTURES} from '../fixture.ts';
+import {SHELL_FIXTURES, named} from '../fixture.ts';
 import type {ShellFixture} from '../fixture.ts';
 import {RESIDUE_CLASS_NAMES} from '../golden.ts';
 import type {ResidueClass} from '../golden.ts';
@@ -158,13 +158,6 @@ const SEEDED_GENERATORS: Readonly<Record<SeededFamily, SeededGenerator>> = {
 const SEEDED = new RegExp(String.raw`^s(\d+)h(\d+)/(${SEEDED_FAMILIES.join('|')})(\d+)$`);
 
 const isSeededFamily = (s: string): s is SeededFamily => SEEDED_FAMILIES.some(f => f === s);
-
-/** The one fixture of `fs` named `name`, or a throw naming what was looked for. */
-function named(fs: readonly ShellFixture[], name: string, from: string): ShellFixture {
-  const f = fs.find(x => x.name === name);
-  if (!f) throw new Error(`${from} draws no fixture named ${name}`);
-  return f;
-}
 
 const GAP = /^Gap(Aligned|Offset)(\d+)$/;
 

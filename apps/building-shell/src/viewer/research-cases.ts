@@ -17,7 +17,7 @@ import type {Building, Rect, Wall} from '../roof/model.ts';
 import {errorMessage} from '../errors.ts';
 import {RING_SIDES, STOREY_HEIGHT_CM, ring, storeyRings} from '../fixture.ts';
 import type {FixtureRing, RingForm, RingSide, RingSides, ShellFixture, SideForm, SideRun} from '../fixture.ts';
-import {edgeLine, ringSideLines, storeyLoops, tanDeg, unionWallForms} from '../ring-forms.ts';
+import {edgeLine, ringLoops, ringSideLines, tanDeg, unionWallForms} from '../ring-forms.ts';
 import type {UnionWall, WallLine} from '../ring-forms.ts';
 
 /** The research model's default wall pitch: `buildFromRects` and `buildCourtyard` default every wall to tan 1. */
@@ -282,7 +282,7 @@ function pipelineFormAt(w: UnionWall, s: number): FormAt {
  */
 export function researchMismatches(b: Building, f: ShellFixture): string[] {
   const rings = storeyRings(f, 0);
-  const walls = unionWallForms(rings, storeyLoops(rings.map(r => r.ring.rect)));
+  const walls = unionWallForms(rings, ringLoops(rings));
   const out: string[] = [];
   for (const w of b.walls) {
     const line = edgeLine(w.a, w.b);

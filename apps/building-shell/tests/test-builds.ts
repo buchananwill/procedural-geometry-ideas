@@ -1,4 +1,5 @@
 // Journal decision 145, N5: the tests' one fixture constructor and one memoised build helper.
+import type {ShellFace} from '../src/faces.ts';
 import {STOREY_HEIGHT_CM, FixtureRing, ShellFixture} from '../src/fixture.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
 
@@ -23,3 +24,6 @@ export function memoBuilds(): MemoBuild {
     return b;
   };
 }
+
+/** A face's kind, plane and area (0.1 cm²): what two builds of one shape share, whatever their triangulation, ids or sources. */
+export const faceSignature = (f: ShellFace): string => `${f.tag.kind}|${f.normal.map(v => v.toFixed(5)).join(',')}|${f.offset.toFixed(3)}|${f.area.toFixed(1)}`;

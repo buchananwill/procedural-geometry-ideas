@@ -177,7 +177,7 @@ export interface ClaimedForms { walls: UnionWall[]; changed: boolean; covered: C
  * Every band is built once: by algorithm B, as one rise carried by the first wall, in order, that overlaps it, or as a
  * covered rise. `changed` says whether any wall changed form, so the caller rebuilds the Building only then.
  */
-export function claimedWalls(rings: StoreyRing[], walls: readonly UnionWall[], b: Building, covered: CoveredBands = coveredBands, clip: BandClip = keepWhole): ClaimedForms {
+export function claimedWalls(rings: StoreyRing[], walls: readonly UnionWall[], b: Building, clip: BandClip = keepWhole, covered: CoveredBands = coveredBands): ClaimedForms {
   const lines: {line: LineId; bands: GableRise[]}[] = [];
   const bandsOf: BandsOfLine = l => {
     let hit = lines.find(x => sameLineId(x.line, l));
@@ -259,7 +259,7 @@ function onBoundary(p: Pt, poly: readonly Pt[]): boolean {
 }
 
 /** Whether `p` lies in a polygon, its boundary included (`closed`) or not. */
-const inPoly = (p: Pt, poly: readonly Pt[], closed: boolean): boolean => (onBoundary(p, poly) ? closed : pointInPoly(p, [...poly]));
+export const inPoly = (p: Pt, poly: readonly Pt[], closed: boolean): boolean => (onBoundary(p, poly) ? closed : pointInPoly(p, [...poly]));
 
 /** The parameters `t` at which the line `o + t n` meets a polygon's boundary: every crossing and every vertex on it. */
 function lineCuts(o: Pt, n: Pt, poly: readonly Pt[]): number[] {
@@ -288,7 +288,7 @@ const insideIsland = (comp: Comp, p: Pt): boolean => inPoly(p, comp.outer, false
  * the finished building (`built`, `SlopeInBuilding`, journal decision 231), and whether a gable of its wall stands over
  * the walk line in its place (`replaced`, `GableOverWalk`, journal decision 243, rule 1).
  */
-export interface FacePoly { plane: number; poly: Pt[]; built: boolean; replaced: boolean }
+interface FacePoly { plane: number; poly: Pt[]; built: boolean; replaced: boolean }
 
 /** A face whose slope is on the walk: built (journal decision 231), and not replaced over the walk line (decision 243). */
 const onWalk = (f: FacePoly): boolean => f.built && !f.replaced;
@@ -344,7 +344,7 @@ function hipSurface(faces: readonly FacePoly[]): Surface {
 }
 
 /** A piece's region in plan: its band from its wall to its far reach (as `gablePiece` builds it), within its outline. */
-function pieceRect(b: Building, piece: Piece): Pt[] {
+export function pieceRect(b: Building, piece: Piece): Pt[] {
   const far = Math.min(piece.farDist, bboxReach(b, piece.wall));
   const w = piece.wall;
   return [atAlong(w, piece.bandLo, 0), atAlong(w, piece.bandHi, 0), atAlong(w, piece.bandHi, far), atAlong(w, piece.bandLo, far)];
@@ -359,7 +359,7 @@ function pieceRect(b: Building, piece: Piece): Pt[] {
  * decision 243, rule 1: a face a gable replaces over the walk line (`replaced`) gives no plane where no piece wins; the
  * gable over it is a rise, which is no piece of the roof before rises, and its slope is not on the walk.
  */
-export function builtSurface(b: Building, comp: Comp, faces: readonly FacePoly[], pieces: readonly Piece[]): Surface {
+function builtSurface(b: Building, comp: Comp, faces: readonly FacePoly[], pieces: readonly Piece[]): Surface {
   const hip = hipFace(faces);
   return p => {
     const base = hip(p);
@@ -710,6 +710,12 @@ export const RISE_CAPS: Readonly<Record<RiseCapName, CapPolicy>> = {maxHeight: m
 
 export const inwardOf = (n: WallLine['n']): Pt => ({'+x': {x: 1, y: 0}, '-x': {x: -1, y: 0}, '+y': {x: 0, y: 1}, '-y': {x: 0, y: -1}}[n]);
 
+/** The plan point at `s` along `line`, `d` in from it (toward the side the line's walls face). */
+export const onLineAt = (line: LineId, s: number, d: number): Pt => {
+  const n = inwardOf(line.n);
+  return line.axis === 'y' ? {x: s, y: line.at + n.y * d} : {x: line.at + n.x * d, y: s};
+};
+
 /** The storey walls standing on a line, facing its way. */
 function wallsOnLine(b: Building, line: LineId): Wall[] {
   const n = inwardOf(line.n);
@@ -753,15 +759,14 @@ export const NO_WALL = -1;
  */
 function coveredRiseWall(b: Building, line: LineId, rise: GableRise): Wall {
   const n = inwardOf(line.n), mid = (rise.lo + rise.hi) / 2;
-  const onLine = (s: number, d: number): Pt => (line.axis === 'y' ? {x: s, y: line.at + n.y * d} : {x: line.at + n.x * d, y: s});
-  const comp = b.comps.findIndex(c => insideIsland(c, onLine(mid, WALL_LINE_EPS)));
+  const comp = b.comps.findIndex(c => insideIsland(c, onLineAt(line, mid, WALL_LINE_EPS)));
   if (comp < 0) throw new Error(`no island holds the covered rise [${rise.lo}, ${rise.hi}] on ${line.axis} = ${line.at}`);
   const gap = (w: Wall): number => Math.max(spanOf(w)[0] - rise.hi, rise.lo - spanOf(w)[1], 0);
   const near = wallsOnLine(b, line).filter(w => w.comp === comp).sort((p, q) => gap(p) - gap(q) || spanOf(p)[0] - spanOf(q)[0])[0];
   if (near) return near;
   const dir: Pt = {x: n.y, y: -n.x};
   const forward = dir.x + dir.y > 0;
-  const a = onLine(forward ? rise.lo : rise.hi, 0), c = onLine(forward ? rise.hi : rise.lo, 0);
+  const a = onLineAt(line, forward ? rise.lo : rise.hi, 0), c = onLineAt(line, forward ? rise.hi : rise.lo, 0);
   return {id: NO_WALL, comp, loop: NO_WALL, edge: NO_WALL, a, b: c, dir, n, len: rise.hi - rise.lo, tan: tanDeg(rise.deg), form: 'hip', dead: false, plane: NO_WALL};
 }
 

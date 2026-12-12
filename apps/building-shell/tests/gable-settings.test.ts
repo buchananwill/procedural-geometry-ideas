@@ -16,7 +16,7 @@ import {FACING_READINGS, WIRE_FACINGS, readInput, runSettings, writeInput} from 
 import type {BuildingShellInputV1} from '../src/wire/input-types.ts';
 import {RISE_ORACLE_TOL_CM, intervalTop, riseOracle} from './rise-oracle.ts';
 import {invariantViolations} from './shell-invariants.ts';
-import {memoBuilds, shellFixture} from './test-builds.ts';
+import {faceSignature, memoBuilds, shellFixture} from './test-builds.ts';
 
 const build = memoBuilds();
 const t = (deg: number): number => Math.tan((deg * Math.PI) / 180);
@@ -280,7 +280,7 @@ const shellKey = (b: ShellBuild): string => JSON.stringify([
 
 /** A shell's structure, triangulation aside: faces by kind, plane and area (0.1 cm²), Edge kinds, Cells and their sources. */
 const shellShape = (b: ShellBuild): string => JSON.stringify({
-  faces: b.shell.faces.map(f => `${f.tag.kind}|${f.normal.map(v => v.toFixed(5)).join(',')}|${f.offset.toFixed(3)}|${f.area.toFixed(1)}`).sort(),
+  faces: b.shell.faces.map(faceSignature).sort(),
   edges: b.shell.edges.map(e => e.kind).sort(), cells: b.shell.cells.map(c => `${b.shell.faces[c.face].tag.kind}|${c.whole}|${JSON.stringify(c.source)}`).sort(),
 });
 

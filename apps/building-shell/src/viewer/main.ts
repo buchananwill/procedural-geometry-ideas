@@ -575,9 +575,8 @@ function renderPanel(): void {
     draft: d,
     refusals: d && !d.validation.ok ? explainRefusals(d.validation.errors, d.fixture) : [],
     pipelineMessage: showingDraft ? pipelineMessage : null,
-    // Journal decisions 261 and 262: the Rings the draft's own build dropped, read from its report.
-    dropped: d && build && builtFixture === d.fixture ? build.shell.report.droppedRings : null,
-    swallowed: d && build && builtFixture === d.fixture ? build.shell.report.swallowed : null,
+    // The report of the draft's own build, whose warnings the panel shows.
+    report: d && build && builtFixture === d.fixture ? build.shell.report : null,
     held: showingDraft ? held : null,
     notice,
     link,

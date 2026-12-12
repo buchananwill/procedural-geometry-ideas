@@ -31,7 +31,7 @@ import {RING_SIDES, storeysOf} from '../fixture.ts';
 import {SHELL_TOLERANCE_CM} from '../constants.ts';
 import {plateRings} from '../cover.ts';
 import {PlanRefusal} from '../errors.ts';
-import {DEFAULT_RISE_FACING, WallExtents, ringSideLines, storeyLoops, unionWallExtents, unionWallForms} from '../ring-forms.ts';
+import {DEFAULT_RISE_FACING, WallExtents, ringLoops, ringSideLines, unionWallExtents, unionWallForms} from '../ring-forms.ts';
 import type {Rect} from '../roof/model.ts';
 import {snapCm} from '../weld.ts';
 import {
@@ -484,7 +484,7 @@ export function noneWinnerRefusals(f: ShellFixture, nones: NoneSide[]): string[]
     const rings = plateRings(probe, storey);
     let walls: WallExtents[];
     try {
-      const loops = storeyLoops(rings.map(r => r.ring.rect));
+      const loops = ringLoops(rings);
       unionWallForms(rings, loops);
       walls = unionWallExtents(rings, loops);
     } catch (e) {

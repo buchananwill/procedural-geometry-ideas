@@ -1,27 +1,28 @@
 // Covered-storey roofs, unit U1 (`building-shell-covered-storey-roofs-decisions.md`): the plate outline and the drops.
 // Decisions 1 to 16 and 20, `ShellReport.swallowed`, and tests 37, 38, 39 (without its cricket clauses), the first clause
 // of 42, and 46.
-import {describe, expect, it} from 'vitest';
+import {beforeAll, describe, expect, it} from 'vitest';
 import {coverClip, keptRoofHeight, plateRings, wallTopCover, withDrops} from '../src/cover.ts';
 import {
-  COVERED_STOREY_FIXTURES, TOWER_STOREY_COUNTS, ShellFixture, fixtureByName, storeyRings, towerThroughPlate,
+  COVERED_STOREY_FIXTURES, TOWER_STOREY_COUNTS, ShellFixture, fixtureByName, named, storeyRings, towerThroughPlate,
 } from '../src/fixture.ts';
+import {Wasm, getManifold} from '../src/manifold.ts';
 import {RISE_CAP_NAMES} from '../src/rise.ts';
-import {GableRise, claimedBands} from '../src/ring-forms.ts';
+import {GableRise, claimedBands, tanDeg} from '../src/ring-forms.ts';
 import {Pt, Wall, buildFromRects} from '../src/roof/model.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import {swallowedWarning} from '../src/shell.ts';
 import {StoreyPlan, planBuilding, planStorey} from '../src/storey.ts';
-import {memoBuilds} from './test-builds.ts';
+import {sourceLabel} from '../src/viewer/readout.ts';
+import {faceSignature, memoBuilds} from './test-builds.ts';
 import {topHeight} from './top-surface.ts';
 
 const build = memoBuilds();
 
-const covered = (name: string): ShellFixture => {
-  const f = COVERED_STOREY_FIXTURES.find(x => x.name === name);
-  if (!f) throw new Error(`no covered-storey fixture ${name}`);
-  return f;
-};
+let wasm: Wasm;
+beforeAll(async () => { wasm = await getManifold(); });
+
+const covered = (name: string): ShellFixture => named(COVERED_STOREY_FIXTURES, name, 'COVERED_STOREY_FIXTURES');
 
 /** The wall of a plan's roof Building on `axis = at` whose inward normal has the sign `inward`. */
 function wallOn(plan: StoreyPlan, axis: 'x' | 'y', at: number, inward: -1 | 1): Wall {
@@ -32,9 +33,8 @@ function wallOn(plan: StoreyPlan, axis: 'x' | 'y', at: number, inward: -1 | 1): 
   return w;
 }
 
-/** A shell's faces by kind, storey, wall, plane id, plane and area (0.1 cm²), without ids, sources or parts. */
-const faceList = (b: ShellBuild): string[] => b.shell.faces.map(f =>
-  [f.tag.kind, f.tag.storey, f.tag.wall, f.tag.plane, f.normal.map(v => v.toFixed(5)).join(','), f.offset.toFixed(3), f.area.toFixed(1)].join('|')).sort();
+/** A shell's faces by identity (storey, wall, plane id), kind, plane and area, without ids, sources or parts. */
+const faceList = (b: ShellBuild): string[] => b.shell.faces.map(f => `${f.tag.storey}|${f.tag.wall}|${f.tag.plane}|${faceSignature(f)}`).sort();
 
 /** A shell's Edges by kind and ends (0.01 cm), each end pair in order. */
 const edgeList = (b: ShellBuild): string[] => b.shell.edges.map(e => {
@@ -48,6 +48,9 @@ const sameShell = (a: ShellBuild, b: ShellBuild): void => {
   expect(a.shell.cells.length).toBe(b.shell.cells.length);
   expect(a.shell.report).toEqual(b.shell.report);
 };
+
+/** The `drops` of every plan `withDrops` decides, in the order the plans were given. */
+const dropsOf = (plans: StoreyPlan[]): StoreyPlan['drops'][] => withDrops(wasm, plans).map(p => p.drops);
 
 describe('decision 1 and 5: a storey\'s plate Rings', () => {
   it('a Ring over several storeys is a plate Ring of its top storey only', () => {
@@ -84,6 +87,37 @@ describe('decision 1 and 5: a storey\'s plate Rings', () => {
   it('a top storey is solved over every Ring standing on it (decision 8)', () => {
     const f = towerThroughPlate(4);
     expect(plateRings(f, 3).map(r => r.index)).toEqual(storeyRings(f, 3).map(r => r.index));
+  });
+});
+
+describe('decisions 2 to 4: the roof outline and the wall outline differ', () => {
+  const f = covered('OneStoreyBesideTwo');
+
+  it('a storey whose wall outline holds two islands and its roof outline one builds a prism for each and one roof', async () => {
+    const plan = planStorey(f, 0);
+    expect([plan.wallBuilding.comps.length, plan.building.comps.length]).toEqual([2, 1]);
+    const b = await build(f);
+    expect(b.union.parts.filter(p => p.storey === 0).map(p => p.kind)).toEqual(['wallPrism', 'hip', 'wallPrism']);
+    expect(b.union.closed).toBe(true);
+    expect(b.shell.report.survivingInternal).toBe(0);
+    expect(b.shell.report.conflicts).toEqual([]);
+  });
+
+  it('the readout looks a Wall face up in the wall outline, and a Gable or Cheek face in the roof outline', async () => {
+    const b = await build(f);
+    // Wall 7 is the second island's W wall: the roof outline has four walls, ids 0 to 3, so only the wall outline holds it.
+    const wall = b.shell.faces.find(face => face.tag.kind === 'Wall' && face.tag.storey === 0 && face.tag.wall === 7);
+    if (!wall) throw new Error('no Wall face on wall 7');
+    expect(sourceLabel(b, wall.tag)).toBe('wall 7 (x=2000 y[0,1000])');
+    const roofTag = {...wall.tag, kind: 'Gable' as const};
+    expect(sourceLabel(b, roofTag)).toBe('wall 7');
+  });
+
+  it('a hole wall of the roof outline that no wall of the wall outline holds builds, closed, with no Internal face showing', async () => {
+    const b = await build(covered('CourtyardBesideTower'));
+    expect(b.union.closed).toBe(true);
+    expect(b.shell.report.survivingInternal).toBe(0);
+    expect(b.shell.report.conflicts).toEqual([]);
   });
 });
 
@@ -150,6 +184,17 @@ describe('decisions 14 and 15: claimed bands are clipped to the stretches that a
     expect(wide.map(r => [r.lo, r.hi])).toEqual([[0, 1000]]);
     expect(coverClip(f, 0)(line, wide).map(r => [r.lo, r.hi])).toEqual([[0, 1000]]);
   });
+
+  it('bands that no longer tile the span are rises, not an algorithm B gable, and a clipped end takes the rise\'s own pitch (decision 15)', () => {
+    const plan = planStorey(fixtureByName('NarrowUpperStorey'), 0);
+    const rises = plan.rises ?? [];
+    expect(plan.roof.pieces).toEqual([]);
+    expect(rises.map(r => [r.rise.lo, r.rise.hi])).toEqual([[0, 200], [400, 600]]);
+    // Each rise has one rake from its clipped end, at its own pitch; its other end is the convex corner, which takes the end wall's plane.
+    const rakes = rises.flatMap(r => r.piece.planes.map(id => plan.building.planes[id]).filter(pl => pl.label.startsWith('rake')));
+    expect(rakes.map(pl => pl.label)).toEqual(['rake from 200 on y=0 x[0,600]', 'rake from 400 on y=0 x[0,600]']);
+    for (const pl of rakes) expect(Math.abs(pl.gx)).toBeCloseTo(tanDeg(60), 9);
+  });
 });
 
 describe('decision 20: the wall-top cap is deleted', () => {
@@ -159,18 +204,17 @@ describe('decision 20: the wall-top cap is deleted', () => {
 });
 
 describe('decisions 9 to 12: islands that build no roof', () => {
+  const small = planBuilding('covered', 0, 0, 250, buildFromRects([[0, 0, 400, 400]], []));
+  const whole = planBuilding('covered', 1, 250, 500, buildFromRects([[0, 0, 500, 500]], []));
+  const half = planBuilding('covered', 1, 250, 500, buildFromRects([[0, 0, 200, 400]], []));
+
   it('an island storey n + 1\'s plan wholly holds is covered; one it holds in part is kept', () => {
-    const small = planBuilding('covered', 0, 0, 250, buildFromRects([[0, 0, 400, 400]], []));
-    const whole = planBuilding('covered', 1, 250, 500, buildFromRects([[0, 0, 500, 500]], []));
-    const half = planBuilding('covered', 1, 250, 500, buildFromRects([[0, 0, 200, 400]], []));
-    expect(withDrops([small, whole]).map(p => p.drops)).toEqual([['covered'], ['kept']]);
-    expect(withDrops([small, half]).map(p => p.drops)).toEqual([['kept'], ['kept']]);
+    expect(dropsOf([small, whole])).toEqual([['covered'], ['kept']]);
+    expect(dropsOf([small, half])).toEqual([['kept'], ['kept']]);
   });
 
   it('decides the drops without changing the plans it is given', () => {
-    const small = planBuilding('covered', 0, 0, 250, buildFromRects([[0, 0, 400, 400]], []));
-    const whole = planBuilding('covered', 1, 250, 500, buildFromRects([[0, 0, 500, 500]], []));
-    const [decided] = withDrops([small, whole]);
+    const [decided] = withDrops(wasm, [small, whole]);
     expect(decided).not.toBe(small);
     expect(small.drops).toEqual(['kept']);
   });
@@ -178,32 +222,41 @@ describe('decisions 9 to 12: islands that build no roof', () => {
   it('a plate under a frame of Rings with an open well keeps its roof, whatever the wall tops', () => {
     const base = planBuilding('frame', 0, 0, 250, buildFromRects([[0, 0, 1000, 1000]], []));
     const frame = planBuilding('frame', 1, 250, 500, buildFromRects([[0, 0, 1000, 300], [0, 700, 1000, 1000], [0, 300, 300, 700], [700, 300, 1000, 700]], []));
-    expect(withDrops([base, frame]).map(p => p.drops)).toEqual([['kept'], ['kept']]);
+    expect(dropsOf([base, frame])).toEqual([['kept'], ['kept']]);
   });
 
-  it('a tower wholly under the storey below\'s roof is swallowed, and builds no roof part', async () => {
+  it('a tower wholly under the storey below\'s roof is swallowed, whatever order the plans come in', () => {
     const f = covered('SwallowedTower');
-    expect(withDrops([0, 1].map(n => planStorey(f, n))).map(p => p.drops)).toEqual([['kept'], ['swallowed']]);
-    const b = await build(f);
-    expect(b.shell.report.swallowed).toEqual([{storey: 1, island: 0}]);
-    expect(b.union.parts.filter(p => p.storey === 1).map(p => p.kind)).toEqual(['wallPrism']);
-    expect(b.shell.faces.filter(face => face.tag.storey === 1)).toEqual([]);
-    expect(b.union.closed).toBe(true);
-    expect(b.shell.report.survivingInternal).toBe(0);
+    const [base, tower] = [0, 1].map(n => planStorey(f, n));
+    expect(dropsOf([base, tower])).toEqual([['kept'], ['swallowed']]);
+    expect(dropsOf([tower, base])).toEqual([['swallowed'], ['kept']]);
   });
 
   it('a tower the lower roof stands level with, or under, is kept', () => {
     // The pyramid of storey 0 stands 250 + 350 = 600 cm over the tower's corners, level with a plate at 600 and under one above it.
     const base = planBuilding('level', 0, 0, 250, buildFromRects([[0, 0, 1000, 1000]], [], 1));
     const tower = (plate: number): StoreyPlan => planBuilding('level', 1, plate - 250, plate, buildFromRects([[350, 350, 650, 650]], []));
-    expect(withDrops([base, tower(500)]).map(p => p.drops)).toEqual([['kept'], ['swallowed']]);
-    expect(withDrops([base, tower(600)]).map(p => p.drops)).toEqual([['kept'], ['kept']]);
-    expect(withDrops([base, tower(700)]).map(p => p.drops)).toEqual([['kept'], ['kept']]);
+    expect(dropsOf([base, tower(500)])).toEqual([['kept'], ['swallowed']]);
+    expect(dropsOf([base, tower(600)])).toEqual([['kept'], ['kept']]);
+    expect(dropsOf([base, tower(700)])).toEqual([['kept'], ['kept']]);
   });
 
-  it('a swallowed lower roof swallows nothing: the roof it would stand under is dropped', () => {
-    const swallowed = {...planBuilding('dropped', 0, 0, 250, buildFromRects([[0, 0, 1000, 1000]], [], 1)), drops: ['swallowed' as const]};
-    expect(keptRoofHeight(swallowed, {x: 500, y: 500})).toBeUndefined();
+  it('an island is swallowed where the storey above holds the part of it the lower roof does not stand over', () => {
+    // The 600 cm island's outer 50 cm lies outside the pyramid's 500 cm contour. A frame of storey 2 holds exactly that strip.
+    const base = planBuilding('strip', 0, 0, 250, buildFromRects([[0, 0, 1000, 1000]], [], 1));
+    const island = planBuilding('strip', 1, 250, 500, buildFromRects([[200, 200, 800, 800]], []));
+    const frame = planBuilding('strip', 2, 500, 750, buildFromRects([[200, 200, 800, 260], [200, 740, 800, 800], [200, 260, 260, 740], [740, 260, 800, 740]], []));
+    expect(dropsOf([base, island])).toEqual([['kept'], ['kept']]);
+    expect(dropsOf([base, island, frame])).toEqual([['kept'], ['swallowed'], ['kept']]);
+  });
+
+  it('a storey over a roof that is itself dropped is not swallowed by it (decision 12)', () => {
+    // Storey 1's 60 degree roof stands over storey 2's island, and storey 0's roof does not; storey 1 is swallowed by storey 0, so it swallows nothing.
+    const base = planBuilding('stack', 0, 0, 250, buildFromRects([[0, 0, 1000, 1000]], [], 1));
+    const middle = planBuilding('stack', 1, 250, 500, buildFromRects([[300, 300, 700, 700]], [], tanDeg(60)));
+    const top = planBuilding('stack', 2, 500, 700, buildFromRects([[440, 440, 560, 560]], []));
+    expect(dropsOf([base, middle, top])).toEqual([['kept'], ['swallowed'], ['kept']]);
+    expect(dropsOf([top, middle, base])).toEqual([['kept'], ['swallowed'], ['kept']]);
   });
 
   it('the warning names each swallowed island', () => {
@@ -213,10 +266,10 @@ describe('decisions 9 to 12: islands that build no roof', () => {
       .toBe('island 0 of storey 1, island 1 of storey 2 and island 0 of storey 3 lie under a lower storey\'s roof: they build no roof');
   });
 
-  it('no stacked or split fixture swallows an island', async () => {
-    for (const name of ['StackedGableOneRing', 'StackedGableThreeRings', 'StackedGableOneUnderTwo', 'SplitWingOneRing', 'SplitWingStacked', 'FrontBlock']) {
-      expect((await build(covered(name))).shell.report.swallowed, name).toEqual([]);
-    }
+  it('no stacked, split or beside fixture swallows an island', async () => {
+    const names = COVERED_STOREY_FIXTURES.map(f => f.name).filter(name => name !== 'SwallowedTower');
+    const builds = await Promise.all(names.map(name => build(covered(name))));
+    builds.forEach((b, i) => expect(b.shell.report.swallowed, names[i]).toEqual([]));
   });
 });
 
@@ -239,10 +292,11 @@ describe('decision 10: the kept roof as solved', () => {
     expect(keptRoofHeight(plan, {x: 50, y: 300})).toBeCloseTo(250 + 300 * Math.tan((22.5 * Math.PI) / 180), 6);
   });
 
-  it('reads no island whose roof is dropped', () => {
+  it('reads no island whose roof is dropped, covered or swallowed', () => {
     const plan = planStorey(covered('SwallowedTower'), 0);
     const at: Pt = {x: 500, y: 500};
     expect(keptRoofHeight({...plan, drops: ['covered']}, at)).toBeUndefined();
+    expect(keptRoofHeight({...plan, drops: ['swallowed']}, at)).toBeUndefined();
   });
 });
 
@@ -259,36 +313,32 @@ describe('test 37: the stack', () => {
     const b = await build(covered(name));
     for (const side of [-1, 1]) {
       const gables = b.shell.faces.filter(f => f.tag.kind === 'Gable' && Math.sign(f.normal[0]) === side && Math.abs(f.normal[0]) > 0.99);
-      expect([...new Set(gables.map(f => `${f.tag.storey}|${f.tag.wall}`))].map(k => k.split('|')[0])).toEqual(['2']);
+      expect([...new Set(gables.map(f => `${f.tag.storey}|${f.tag.wall}`))]).toHaveLength(1);
+      expect(gables.map(f => f.tag.storey)).toEqual(gables.map(() => 2));
     }
   });
 });
 
 describe('test 38: the split wing', () => {
   it('builds the same shell with the two-storey Ring whole and split in two', async () => {
-    sameShell(await build(covered('SplitWingOneRing')), await build(covered('SplitWingStacked')));
+    const [whole, split] = await Promise.all([build(covered('SplitWingOneRing')), build(covered('SplitWingStacked'))]);
+    sameShell(whole, split);
   });
 });
 
 describe('test 39: TowerThroughPlate', () => {
   /** Plan points over Ring 0 outside the tower's plan, off every vertex and ridge. */
-  const SAMPLES: [number, number][] = [];
-  for (let x = 13.7; x < 2000; x += 97) for (let y = 11.3; y < 2000; y += 97) if (!(x > 1599 && x < 2201 && y > 1599 && y < 2201)) SAMPLES.push([x, y]);
+  const along = (start: number): number[] => Array.from({length: Math.ceil((2000 - start) / 97)}, (_, i) => start + 97 * i);
+  const SAMPLES: Pt[] = along(13.7).flatMap(x => along(11.3).map(y => ({x, y}))).filter(({x, y}) => !(x > 1599 && x < 2201 && y > 1599 && y < 2201));
 
   const ring0Alone = (f: ShellFixture): ShellFixture => ({...f, name: `${f.name}Ring0Alone`, rings: [f.rings[0]]});
-
-  it('k = 3: the tower and Ring 0 end on storey 2 and share its one solve', () => {
-    const f = towerThroughPlate(3);
-    expect(plateRings(f, 2).map(r => r.index)).toEqual([0, 2]);
-    expect(planStorey(f, 2).building.comps).toHaveLength(1);
-  });
 
   it.each(TOWER_STOREY_COUNTS.filter(k => k !== 3))('k = %i: the top surface over Ring 0 outside the tower equals Ring 0 built alone, to 0.1 cm', async k => {
     const f = towerThroughPlate(k);
     const [full, alone] = await Promise.all([build(f), build(ring0Alone(f))]);
-    const bad = SAMPLES.flatMap(([x, y]) => {
-      const a = topHeight(full.union.mesh, x, y), b = topHeight(alone.union.mesh, x, y);
-      return a === undefined || b === undefined || Math.abs(a - b) > 0.1 ? [`(${x}, ${y}): ${a} against ${b}`] : [];
+    const bad = SAMPLES.flatMap(p => {
+      const a = topHeight(full.union.mesh, p), b = topHeight(alone.union.mesh, p);
+      return a === undefined || b === undefined || Math.abs(a - b) > 0.1 ? [`(${p.x}, ${p.y}): ${a} against ${b}`] : [];
     });
     expect(bad).toEqual([]);
   }, 120_000);
@@ -298,6 +348,9 @@ describe('test 46: the swallowed tower', () => {
   it('names the tower\'s island in `swallowed` and builds no roof part for it', async () => {
     const b = await build(covered('SwallowedTower'));
     expect(b.shell.report.swallowed).toEqual([{storey: 1, island: 0}]);
-    expect(b.union.plans.map(p => p.drops)).toEqual([['kept'], ['swallowed']]);
+    expect(b.union.parts.filter(p => p.storey === 1).map(p => p.kind)).toEqual(['wallPrism']);
+    expect(b.shell.faces.filter(face => face.tag.storey === 1)).toEqual([]);
+    expect(b.union.closed).toBe(true);
+    expect(b.shell.report.survivingInternal).toBe(0);
   });
 });

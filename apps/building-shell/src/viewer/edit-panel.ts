@@ -5,10 +5,10 @@
 // mouse-up loses its click: a field commits on its `change`, which a click elsewhere fires on the way in (decision 10).
 // Only the Ring list grows and shrinks, at its tail, so each row's buttons keep their element and their index.
 import {errorMessage} from '../errors.ts';
-import {RING_FORMS, RING_SIDES, RISE_FACINGS} from '../fixture.ts';
+import {RING_FORMS, RING_SIDES, RISE_FACINGS, topStorey} from '../fixture.ts';
 import type {FixtureRing, RingForm, RingSide, RiseFacing} from '../fixture.ts';
 import {DEFAULT_RISE_FACING} from '../ring-forms.ts';
-import {PlateIslandRef, droppedRingsWarning, swallowedWarning} from '../shell.ts';
+import {ShellReport, droppedRingsWarning, swallowedWarning} from '../shell.ts';
 import type {Draft, DraftAction, FieldName, Refusal} from './draft.ts';
 import {canRedo, canUndo, resolveSides} from './draft.ts';
 import {CAP_TOO_LOW_NOTE, PITCH_STEP_DEG, canHalveStretch, canSplitStretch, capTooLowToBuild, sideLengthCm} from './edit.ts';
@@ -27,15 +27,11 @@ export interface PanelView {
   /** Decision 8: the message of a valid draft the pipeline refused. */
   pipelineMessage: string | null;
   /**
-   * Journal decisions 261 and 262: the Rings the draft's own build dropped from the solve as fully internal, by index, as
-   * its report names them; null when the build on show is not the draft's.
+   * The report of the draft's own build, whose warnings are shown: the Rings dropped from the solve as fully internal
+   * (journal decisions 261 and 262) and the plate islands swallowed under a lower roof (covered-storey roofs decision 11).
+   * Null when the build on show is not the draft's.
    */
-  dropped: readonly number[] | null;
-  /**
-   * Covered-storey roofs decision 11: the plate islands the draft's own build swallowed under a lower roof, as its report
-   * names them; null when the build on show is not the draft's.
-   */
-  swallowed: readonly PlateIslandRef[] | null;
+  report: Pick<ShellReport, 'droppedRings' | 'swallowed'> | null;
   /** Journal decision 198, M2: why a valid draft is not being built (a build that did not finish, a very tall draft), offered with Build; null when it is. */
   held: string | null;
   notice: Notice | null;
@@ -333,7 +329,7 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
     }
     rings.forEach((r, i) => {
       const {row, pick, up, down} = ringRows[i];
-      const top = r.baseStorey + r.storeys - 1;
+      const top = topStorey(r);
       pick.textContent = `${i}: [${r.rect.map(num).join(', ')}] storey ${r.baseStorey}${top > r.baseStorey ? `-${top}` : ''}`;
       row.classList.toggle('sel', d.selected === i);
       mark(row, v.refusals.find(x => x.ring === i));
@@ -495,7 +491,8 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
     pipeline.replaceChildren();
     if (v.pipelineMessage !== null) pipeline.append(el('div', `The pipeline refuses this draft; the last good build is shown dimmed: ${v.pipelineMessage}`, 'bad'));
     // Patched on every render, since the build that names the dropped Rings ends after the draft is shown.
-    const dropped = v.draft ? v.dropped ?? [] : [];
+    const warned = v.draft ? v.report : null;
+    const dropped = warned?.droppedRings ?? [];
     ringRows.forEach((rr, i) => {
       rr.flag.hidden = !dropped.includes(i);
       rr.row.classList.toggle('dropped', dropped.includes(i));
@@ -503,7 +500,7 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
     const warning = droppedRingsWarning(dropped);
     droppedNote.textContent = warning === null ? '' : `${warning}. Move, resize or remove ${dropped.length === 1 ? 'it' : 'them'} to change the building.`;
     droppedNote.hidden = warning === null;
-    const swallowedText = swallowedWarning(v.draft ? v.swallowed ?? [] : []);
+    const swallowedText = swallowedWarning(warned?.swallowed ?? []);
     swallowedNote.textContent = swallowedText ?? '';
     swallowedNote.hidden = swallowedText === null;
     notice.textContent = v.notice?.text ?? '';

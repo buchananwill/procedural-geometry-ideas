@@ -359,6 +359,9 @@ export function storeyLoops(rects: Rect[]): Pt[][] {
   }
 }
 
+/** A storey's union loops over `rings` (`storeyLoops` of their rectangles). */
+export const ringLoops = (rings: readonly StoreyRing[]): Pt[][] => storeyLoops(rings.map(r => r.ring.rect));
+
 /** Spec decision 3: one roof-gable `Sel` over each union wall's span, carrying its form and pitch. */
 export function wallSel(w: UnionWall): Sel {
   const line: Sel = w.axis === 'x' ? {x: w.at} : {y: w.at};

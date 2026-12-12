@@ -19,7 +19,7 @@ import {WIRE_FORMS, readInput, writeInput} from '../src/wire/input-adapter.ts';
 import type {BuildingShellInputV1} from '../src/wire/input-types.ts';
 import {RISE_ORACLE_TOL_CM, intervalTop, riseBreakthrough, riseOracle} from './rise-oracle.ts';
 import {componentGenera, invariantViolations} from './shell-invariants.ts';
-import {memoBuilds, shellFixture} from './test-builds.ts';
+import {faceSignature, memoBuilds, shellFixture} from './test-builds.ts';
 
 const build = memoBuilds();
 const rise = (name: string): ShellFixture => {
@@ -70,7 +70,7 @@ const CHEEKS: Record<string, number> = {OppositeGablesTPartFacing: 1};
 
 /** A shell's structure: faces by kind, plane and area (0.1 cm²), Edge kinds, Cell count. */
 function signature(b: ShellBuild): string {
-  const faces = b.shell.faces.map(f => `${f.tag.kind}|${f.normal.map(v => v.toFixed(5)).join(',')}|${f.offset.toFixed(3)}|${f.area.toFixed(1)}`).sort();
+  const faces = b.shell.faces.map(faceSignature).sort();
   return JSON.stringify({faces, edges: b.shell.edges.map(e => e.kind).sort(), cells: b.shell.cells.length});
 }
 

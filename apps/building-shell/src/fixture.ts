@@ -226,8 +226,10 @@ export const PORT_FIXTURES: ShellFixture[] = (() => {
  * - `FlatTopRise`: a rise with its own `maxHeight` below the main ridge: a flat `Roof` top.
  * - `OverhangCappedRise`: a rise under an overhang two storeys up, which projects past the rise's wall: the floor cap
  *   stands `FLOOR_CAP_GAP_CM` below its floor.
- * - `SetBackCappedRise`: a 75 degree rise under a set-back storey directly above, capped at that storey's wall top.
- * - `BuriedRise`: a rise under a flush upper wall, capped at its wall top and so buried whole.
+ * - `SetBackCappedRise`: a 75 degree rise under a set-back storey directly above. No wall-top cap stands (covered-storey
+ *   roofs decision 20), so the rise rides over the roof.
+ * - `BuriedRise`: a rise under a flush upper wall. The wall top it stands on is covered, so it starts no gable (covered-storey
+ *   roofs decision 14) and the rise is clipped away.
  * - `GableBesideHip` and `GableBesideHipSouthWing`: the user's two drafts of journal F75. Ring 1's S side is gabled
  *   on the line y = 0, whose stretch [0, 600] is Ring 0's hipped S side. Without the wing the wall is mixed and the
  *   gable is a rise over [600, 1200]. The wing buries [0, 600], so the wall is all gable, and algorithm B's piece would
@@ -374,6 +376,11 @@ export const TOWER_STOREY_COUNTS: readonly number[] = [1, 2, 3, 4, 5, 6];
  *   `[0, 0, 1000, 400]` hipped at 30, whose S wall stands on storey 0's S wall top and covers it.
  * - `SwallowedTower` (test 46): storey 0 `[0, 0, 1000, 1000]` at 45, with a one-storey tower `[350, 350, 650, 650]` at 45 on
  *   it, wholly under storey 0's roof.
+ * - `CourtyardBesideTower`: the four `COURTYARD_RECTS` Rings on storey 0 at 30, and a two-storey tower `[1000, 300, 1300, 700]`
+ *   abutting the frame's E side. The tower passes through storey 0, so the frame's outer E wall is no wall of the storey's
+ *   wall outline over the tower's stretch (decision 4).
+ * - `OneStoreyBesideTwo`: a one-storey 1000 cm Ring and a two-storey one beside it. Storey 0's wall outline holds two
+ *   islands and its roof outline one (decisions 2 and 3).
  */
 export const COVERED_STOREY_FIXTURES: readonly ShellFixture[] = (() => {
   const square: Rect = [0, 0, 1000, 1000];
@@ -387,6 +394,8 @@ export const COVERED_STOREY_FIXTURES: readonly ShellFixture[] = (() => {
     fixture('SplitWingStacked', [ring(square, 0, 1, 30), ring(square, 1, 1, 30), wing]),
     fixture('FrontBlock', [ring(square, 0, 1, 30, {S: gable}), ring([0, 0, 1000, 400], 1, 1, 30)]),
     fixture('SwallowedTower', [ring(square, 0, 1, 45), ring([350, 350, 650, 650], 1, 1, 45)]),
+    fixture('CourtyardBesideTower', [...COURTYARD_RECTS.map(r => ring(r, 0, 1, 30)), ring([1000, 300, 1300, 700], 0, 2, 30)]),
+    fixture('OneStoreyBesideTwo', [ring(square, 0, 1, 30), ring([2000, 0, 3000, 1000], 0, 2, 30)]),
   ];
 })();
 
@@ -508,6 +517,13 @@ export function holedFixture(name: string): ShellFixture {
   return f;
 }
 
+/** The one fixture of `fs` named `name`, or a throw naming `from`, the roster or generator that should have drawn it. */
+export function named(fs: readonly ShellFixture[], name: string, from: string): ShellFixture {
+  const f = fs.find(x => x.name === name);
+  if (!f) throw new Error(`${from} draws no fixture named ${name}`);
+  return f;
+}
+
 /** Every named fixture the export writes and `fixtureByName` finds: the roster, the conflict pairs and the port's. */
 export const EXPORTED_FIXTURES: readonly ShellFixture[] = [...SHELL_FIXTURES, ...RING_CONFLICT_FIXTURES, ...PORT_FIXTURES];
 
@@ -519,6 +535,9 @@ export function fixtureByName(name: string): ShellFixture {
 
 /** Whether Ring `r` stands on storey `n`: `baseStorey <= n < baseStorey + storeys` (spec decision 2). */
 const standsOn = (r: FixtureRing, n: number): boolean => r.baseStorey <= n && n < r.baseStorey + r.storeys;
+
+/** The highest storey Ring `r` stands on: its top storey. */
+export const topStorey = (r: FixtureRing): number => r.baseStorey + r.storeys - 1;
 
 /**
  * Whether the closed rectangle `r` lies within the union of the closed rectangles `cover`, exactly. Every corner of

@@ -279,7 +279,7 @@ export function unionRawParts(wasm: Wasm, label: string, plans: StoreyPlan[], pa
 export function unionPlans(wasm: Wasm, label: string, plans: StoreyPlan[]): ShellUnion {
   const tags = makeShellTags();
   const ctx: PartContext = makePartContext(wasm, tags);
-  const decided = withDrops(plans);
+  const decided = withDrops(wasm, plans);
   for (const plan of decided) buildStoreyParts(ctx, plan);
   return unionRawParts(wasm, label, decided, ctx.parts, tags);
 }
