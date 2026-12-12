@@ -391,6 +391,8 @@ session 3's own.
   - The seven tucks (six `TUCKS_GONE_WITH_THE_CUT` split courtyards and `s2h250/SplitCourt8`'s twin) and draft 10's new
     tuck break prediction 49, and go to an Opus diagnosis first. Draft 10's lead: its N gable on the abutted stretch x
     500 to 1000 lies back to back with ring 3's S wall on y = 2000, a coplanar contact the merged outline never made.
+  - **AMENDED by finding BSA.F129:** Its lead for draft 10, that the merged outline never made the contact, was wrong:
+    the contact existed, held by the hip solid.
 - **383. The user, 2026-12-12: A new tuck is explained and labelled, and prevented only where prevention is cheaper than
   labelling** (the user, 2026-12-12: "a failed prediction doesn't mean a failed outcome. It means something extra must
   be explained and potentially mitigated"; "if it's even cheaper to just label it, then ignore it, we should do that
@@ -400,6 +402,10 @@ session 3's own.
   - Prediction 49 is amended: no fixture gains an unexplained tuck. Each new tuck's mechanism is recorded in
     `ISSUE-building-shell-union-tuck.md`, and its test of the correct result stays red under that note.
   - The diagnosis BSA.D382 dispatched is narrowed to explanation; a fix is taken only if it is cheaper than labelling.
+- **384. The new tucks are accepted as labelled artefacts under BSA.D383, their mechanism (BSA.F129) recorded in
+  `ISSUE-building-shell-union-tuck.md`.** No prevention is cheaper than the labelling that already covers all 97 builds;
+  the eight named tests of the correct result stay red under the note. The rise from 4 to 97 tucked split-court builds
+  is stated in the note, so the Cell-free unit and MCF read it as a known cost.
 
 ## Findings
 
@@ -446,3 +452,16 @@ session 3's own.
   re-run by the lead) Whether draft 10 tucked before this spec is unmeasured. With the wall-top cap restored and
   BSA.D375 built, the golden set moves only `TallerUpper` and `SetBackCappedRise` back to their `513b6c5` visible
   shells; `swallowed` is empty on all 107 fixtures that build.
+- **F129. Every new tuck lies where a storey's gable piece faces a passing Ring's upper wall prism back to back, a
+  contact U1 leaves bare.** (an Opus diagnosis at cc63170 against 513b6c5, 2026-12-12; probes in the session scratchpad,
+  tucks/; not re-run by the lead) The contact existed at `513b6c5` on the same planes with the same overlaps (draft 10's
+  at 122,779.1 cm² in both), but there the storey's hip solid held 50 to 75% of it on both sides; spec decision 2 ends
+  the hip solid at the wall line, so no third part holds it now.
+  - On 2,421 split-court builds (seeds 1 to 13, 250, 263 and 300 cm, with their one-pitch twins): at the head 1,492 such
+    contacts, all bare, 111 tucked, in 97 builds; at `513b6c5` 1,470 contacts, 27 bare, 4 tucked, in 4 builds. Every
+    Tuck face in both trees lies on this contact kind; Gable/Gable, Cheek/Gable and Wall/Wall contacts never tuck.
+  - Whether a bare contact tucks depends on parts away from it (dropping draft 10's storey-1 wall prism, hip solid or
+    the storey-2 tower removes its tuck), as BSA.F87 found. Which of two bare contacts tucks is Manifold's choice:
+    `s2h250/SplitCourt8` and its twin have the same bare contacts and tuck on different ones.
+  - No prevention is clearly cheap: embedding, trimming or pushing a part each adds faces to tag and moves the contact
+    to the upper plate, a known tuck site; burying it again would change decision 2's outline.
