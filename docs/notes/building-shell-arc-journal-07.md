@@ -418,6 +418,11 @@ session 3's own.
     comment does not answer a shape finding.
   - `src/viewer/catalogue-facts.ts` stays stale until the user allows its regeneration, which the permission classifier
     refused to a delegate; it is not the reviser's to work around.
+- **386. U1's second review cycle is closed: every finding is fixed or rebutted, and the one rebuttal is upheld.** Shape
+  F8 asked to delete `keptRoofHeight` as having no production caller; BSA.D385 keeps it as the surface U2's cut
+  condition reads, and it now reads the same island-clipped patches as the swallow region. `0206358` goes to the
+  verifier, against the baseline of `513b6c5` (9,886 passed, 1 red by design) with twelve reds expected: the eight tuck
+  tests of BSA.D384, the three `viewer-facts` tests over the stale generated table (BSA.D385), and `uniform-1-129`.
 
 ## Findings
 
