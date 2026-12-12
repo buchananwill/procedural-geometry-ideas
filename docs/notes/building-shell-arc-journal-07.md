@@ -288,6 +288,16 @@ session 3's own.
     anywhere, so a refusal does not vanish because a Ring is covered.
   - Interpretations 1 to 4, 6, 7 and 9 to 11, and the `noneWinnerRefusals` move, are accepted. That `'covered'` is
     unreachable through Rings is noted for U4's spec amendments.
+- **373. U1's review is ruled: 43 findings over two reports, every confirmed one accepted, and the three unconfirmed
+  ruled.**
+  - Safety F1, upheld: the swallow test must be exact, not sampled. The kept lower roofs are planar faces, so the region
+    where any of them stands at or above the plate is a union of clipped polygons, and the island is swallowed where
+    that union, with storey n + 1's plan, holds its whole plate (Manifold `CrossSection` booleans). This also retires
+    the shape review's F1, the surface rebuilt per sample point.
+  - Safety F2, upheld: a reachable input must not throw a plain `Error`. A holed hip solid's side takes the id of the
+    wall-prism wall that contains it on the same line, facing the same way. A side no wall-prism wall contains lies
+    inside the storey's walls, and is tagged Internal, so `survivingInternal` counts any that shows.
+  - Safety F9, ruled out: the viewer's display of `swallowed` is BSA.D371's decision, not the implementer's addition.
 
 ## Findings
 
