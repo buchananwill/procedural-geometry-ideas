@@ -379,6 +379,18 @@ session 3's own.
   this arc merges** (the user, 2026-12-12: "Yes, but that will be a follow up WU unless it's very cheap to do here"). It
   is not cheap here: every golden file, the viewer, `cells.ts` and its tests change. MCF's C++ stops reading Cells
   either way (BSA.D379).
+- **382. U1's classification is ruled: conflict sets are facts, BridgeOverBlock's changes are facts, and the tucks are
+  regressions to diagnose before any fix.**
+  - The nine conflict pins re-measured in place are upheld: a Wall-over-Gable conflict is the re-tag's correct answer
+    (BSA.F69), and prediction 49's defect list does not hold conflicts.
+  - BridgeOverBlock's ten changed pins and its three "regressions" (`@45/7r`, `@60/7r`, `@75/7r`) are facts, not
+    defects: the block is solved without the towers that pass through it (spec decisions 1 and 2, prediction 68), so its
+    hip rises into the tunnel and meets the bridge's floor, the `SoffitJunction` geometry BSA.F52 measured and BSA.D153
+    named. They are re-pinned as facts, and `ISSUE-building-shell-bridge-over-block-roster-pitches.md` is withdrawn. The
+    bridge is an overhang above a gap, so it cuts nothing (spec decision 24).
+  - The seven tucks (six `TUCKS_GONE_WITH_THE_CUT` split courtyards and `s2h250/SplitCourt8`'s twin) and draft 10's new
+    tuck break prediction 49, and go to an Opus diagnosis first. Draft 10's lead: its N gable on the abutted stretch x
+    500 to 1000 lies back to back with ring 3's S wall on y = 2000, a coplanar contact the merged outline never made.
 
 ## Findings
 
