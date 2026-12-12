@@ -201,15 +201,13 @@ function renderReport(b: ShellBuild): void {
   item('partialCells', String(r.partialCells));
   item('newEdgeKinds', r.newEdgeKinds);
   item('newConventions', r.newConventions);
-  // Journal decisions 261 and 262: the warning that fully internal Rings were dropped from the solve, each named.
-  const dropped = droppedRingsWarning(r.droppedRings);
-  item(`droppedRings (${r.droppedRings.length})`, dropped ?? 'none', dropped !== null);
-  // Covered-storey roofs decision 11: the warning that plate islands lie under a lower storey's roof, each named.
-  const swallowed = swallowedWarning(r.swallowed);
-  item(`swallowed (${r.swallowed.length})`, swallowed ?? 'none', swallowed !== null);
-  // Covered-storey roofs decision 25: the warning that pieces of a roof are cut off above the storeys over it, each named.
-  const stranded = strandedWarning(r.stranded);
-  item(`stranded (${r.stranded.length})`, stranded ?? 'none', stranded !== null);
+  // A warning of the build, each named: `none` where it has no text.
+  const warned = (name: string, count: number, text: string | null): void => item(`${name} (${count})`, text ?? 'none', text !== null);
+  // Journal decisions 261 and 262: fully internal Rings dropped from the solve. Covered-storey roofs decision 11: plate islands
+  // under a lower storey's roof. Decision 25: pieces of a roof cut off above the storeys over it.
+  warned('droppedRings', r.droppedRings.length, droppedRingsWarning(r.droppedRings));
+  warned('swallowed', r.swallowed.length, swallowedWarning(r.swallowed));
+  warned('stranded', r.stranded.length, strandedWarning(r.stranded));
   box.append(dl);
   const details = el('details');
   details.append(el('summary', 'ShellReport as JSON'));

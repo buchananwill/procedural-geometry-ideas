@@ -23,9 +23,10 @@ import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {RiseFacing, RiseLimit, ShellFixture, StoreyRing, storeyRings, storeysOf} from './fixture.ts';
 import {GableRise, LineId, UnionWall, WallLine, claimedBands, ringSideLines, tanDeg} from './ring-forms.ts';
 import {sortedUnique} from './numbers.ts';
-import {WALK_EPS, lineCuts, planeCrossings} from './profile.ts';
+import {WALK_EPS, lineCuts, pointAlong, stretchesAlong} from './profile.ts';
 import type {Piece} from './roof/algoB.ts';
-import {Building, Comp, Plane, Pt, Wall, compLoops, dot, planeAt, pointInPoly, sub, wallLabel} from './roof/model.ts';
+import {inPoly, insideIsland, onBoundary} from './plan-region.ts';
+import {Building, Comp, Plane, Pt, Wall, compLoops, dot, planeAt, sub, wallLabel} from './roof/model.ts';
 import {WALL_LINE_EPS, alongX, atAlong, bboxReach, endWall, extentOf, farWall, holdsSpan, spanOf} from './roof/wall-line.ts';
 import type {StoreyPlan} from './storey.ts';
 
@@ -247,30 +248,6 @@ function planeBook(b: Building): PlaneBook {
 /** One surface the walk reads: at a plan point, the plane of the face standing there, or undefined where none does. */
 type Surface = (p: Pt) => number | undefined;
 
-/** Whether `p` lies within `WALK_EPS` of a polygon's boundary. */
-function onBoundary(p: Pt, poly: readonly Pt[]): boolean {
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i], c = poly[(i + 1) % poly.length];
-    const dx = c.x - a.x, dy = c.y - a.y, L2 = dx * dx + dy * dy;
-    const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2)) : 0;
-    if (Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y) <= WALK_EPS) return true;
-  }
-  return false;
-}
-
-/** Whether `p` lies in a polygon, its boundary included (`closed`) or not. */
-export const inPoly = (p: Pt, poly: readonly Pt[], closed: boolean): boolean => (onBoundary(p, poly) ? closed : pointInPoly(p, [...poly]));
-
-/**
- * Whether `p` lies in the region the loops hold: inside the outer loop (the first) and outside every hole (the rest).
- * Strictly, off every loop; `closed`, the outer loop included and the holes' loops not.
- */
-export const insideLoops = (loops: readonly (readonly Pt[])[], p: Pt, closed = false): boolean =>
-  inPoly(p, loops[0], closed) && !loops.slice(1).some(h => inPoly(p, h, !closed));
-
-/** Whether `p` lies in an island's true footprint (`insideLoops` of its loops). */
-export const insideIsland = (comp: Comp, p: Pt, closed = false): boolean => insideLoops(compLoops(comp), p, closed);
-
 /**
  * The skeleton's faces of one island: their planes and polygons, the walk's hip roof, whether each face's slope is in
  * the finished building (`built`, `SlopeInBuilding`, journal decision 231), and whether a gable of its wall stands over
@@ -368,17 +345,11 @@ export function builtSurface(b: Building, comp: Comp, faces: readonly FacePoly[]
  * 243, rule 2: the rise ends at a wall whose gable stands over its walk line); undefined when there is none.
  */
 function walk(b: Building, comp: Comp, o: Pt, n: Pt, polys: readonly (readonly Pt[])[], planes: readonly number[], surface: Surface, end?: number): number | undefined {
-  const cuts = new Set<number>([0]);
-  if (end !== undefined) cuts.add(end);
-  for (const poly of polys) for (const t of lineCuts(o, n, poly)) if (t > 0) cuts.add(t);
+  // Without an `end`, the line runs as far as the footprint's farthest corner: past it, no stretch is inside.
+  const length = end ?? Math.max(...comp.outer.map(v => Math.hypot(v.x - o.x, v.y - o.y))) + 1;
   // Where two planes are equal along the line, the surface may change from one to the other.
-  for (const t of planeCrossings([...new Set(planes)].map(id => b.planes[id]), o, n)) cuts.add(t);
-  const ts = sortedUnique(cuts);
-  for (let k = 0; k + 1 < ts.length; k++) {
-    if (ts[k + 1] - ts[k] <= WALK_EPS) continue;
-    const m = (ts[k] + ts[k + 1]) / 2;
-    if (end !== undefined && m > end) return undefined;
-    const p = {x: o.x + n.x * m, y: o.y + n.y * m};
+  for (const {from, to} of stretchesAlong(o, n, length, polys, [...new Set(planes)].map(id => b.planes[id]))) {
+    const p = pointAlong(o, n, (from + to) / 2);
     if (!insideIsland(comp, p)) return undefined;
     const id = surface(p);
     // The faces tile the footprint, so a stretch inside it that no face holds is a sliver of round-off; a stretch whose

@@ -1,6 +1,6 @@
 // The one place manifold-3d's WASM is loaded, and the helpers every module that builds with it shares. Every module that
 // needs Manifold awaits `getManifold()`.
-import Module, {type Manifold, type ManifoldToplevel, type Mesh, type Vec2} from 'manifold-3d';
+import Module, {type CrossSection, type FillRule, type Manifold, type ManifoldToplevel, type Mesh, type Vec2} from 'manifold-3d';
 import {errorMessage} from './errors.ts';
 import type {Pt} from './roof/model.ts';
 import type {TriSoup} from './weld.ts';
@@ -33,6 +33,13 @@ export function withSections<T>(body: (keep: Keep) => T): T {
 
 /** A plan point as Manifold's `Vec2`. */
 export const toVec2 = (p: Pt): Vec2 => [p.x, p.y];
+
+/** Manifold's `Vec2` as a plan point. */
+export const fromVec2 = ([x, y]: Vec2): Pt => ({x, y});
+
+/** The region the loops hold, by `fill`: outer loops and holes by parity (`EvenOdd`), or overlapping counter-clockwise polygons united (`Positive`). */
+export const regionOf = (wasm: Wasm, keep: Keep, loops: readonly (readonly Pt[])[], fill: FillRule): CrossSection =>
+  keep(new wasm.CrossSection(loops.map(l => l.map(toVec2)), fill));
 
 /**
  * Spec decision 11: a welded soup enters Manifold through `ofMesh`, its faceIDs kept; a refusal is a hard error naming

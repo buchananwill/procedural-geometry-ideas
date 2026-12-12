@@ -1,18 +1,21 @@
 // Step 1 of the four-step model: every storey built as if it were the only storey, as separate raw tagged parts
 // (spec decisions 2 to 11). Parts are never pre-unioned: the one union is `union.ts`'s.
-import type {Manifold, Mesh} from 'manifold-3d';
+import type {Mesh} from 'manifold-3d';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {CUTTER_INSET_CM, PlanIsland, RoofDrop, coverClip, heldRings, keptDrops, planOutline, plateRings} from './cover.ts';
+import {PlanIsland, RoofDrop, coverClip, heldRings, keptDrops, planOutline, plateRings} from './cover.ts';
+import {PlanCut, cutHipSolid, cutPlanes, planCut, subtractCutters, unreadCutterFaces} from './cut.ts';
 import {ShellFixture, StoreyRing, storeyRings} from './fixture.ts';
-import {Keep, Wasm, soupManifold, soupOf, toVec2, withSections} from './manifold.ts';
+import {Wasm, soupOf, toVec2, withSections} from './manifold.ts';
+import {insideIsland} from './plan-region.ts';
+import {PrismSide, extrudeLoops, horizontal, triangulateLoops} from './prism.ts';
 import {UnionWall, checkedRings, ringLoops, unionWallForms, wallSel} from './ring-forms.ts';
-import {BandClip, CoveredRise, RisePiece, claimedWalls, insideIsland, keepWhole, pieceRect, pieceFar, risePieces, storeyPieces} from './rise.ts';
+import {BandClip, CoveredRise, RisePiece, claimedWalls, keepWhole, pieceRect, pieceFar, risePieces, storeyPieces} from './rise.ts';
 import {Piece, RoofParts, solveRoofParts} from './roof/algoB.ts';
 import {Building, Comp, Plane, Pt, Wall, buildFromLoops, ccwLoop, compLoops, planeAt} from './roof/model.ts';
 import {alongX, holdsSpan, spanOf} from './roof/wall-line.ts';
 import {relabelled} from './errors.ts';
 import {LocalTag, PartlessTag, Plane3, ShellTags, Vec3, addFace, samePlane} from './tags.ts';
-import {TriIndices, TriSoup, WeldStats, triCross, weldAndSnap} from './weld.ts';
+import {TriSoup, WeldStats, triCross, weldAndSnap} from './weld.ts';
 import {add3, dot3, scale3, sub3} from './vec3.ts';
 
 /** One storey's two outlines (as roof-gable `Building`s) and its solved roof. */
@@ -167,8 +170,6 @@ export function planStorey(f: ShellFixture, n: number): StoreyPlan {
 
 // ---- Planes -------------------------------------------------------------------------------------------------------
 
-const horizontal = (z: number, up: boolean): Plane3 => (up ? {n: [0, 0, 1], d: z} : {n: [0, 0, -1], d: -z});
-
 /** The vertical plane on a wall line, facing out of the footprint. */
 function wallPlane(w: Wall): Plane3 {
   const n: Vec3 = [-w.n.x, -w.n.y, 0];
@@ -183,108 +184,20 @@ function roofPlane(pl: Plane, plate: number): Plane3 {
 
 // ---- Construction --------------------------------------------------------------------------------------------------
 
+/** The name a raw part `name` of `plan` goes by in every error and in the part list. */
+const partName = (plan: StoreyPlan, name: string): string => `${plan.label} storey ${plan.storey} ${name}`;
+
 /**
- * A raw part's last step: `raw` welded and snapped, then `trim` of that welded soup (a cut, which needs a closed mesh) welded
- * and snapped again where it changed anything. The part's `weld` counts the first weld.
+ * A raw part's last step: `raw` welded and snapped, then `trim` of that welded soup (a cut, which needs a closed mesh), welded
+ * and snapped again where it returns a soup; it returns undefined where it changed nothing. The part's `weld` counts the first weld.
  */
-function finishPart(ctx: PartContext, plan: StoreyPlan, kind: PartKind, name: string, raw: TriSoup, trim: (welded: TriSoup) => TriSoup = welded => welded): RawPart {
+function finishPart(ctx: PartContext, plan: StoreyPlan, kind: PartKind, name: string, raw: TriSoup, trim: (welded: TriSoup) => TriSoup | undefined = () => undefined): RawPart {
   const first = weldAndSnap(raw, SHELL_TOLERANCE_CM);
   const trimmed = trim(first.soup);
-  const soup = trimmed === first.soup ? trimmed : weldAndSnap(trimmed, SHELL_TOLERANCE_CM).soup;
-  const part: RawPart = {id: ctx.parts.length, name: `${plan.label} storey ${plan.storey} ${name}`, storey: plan.storey, kind, soup, weld: first.stats};
+  const soup = trimmed ? weldAndSnap(trimmed, SHELL_TOLERANCE_CM).soup : first.soup;
+  const part: RawPart = {id: ctx.parts.length, name: partName(plan, name), storey: plan.storey, kind, soup, weld: first.stats};
   ctx.parts.push(part);
   return part;
-}
-
-/**
- * Triangulates `loops` (an outer loop and its holes, or one simple CCW polygon), returning index triples into their
- * concatenation, CCW seen from +z.
- */
-function triangulateLoops(wasm: Wasm, loops: Pt[][]): TriIndices[] {
-  return wasm.triangulate(loops.map(l => l.map(toVec2)));
-}
-
-// ---- The cutter (covered-storey roofs decisions 22 and 23) ----------------------------------------------------------
-
-/** How high a cutter reaches above its start: without limit, as far as any storey stands. */
-const CUTTER_RISE_CM = 100_000;
-
-/**
- * A cut island's cutter outline: its loops inset `CUTTER_INSET_CM`, outer loops counter-clockwise and holes clockwise, as
- * Manifold gives them. Empty where the island is too thin to inset.
- */
-function cutterLoops(wasm: Wasm, island: PlanIsland): Pt[][] {
-  return withSections(keep => {
-    const region = keep(keep(new wasm.CrossSection(island.loops.map(l => l.map(toVec2)), 'EvenOdd')).offset(-CUTTER_INSET_CM, 'Miter'));
-    return region.toPolygons().map(loop => loop.map(([x, y]): Pt => ({x, y})));
-  });
-}
-
-/** The outline of every cutter `plan.cuts` makes. */
-const cutterSet = (wasm: Wasm, plan: StoreyPlan): Pt[][][] => plan.cuts.map(island => cutterLoops(wasm, island)).filter(loops => loops.length > 0);
-
-/** A cutter as a Manifold: its outline from `CUTTER_INSET_CM` over the plate, up without limit. */
-function cutterPrism(wasm: Wasm, keep: Keep, loops: Pt[][], plate: number): Manifold {
-  const region = keep(new wasm.CrossSection(loops.map(l => l.map(toVec2)), 'EvenOdd'));
-  return keep(keep(region.extrude(CUTTER_RISE_CM)).translate([0, 0, plate + CUTTER_INSET_CM]));
-}
-
-/**
- * The vertical plane through the edge `a` to `b` of a cutter's outline, facing out of the part the cutter is cut from: into
- * the cutter, which is on the left of every loop, outer or hole.
- */
-function cutterSide(a: Pt, b: Pt): Plane3 {
-  const len = Math.hypot(b.x - a.x, b.y - a.y);
-  const n: Vec3 = [-(b.y - a.y) / len, (b.x - a.x) / len, 0];
-  return {n, d: n[0] * a.x + n[1] * a.y};
-}
-
-/** The faces a cut leaves in a part, each on the plane it faces out of the part along: a cutter's sides, and its bottom. */
-function cutPlanes(plan: StoreyPlan, loops: readonly (readonly Pt[])[]): Plane3[] {
-  return [...loops.flatMap(loop => loop.map((a, i) => cutterSide(a, loop[(i + 1) % loop.length]))), horizontal(plan.plate + CUTTER_INSET_CM, true)];
-}
-
-/**
- * A cutter as a closed soup for Manifold, for the part `id`: every face Internal (decision 23), tagged by the plane it
- * leaves in the part it is cut from (`cutPlanes`), its top, which no part shows, the plane facing down.
- */
-function cutterSoup(ctx: PartContext, plan: StoreyPlan, id: number, loops: Pt[][]): TriSoup {
-  const tag = (pl: Plane3): number => addFace(ctx.tags, {kind: 'Internal', storey: plan.storey, wall: -1, plane: -1, part: id}, pl);
-  const bottom = plan.plate + CUTTER_INSET_CM, top = bottom + CUTTER_RISE_CM;
-  const starts: number[] = [];
-  const m = loops.reduce((s, l) => { starts.push(s); return s + l.length; }, 0);
-  const positions: number[] = [];
-  for (const l of loops) for (const p of l) positions.push(p.x, p.y, bottom);
-  for (const l of loops) for (const p of l) positions.push(p.x, p.y, top);
-  const tris: number[] = [], faceIDs: number[] = [];
-  const bottomFace = tag(horizontal(bottom, true)), topFace = tag(horizontal(top, false));
-  for (const [a, b, c] of triangulateLoops(ctx.wasm, loops)) {
-    tris.push(a, c, b); faceIDs.push(bottomFace);
-    tris.push(m + a, m + b, m + c); faceIDs.push(topFace);
-  }
-  loops.forEach((l, k) => l.forEach((a, e) => {
-    const next = (e + 1) % l.length;
-    const side = tag(cutterSide(a, l[next]));
-    tris.push(starts[k] + e, starts[k] + next, m + starts[k] + next, starts[k] + e, m + starts[k] + next, m + starts[k] + e);
-    faceIDs.push(side, side);
-  }));
-  return {positions, tris, faceIDs};
-}
-
-/**
- * A hip solid, welded, with every cutter of `plan.cuts` subtracted (decision 23). The cut faces carry the cutter's own
- * Internal faceIDs, which Manifold keeps through the subtraction. The soup unchanged where nothing cuts.
- */
-function cutHip(ctx: PartContext, plan: StoreyPlan, id: number, name: string, soup: TriSoup): TriSoup {
-  const {wasm} = ctx;
-  const cutters = cutterSet(wasm, plan);
-  if (!cutters.length) return soup;
-  return withSections(keep => {
-    const cut = cutters.reduce(
-      (hip, loops) => keep(hip.subtract(keep(soupManifold(wasm, cutterSoup(ctx, plan, id, loops), `${name} cutter`)))),
-      keep(soupManifold(wasm, soup, name)));
-    return soupOf(cut.getMesh());
-  });
 }
 
 /** What a side of an extruded outline is tagged: `Wall` with a wall id, or `Internal` with none. */
@@ -298,27 +211,10 @@ export type SideTag = Pick<LocalTag, 'kind' | 'wall'>;
  */
 function extrudeOutline(ctx: PartContext, plan: StoreyPlan, comp: Comp, id: number, plateCap: boolean, sideOf: (w: Wall) => SideTag): TriSoup {
   const tag = (t: LocalTag, pl: Plane3): number => addFace(ctx.tags, {...t, storey: plan.storey, part: id}, pl);
-  const loops = compLoops(comp);
-  const starts: number[] = [];
-  const m = loops.reduce((s, l) => { starts.push(s); return s + l.length; }, 0);
-  const positions: number[] = [];
-  for (const l of loops) for (const p of l) positions.push(p.x, p.y, plan.floor);
-  for (const l of loops) for (const p of l) positions.push(p.x, p.y, plan.plate);
-  const tris: number[] = [], faceIDs: number[] = [];
   const bottom = tag({kind: plan.storey === 0 ? 'Ground' : 'Underside', wall: -1, plane: -1}, horizontal(plan.floor, false));
-  const top = plateCap ? tag({kind: 'Internal', wall: -1, plane: -1}, horizontal(plan.plate, true)) : -1;
-  for (const [a, b, c] of triangulateLoops(ctx.wasm, loops)) {
-    tris.push(a, c, b); faceIDs.push(bottom);
-    if (plateCap) { tris.push(m + a, m + b, m + c); faceIDs.push(top); }
-  }
-  for (const w of comp.walls) {
-    const n = loops[w.loop].length;
-    const i = starts[w.loop] + w.edge, j = starts[w.loop] + (w.edge + 1) % n;
-    const f = tag({...sideOf(w), plane: -1}, wallPlane(w));
-    tris.push(i, j, m + j, i, m + j, m + i);
-    faceIDs.push(f, f);
-  }
-  return {positions, tris, faceIDs};
+  const top = plateCap ? tag({kind: 'Internal', wall: -1, plane: -1}, horizontal(plan.plate, true)) : undefined;
+  const sides = comp.walls.map((w): PrismSide => ({loop: w.loop, edge: w.edge, face: tag({...sideOf(w), plane: -1}, wallPlane(w))}));
+  return extrudeLoops(ctx.wasm, compLoops(comp), plan.floor, plan.plate, {bottom, top, sides});
 }
 
 /** An island with no hole's hip solid bottom, for part `id`: the island at plate height, Internal, facing down. */
@@ -363,7 +259,7 @@ const hipSide = (plan: StoreyPlan) => (w: Wall): SideTag => {
  *   (ISSUE-building-shell-all-gable-courtyard-tuck.md has the measurement). Why the bottom at the plate leads Manifold
  *   to leave a tuck is not established (BSA.F87 found the same of every tuck).
  */
-function hipSolid(ctx: PartContext, plan: StoreyPlan, ci: number, comp: Comp): RawPart {
+function hipSolid(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, ci: number, comp: Comp): RawPart {
   const id = ctx.parts.length;
   const b = plan.building;
   const {positions, tris, faceIDs} = comp.holes.length ? extrudeOutline(ctx, plan, comp, id, false, hipSide(plan)) : plateBottom(ctx, plan, comp, id);
@@ -377,7 +273,7 @@ function hipSolid(ctx: PartContext, plan: StoreyPlan, ci: number, comp: Comp): R
     for (const [a, bb, c] of triangulateLoops(ctx.wasm, [poly])) { tris.push(start + a, start + bb, start + c); faceIDs.push(f); }
   }
   const name = `hip solid island ${ci}`;
-  return finishPart(ctx, plan, 'hip', name, {positions, tris, faceIDs}, welded => cutHip(ctx, plan, id, `${plan.label} storey ${plan.storey} ${name}`, welded));
+  return finishPart(ctx, plan, 'hip', name, {positions, tris, faceIDs}, welded => cutHipSolid(cut, ctx.tags, id, partName(plan, name), welded));
 }
 
 /** A stretch of a wall-line plane, `[lo, hi]` along the line, over which a face is Gable with `wall`. */
@@ -490,9 +386,10 @@ const axisAlong = (p: Plane3): AlongAxis => (Math.abs(p.n[0]) > 0.5 ? 1 : 0);
  *     piece made it);
  *   - then each island wall on the plane over that wall's own span, in `comp.walls` order, a hole's walls among them.
  * - The plate, Cheek.
+ * - The planes `cutFaces` gives, the faces the storey's cuts leave in the piece (covered-storey roofs decision 23): Internal.
  * No zone is Internal: the holed roof places no courtyard cut, so no piece stands on one (holed roof decision 27).
  */
-export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number): Generating[] {
+export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number, cutFaces: readonly Plane3[] = []): Generating[] {
   const b = plan.building;
   const w = piece.wall;
   const comp = b.comps[w.comp];
@@ -527,6 +424,8 @@ export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number): Ge
     addOnce({plane, tag: cheek, along: zones.length ? {axis: along, zones} : undefined});
   }
   addOnce({plane: horizontal(plan.plate, false), tag: cheek});
+  const internal: PartlessTag = {kind: 'Internal', storey: plan.storey, wall: -1, plane: -1};
+  for (const plane of cutFaces) addOnce({plane, tag: internal});
   return gens;
 }
 
@@ -537,7 +436,7 @@ export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number): Ge
  * naming the fixture, storey and line (journal decision 73). The storey's cuts are then subtracted (covered-storey roofs
  * decision 23): their faces are Internal generating planes, and a piece the cuts leave nothing of builds no part.
  */
-function gablePiece(ctx: PartContext, plan: StoreyPlan, k: number, piece: Piece): RawPart | undefined {
+function gablePiece(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, k: number, piece: Piece): RawPart | undefined {
   const {wasm} = ctx;
   const b = plan.building;
   const w = piece.wall;
@@ -550,7 +449,6 @@ function gablePiece(ctx: PartContext, plan: StoreyPlan, k: number, piece: Piece)
   const H = Math.min(...piece.planes.map(id => Math.max(...rect.map(p => planeAt(b.planes[id], p)))));
   if (!(H > SHELL_TOLERANCE_CM)) throw empty(`its planes rise ${H} cm at most over its band`);
 
-  const cutters = cutterSet(wasm, plan);
   const solid = withSections<Mesh | 'trimmed' | 'cut'>(keep => {
     let m = keep(keep(keep(new wasm.CrossSection([rect.map(toVec2)])).extrude(H + 10)).translate([0, 0, plan.plate]));
     for (const id of piece.planes) {
@@ -563,29 +461,22 @@ function gablePiece(ctx: PartContext, plan: StoreyPlan, k: number, piece: Piece)
     const foot = keep(keep(keep(new wasm.CrossSection(compLoops(comp).map(l => l.map(toVec2)))).extrude(H + 30)).translate([0, 0, plan.plate - 10]));
     m = keep(m.intersect(foot));
     if (m.isEmpty()) return 'trimmed';
-    for (const loops of cutters) m = keep(m.subtract(cutterPrism(wasm, keep, loops, plan.plate)));
+    m = subtractCutters(cut, keep, unreadCutterFaces(), partName(plan, name), m);
     return m.isEmpty() ? 'cut' : m.getMesh();
   });
   if (solid === 'trimmed') throw empty('nothing is left after the trims');
   if (solid === 'cut') return undefined;
   const mesh = solid;
 
-  // numProp is 3, so the mesh has no property seams and no merge vectors.
-  const np = mesh.numProp;
-  const positions: number[] = [];
-  for (let v = 0; v < mesh.numVert; v++) positions.push(mesh.vertProperties[np * v], mesh.vertProperties[np * v + 1], mesh.vertProperties[np * v + 2]);
-  const fromManifold: TriSoup = {positions, tris: Array.from(mesh.triVerts), faceIDs: []};
+  const fromManifold: TriSoup = {...soupOf(mesh), faceIDs: []};
+  const {positions} = fromManifold;
 
-  const gens = gableGenerating(plan, piece, far);
-  const cutTag: PartlessTag = {kind: 'Internal', storey: plan.storey, wall: -1, plane: -1};
-  for (const plane of cutters.flatMap(loops => cutPlanes(plan, loops))) {
-    if (!gens.some(e => samePlane(e.plane, plane))) gens.push({plane, tag: cutTag});
-  }
+  const gens = gableGenerating(plan, piece, far, cut.cutters.flatMap(loops => cutPlanes(plan, loops)));
 
   // Tagged on Manifold's final mesh, then welded and snapped with its faceIDs before `ofMesh` (spec decision 11). A
   // triangle on a wall-line plane is divided at its Gable zone ends first (journal decision 80).
   const id = ctx.parts.length;
-  const fullName = `${plan.label} storey ${plan.storey} ${name}`;
+  const fullName = partName(plan, name);
   // Generating index and tag -> faceID. Keyed by kind, wall and plane id, not by identity, so each Gable zone keeps
   // its own wall's provenance (journal decision 96 keys identity by plane, which would merge two walls' zones).
   const ids = new Map<string, number>();
@@ -630,14 +521,15 @@ function wallIslandOf(plan: StoreyPlan, roof: Comp): number {
  */
 export function buildStoreyParts(ctx: PartContext, plan: StoreyPlan): RawPart[] {
   const out: RawPart[] = [];
+  const cut = planCut(ctx.wasm, plan);
   const homes = plan.building.comps.map(roof => wallIslandOf(plan, roof));
   plan.wallBuilding.comps.forEach((prism, wi) => {
     out.push(wallPrism(ctx, plan, wi, prism));
-    plan.building.comps.forEach((roof, ci) => { if (homes[ci] === wi && plan.drops[ci] === 'kept') out.push(hipSolid(ctx, plan, ci, roof)); });
+    plan.building.comps.forEach((roof, ci) => { if (homes[ci] === wi && plan.drops[ci] === 'kept') out.push(hipSolid(ctx, plan, cut, ci, roof)); });
   });
   storeyPieces(plan).forEach((piece, k) => {
     if (plan.drops[piece.wall.comp] !== 'kept' || piece.farDist <= 0) return;
-    const part = gablePiece(ctx, plan, k, piece);
+    const part = gablePiece(ctx, plan, cut, k, piece);
     if (part) out.push(part);
   });
   return out;

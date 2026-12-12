@@ -2,7 +2,7 @@
 // stand level along it, so that between those cuts every height read along the line is one plane's. The walk of gable rise
 // decision 11 (`rise.ts`) reads a roof this way, and so do the cut condition (`cover.ts`) and the wedge's ending (`bury.ts`).
 import {sortedUnique} from './numbers.ts';
-import type {Plane, Pt} from './roof/model.ts';
+import {Plane, Pt, add, mul, planeAt} from './roof/model.ts';
 
 /** Coordinates within this are one point, for the walk's exact intersections. */
 export const WALK_EPS = 1e-7;
@@ -29,9 +29,13 @@ export function lineCuts(o: Pt, n: Pt, poly: readonly Pt[]): number[] {
 /** A plane as a height over the plan: `gx x + gy y + c`. */
 export type HeightPlane = Pick<Plane, 'gx' | 'gy' | 'c'>;
 
+/** `planes` with every plane that is exactly another's left out. */
+export const distinctPlanes = (planes: readonly HeightPlane[]): HeightPlane[] =>
+  [...new Map(planes.map((pl): [string, HeightPlane] => [`${pl.gx},${pl.gy},${pl.c}`, pl])).values()];
+
 /** The parameters `t > 0` at which two of `planes` stand at one height along the line `o + t n`. */
 export function planeCrossings(planes: readonly HeightPlane[], o: Pt, n: Pt): number[] {
-  const lines = planes.map((pl): [number, number] => [pl.gx * o.x + pl.gy * o.y + pl.c, pl.gx * n.x + pl.gy * n.y]);
+  const lines = distinctPlanes(planes).map((pl): [number, number] => [planeAt(pl, o), pl.gx * n.x + pl.gy * n.y]);
   const out: number[] = [];
   for (let i = 0; i < lines.length; i++) {
     for (let j = i + 1; j < lines.length; j++) {
@@ -56,3 +60,19 @@ export function stretchesAlong(o: Pt, n: Pt, length: number, polys: readonly (re
   const cuts = sortedUnique([0, length, ...polys.flatMap(poly => lineCuts(o, n, poly)), ...planeCrossings(planes, o, n)].filter(t => t >= 0 && t <= length));
   return cuts.slice(1).map((to, k): LineStretch => ({from: cuts[k], to})).filter(s => s.to - s.from > WALK_EPS);
 }
+
+/**
+ * The two ends of a stretch, as a quantity that is linear along it stands there: `read` at the stretch's quarter points,
+ * carried along its line to both ends. The ends themselves are not read, since a stretch ends on a boundary where what is
+ * read can change. Undefined where `read` is undefined at a quarter point.
+ */
+export function endsOf({from, to}: LineStretch, read: (t: number) => number | undefined): [number, number] | undefined {
+  const near = from + (to - from) / 4, far = from + (3 * (to - from)) / 4;
+  const atNear = read(near), atFar = read(far);
+  if (atNear === undefined || atFar === undefined) return undefined;
+  const slope = (atFar - atNear) / (far - near);
+  return [atNear - slope * (near - from), atFar + slope * (to - far)];
+}
+
+/** The point at `t` along the line from `o` in the direction `n`. */
+export const pointAlong = (o: Pt, n: Pt, t: number): Pt => add(o, mul(n, t));

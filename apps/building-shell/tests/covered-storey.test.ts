@@ -4,20 +4,24 @@
 // Unit U2: the ends and the cuts. Decisions 17 to 25, 36 less its crickets, 20's deletion of the wall-top cap,
 // `ShellReport.stranded`, and tests 43, 44 and 45.
 import {beforeAll, describe, expect, it} from 'vitest';
-import {buryDepth, buryExcess, withCutsAndEnds} from '../src/bury.ts';
+import {buryDepth, withCutsAndEnds} from '../src/bury.ts';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
-import {CUTTER_INSET_CM, coverClip, cutIslands, keptRoofHeight, plateRings, stackTopAt, wallTopCover, withDrops} from '../src/cover.ts';
+import {PlanIsland, coverClip, keptRoofHeight, plateRings, stackTopAt, wallTopCover, withDrops} from '../src/cover.ts';
+import {CUTTER_INSET_CM, cutIslands, planCut} from '../src/cut.ts';
 import {
   COURTYARD_RECTS, COVERED_STOREY_FIXTURES, TOWER_STOREY_COUNTS, ShellFixture, SideForm, fixtureByName, named, ring, storeyRings, towerThroughPlate,
 } from '../src/fixture.ts';
 import {Wasm, getManifold} from '../src/manifold.ts';
 import {GableRise, claimedBands, tanDeg} from '../src/ring-forms.ts';
 import {RISE_CAP_NAMES} from '../src/rise.ts';
-import {Pt, Rect, Wall, buildFromRects} from '../src/roof/model.ts';
+import {Pt, Rect, Wall, buildFromRects, polyArea} from '../src/roof/model.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import {strandedWarning, swallowedWarning} from '../src/shell.ts';
-import {StoreyPlan, buildStoreyParts, makePartContext, planBuilding, planStorey} from '../src/storey.ts';
+import {PartKind, RawPart, StoreyPlan, buildStoreyParts, makePartContext, planBuilding, planStorey} from '../src/storey.ts';
 import {makeShellTags} from '../src/tags.ts';
+import {strandedPieces} from '../src/union.ts';
+import {weldAndSnap} from '../src/weld.ts';
+import {buryExcess} from '../src/wedge-host.ts';
 import {sourceLabel} from '../src/viewer/readout.ts';
 import {faceSignature, memoBuilds, shellFixture} from './test-builds.ts';
 import {topHeight} from './top-surface.ts';
@@ -28,6 +32,15 @@ let wasm: Wasm;
 beforeAll(async () => { wasm = await getManifold(); });
 
 const covered = (name: string): ShellFixture => named(COVERED_STOREY_FIXTURES, name, 'COVERED_STOREY_FIXTURES');
+
+/** A box's corners: `[x0, y0, z0, x1, y1, z1]`. */
+type Rect3 = [number, number, number, number, number, number];
+
+/** The covered-storey roster's builds beside their names, less the fixtures named in `except`. */
+async function rosterBuilds(except: readonly string[] = []): Promise<[string[], ShellBuild[]]> {
+  const names = COVERED_STOREY_FIXTURES.map(f => f.name).filter(name => !except.includes(name));
+  return [names, await Promise.all(names.map(name => build(covered(name))))];
+}
 
 /** The wall of a plan's roof Building on `axis = at` whose inward normal has the sign `inward`. */
 function wallOn(plan: StoreyPlan, axis: 'x' | 'y', at: number, inward: -1 | 1): Wall {
@@ -389,8 +402,7 @@ describe('decisions 9 to 12: islands that build no roof', () => {
   });
 
   it('no stacked, split or beside fixture swallows an island', async () => {
-    const names = COVERED_STOREY_FIXTURES.map(f => f.name).filter(name => name !== 'SwallowedTower');
-    const builds = await Promise.all(names.map(name => build(covered(name))));
+    const [names, builds] = await rosterBuilds(['SwallowedTower']);
     builds.forEach((b, i) => expect(b.shell.report.swallowed, names[i]).toEqual([]));
   });
 });
@@ -524,6 +536,8 @@ describe('decisions 22 to 24: which islands cut', () => {
 describe('decisions 17 to 19: where a wedge ends', () => {
   const gabledWest = (): StoreyPlan => planBuilding('wedge', 0, 0, 250, buildFromRects([[0, 0, 1000, 600]], [{x: 0, form: 'gable'}]));
   const bothEnds = planBuilding('ends', 0, 0, 250, buildFromRects([[0, 0, 1000, 1000]], [{x: 0, form: 'gable'}, {x: 1000, form: 'gable'}]));
+  /** A 30 degree roof gabled on its west wall, so its wedge's planes are the hip roof's own beyond 300 cm in. */
+  const gabled30 = (): StoreyPlan => planBuilding('start', 0, 0, 250, buildFromRects([[0, 0, 1000, 600]], [{x: 0, form: 'gable'}], tanDeg(30)));
 
   it('a gable wedge whose far wall is a hip ends where the hip roof rises to meet its section: 300 cm in, half the 600 cm band', () => {
     const plan = gabledWest();
@@ -535,13 +549,34 @@ describe('decisions 17 to 19: where a wedge ends', () => {
     expect(buryExcess(plan, piece, [], depth - 1)).toBeGreaterThan(SHELL_TOLERANCE_CM);
   });
 
-  it('a gable wedge whose far wall is a gable stands out of the hip roof to its reach and is never buried', () => {
+  it('a grazing apex buries the wedge for 0.02 cm only, and the ending is found there: the wedges of a square gabled W and E end at 500 cm less the tolerance', () => {
+    // Each wedge's apex stands 500 cm over the plate along y = 500; the hip roof stands |d - 500| below it, so the section lies inside the host between 499.99 and 500.01 cm only.
     const [west, east] = bothEnds.roof.pieces;
-    expect(buryDepth(bothEnds, west, [])).toBeUndefined();
-    expect(buryDepth(bothEnds, east, [])).toBeUndefined();
+    for (const piece of [west, east]) {
+      const depth = buryDepth(bothEnds, piece, []);
+      expect(depth).toBeCloseTo(500 - SHELL_TOLERANCE_CM, 3);
+      if (depth === undefined) throw new Error('the wedge is never buried');
+      expect(buryExcess(bothEnds, piece, [], depth)).toBeLessThanOrEqual(SHELL_TOLERANCE_CM);
+      expect(buryExcess(bothEnds, piece, [], depth - 0.01)).toBeGreaterThan(SHELL_TOLERANCE_CM);
+      expect(buryExcess(bothEnds, piece, [], depth + 0.05)).toBeGreaterThan(SHELL_TOLERANCE_CM);
+    }
   });
 
-  it('a wedge wholly inside the storey above is buried at depth 0, ends there and builds no part, its roof cut away under that storey', () => {
+  it('a wedge that stands out to its reach is never buried: the wedge of the hip roof cut off 100 cm in', () => {
+    const plan = gabledWest();
+    const [piece] = plan.roof.pieces;
+    expect(buryDepth(plan, {...piece, farDist: 100}, [])).toBeUndefined();
+  });
+
+  it('a wedge whose start lies inside the storey above has not stood out, so it runs on until it has stood out and is buried (BSA.D391)', () => {
+    const lower = gabled30();
+    const cover = planBuilding('start', 1, 250, 500, buildFromRects([[0, 0, 200, 600]], []));
+    const [piece] = lower.roof.pieces;
+    expect(buryDepth(lower, piece, [cover])).toBeCloseTo(300, 1);
+    expect(buryDepth(lower, piece, [])).toBeCloseTo(300, 1);
+  });
+
+  it('a wedge wholly inside the storey above stands out nowhere: it ends at depth 0, builds no part, its roof cut away under that storey', () => {
     const lower = planBuilding('hidden', 0, 0, 250, buildFromRects([[0, 0, 1000, 600]], [{x: 0, form: 'gable'}], tanDeg(10)));
     const upper = planBuilding('hidden', 1, 250, 500, buildFromRects([[0, 0, 1000, 600]], []));
     const [piece] = lower.roof.pieces;
@@ -559,6 +594,61 @@ describe('decisions 17 to 19: where a wedge ends', () => {
     expect(ended.roof.pieces[0].farDist).toBeCloseTo(300, 1);
     expect(plan.roof.pieces[0].farDist).toBe(1000);
   });
+
+  it('keeps the raw parts in their issue order: a wedge that builds no part leaves the others as they were', () => {
+    const lower = planBuilding('hidden', 0, 0, 250, buildFromRects([[0, 0, 1000, 600]], [{x: 0, form: 'gable'}], tanDeg(10)));
+    const upper = planBuilding('hidden', 1, 250, 500, buildFromRects([[0, 0, 1000, 600]], []));
+    const decided = withDrops(wasm, [lower, upper]);
+    const partsOf = (plans: StoreyPlan[]): RawPart[] => {
+      const ctx = makePartContext(wasm, makeShellTags());
+      for (const plan of plans) buildStoreyParts(ctx, plan);
+      return ctx.parts;
+    };
+    const plain = partsOf(decided), ended = partsOf(withCutsAndEnds(decided));
+    expect(plain.map(p => p.name).some(name => name.includes('gable piece'))).toBe(true);
+    expect(ended.map(p => p.name)).toEqual(plain.map(p => p.name).filter(name => !name.includes('gable piece')));
+    expect(ended.map(p => p.id)).toEqual(ended.map((_, i) => i));
+    expect(ended.map(p => p.storey)).toEqual([...ended.map(p => p.storey)].sort((p, q) => p - q));
+  });
+});
+
+describe('decision 23: the cutter', () => {
+  const plan = planBuilding('cutter', 0, 0, 250, buildFromRects([[0, 0, 1000, 600]], []));
+  const cutterOf = (loops: Pt[][]): Pt[][][] => {
+    const island: PlanIsland = {storey: 1, island: 0, loops};
+    return planCut(wasm, {...plan, cuts: [island]}).cutters;
+  };
+  const square = (x0: number, y0: number, x1: number, y1: number): Pt[] => [{x: x0, y: y0}, {x: x1, y: y0}, {x: x1, y: y1}, {x: x0, y: y1}];
+
+  it('insets an island with a hole by the cutter inset: the outer loop counter-clockwise, the hole clockwise', () => {
+    const hole = square(30, 30, 70, 70).reverse();
+    const [loops] = cutterOf([square(0, 0, 100, 100), hole]);
+    expect(loops.map(l => polyArea(l)).sort((p, q) => q - p)).toEqual([expect.closeTo(98 ** 2, 3), expect.closeTo(-(42 ** 2), 3)]);
+  });
+
+  it('an inset that pinches an island in two makes two cutters\' loops', () => {
+    // Two 50 cm squares joined by a neck 1.5 cm wide, which an inset of 1 cm on each side removes.
+    const dumbbell: Pt[] = [
+      {x: 0, y: 0}, {x: 50, y: 0}, {x: 50, y: 24.25}, {x: 100, y: 24.25}, {x: 100, y: 0}, {x: 150, y: 0},
+      {x: 150, y: 50}, {x: 100, y: 50}, {x: 100, y: 25.75}, {x: 50, y: 25.75}, {x: 50, y: 50}, {x: 0, y: 50},
+    ];
+    const [loops] = cutterOf([dumbbell]);
+    expect(loops).toHaveLength(2);
+    for (const loop of loops) expect(polyArea(loop)).toBeCloseTo(48 ** 2, 3);
+  });
+
+  it('an island too thin to inset makes no cutter', () => {
+    expect(cutterOf([square(0, 0, 1.5, 100)])).toEqual([]);
+  });
+
+  it('cuts a gable piece, leaving it closed and showing no Internal face: a gabled wing under a narrower storey', async () => {
+    const f = shellFixture('CutGable', [ring([0, 0, 1000, 600], 0, 1, 30, {W: {form: 'gable'}}), ring([100, 0, 400, 600], 1, 1, 45)]);
+    const b = await build(f);
+    expect(b.union.plans[0].cuts.map(c => [c.storey, c.island])).toEqual([[1, 0]]);
+    expect(b.union.parts.filter(p => p.storey === 0 && p.kind === 'gable')).toHaveLength(1);
+    expectCleanBuild(b);
+    expect(b.shell.report.stranded).toEqual([]);
+  });
 });
 
 describe('test 43: the strip', () => {
@@ -572,7 +662,7 @@ describe('test 43: the strip', () => {
     const samples: Pt[] = [{x: 500, y: 500}, {x: 300, y: 700}, {x: 800, y: 200}, {x: 100, y: 450}, {x: 600, y: 900}];
     for (const p of samples) expect(topHeight(b.union.mesh, p), `(${p.x}, ${p.y})`).toBeCloseTo(at22(p), 1);
     expect(b.union.plans[0].cuts.map(c => [c.storey, c.island])).toEqual([[1, 0]]);
-    expect(b.shell.report.stranded).toEqual([]);
+    expectCleanBuild(b);
   });
 });
 
@@ -582,7 +672,7 @@ describe('test 44: the long block', () => {
   it('the tower cuts nothing, and the lower ridge sinks into its slopes at x = 950 and x = 1050', async () => {
     const b = await build(f);
     expect(b.union.plans[0].cuts).toEqual([]);
-    expect(b.shell.report.stranded).toEqual([]);
+    expectCleanBuild(b);
     // The lower ridge stands 250 + 500 = 750 along y = 500; the tower's pyramid stands 500 + min distance to its walls.
     const top = (x: number): number | undefined => topHeight(b.union.mesh, {x, y: 500});
     expect(top(900)).toBeCloseTo(750, 1);
@@ -599,7 +689,7 @@ describe('test 45: the frame', () => {
   it('storey 0 keeps its roof, and the well shows its four 45 degree faces', async () => {
     const b = await build(f);
     expect(b.union.plans[0].cuts).toEqual([]);
-    expect(b.shell.report.stranded).toEqual([]);
+    expectCleanBuild(b);
     const well: Pt[] = [{x: 400, y: 500}, {x: 600, y: 500}, {x: 500, y: 400}, {x: 500, y: 600}];
     for (const p of well) expect(topHeight(b.union.mesh, p), `(${p.x}, ${p.y})`).toBeCloseTo(pyramidAt(250, [0, 0, 1000, 1000], p), 1);
     const slopes = b.shell.faces.filter(face => face.tag.kind === 'Roof' && face.tag.storey === 0 && Math.abs(Math.abs(face.normal[2]) - Math.SQRT1_2) < 1e-6);
@@ -615,9 +705,38 @@ describe('decision 25: the stranded warning', () => {
       .toBe('a piece of storey 0\'s roof, a piece of storey 0\'s roof and a piece of storey 2\'s roof are cut off above an upper storey: they touch no plate');
   });
 
+  /** A box as a closed raw part: its 12 triangles wound outward. */
+  function boxPart(id: number, storey: number, kind: PartKind, [x0, y0, z0, x1, y1, z1]: Rect3): RawPart {
+    const positions = [x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1];
+    const quads = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+    const tris = quads.flatMap(([a, b, c, d]) => [a, b, c, a, c, d]);
+    const raw = {positions, tris, faceIDs: Array.from({length: tris.length / 3}, () => 0)};
+    const {soup, stats} = weldAndSnap(raw, SHELL_TOLERANCE_CM);
+    return {id, name: `box ${id}`, storey, kind, soup, weld: stats};
+  }
+  const lowerPlan = [planBuilding('stranded', 0, 0, 250, buildFromRects([[0, 0, 300, 100]], []))];
+
+  it('names a piece of storey n\'s roof that the storey above cuts off from its plate', () => {
+    const roof = boxPart(0, 0, 'hip', [0, 0, 250, 300, 100, 450]);
+    const wall = boxPart(1, 1, 'wallPrism', [0, 0, 250, 300, 100, 350]);
+    expect(strandedPieces(wasm, lowerPlan, [roof, wall])).toEqual([{storey: 0}]);
+  });
+
+  it('names each of two pieces cut off', () => {
+    const roofs = [boxPart(0, 0, 'hip', [0, 0, 250, 100, 100, 450]), boxPart(1, 0, 'gable', [200, 0, 250, 300, 100, 450])];
+    const wall = boxPart(2, 1, 'wallPrism', [0, 0, 250, 300, 100, 350]);
+    expect(strandedPieces(wasm, lowerPlan, [...roofs, wall])).toEqual([{storey: 0}, {storey: 0}]);
+  });
+
+  it('names no piece that still reaches its plate, nor a roof with nothing above it', () => {
+    const roof = boxPart(0, 0, 'hip', [0, 0, 250, 300, 100, 450]);
+    const wall = boxPart(1, 1, 'wallPrism', [0, 0, 250, 150, 100, 450]);
+    expect(strandedPieces(wasm, lowerPlan, [roof, wall])).toEqual([]);
+    expect(strandedPieces(wasm, lowerPlan, [roof])).toEqual([]);
+  });
+
   it('no fixture of the covered-storey roster strands a piece', async () => {
-    const names = COVERED_STOREY_FIXTURES.map(x => x.name);
-    const builds = await Promise.all(names.map(name => build(covered(name))));
+    const [names, builds] = await rosterBuilds();
     builds.forEach((b, i) => expect(b.shell.report.stranded, names[i]).toEqual([]));
   });
 });

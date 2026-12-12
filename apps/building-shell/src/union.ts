@@ -4,7 +4,7 @@
 // journal decision 101, F36): edges shorter than `CLEAN_TOLERANCE_CM` collapse. Nothing else removes geometry. The
 // cleaned mesh is then imprinted with the winner boundaries (`imprint.ts`, spec decision 15 as amended, journal
 // decision 111) before any tag is decided.
-import type {ErrorStatus, Manifold} from 'manifold-3d';
+import type {Box, ErrorStatus, Manifold} from 'manifold-3d';
 import {withCutsAndEnds} from './bury.ts';
 import {CleanStats, NO_CLEAN, cleanMesh, meshOf} from './clean.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
@@ -196,6 +196,10 @@ export function areaByIdentity(u: TaggedMesh, pred: (t: FaceTag) => boolean): Ma
 
 // ---- The stranded check (covered-storey roofs decision 25) -------------------------------------------------------------
 
+/** Whether a stranded remainder's box is a real piece that stands off storey n's plate: thicker than the shell's tolerance every way, its lowest point above the plate. */
+const standsOffPlate = ({min, max}: Box, plate: number): boolean =>
+  Math.min(max[0] - min[0], max[1] - min[1], max[2] - min[2]) > SHELL_TOLERANCE_CM && min[2] > plate + SHELL_TOLERANCE_CM;
+
 /**
  * Decision 25: each connected piece of storey n's roof parts less the parts of every storey above it that touches none of
  * storey n's plate, one entry per piece, storey ascending. A piece touches the plate where it reaches down to it, within
@@ -211,7 +215,7 @@ export function strandedPieces(wasm: Wasm, plans: readonly StoreyPlan[], parts: 
     const left = keep(solid(roof).subtract(solid(over)));
     if (left.isEmpty()) return [];
     return left.decompose().map(piece => keep(piece).boundingBox())
-      .filter(({min, max}) => Math.min(max[0] - min[0], max[1] - min[1], max[2] - min[2]) > SHELL_TOLERANCE_CM && min[2] > plan.plate + SHELL_TOLERANCE_CM)
+      .filter(box => standsOffPlate(box, plan.plate))
       .map((): StrandedPiece => ({storey: plan.storey}));
   }));
 }

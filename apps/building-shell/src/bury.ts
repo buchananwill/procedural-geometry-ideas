@@ -1,188 +1,202 @@
-// Where a wedge ends (covered-storey roofs decisions 17 to 19, BSA.D388), and the top-down pass that cuts every storey's roof
-// parts and ends its wedges (decision 36).
+// Where a wedge ends (covered-storey roofs decisions 17 to 19, BSA.D388, BSA.D391), and the top-down pass that cuts every storey's
+// roof parts and ends its wedges (decision 36).
 //
-// A wedge is a gable piece or a rise. Its cross-section at depth `d` from its wall is the band-wide line `s` in `[bandLo,
-// bandHi]` at that depth, under the wedge's own top (the lowest of its planes). The host is read as a height over every plan
-// point, from the plate of the wedge's storey up: the storey's own hip faces, then each storey above while its wall outline
-// holds the point, each with its wall prism up to its plate and its roof parts, the cut ones gone. Every height is a plane
-// between the cuts `stretchesAlong` makes, so how far a section stands out of the host is read exactly at a depth.
+// A wedge's section at each depth from its wall is read exactly (`wedge-host.ts`): the most it stands out of the host is the
+// highest of a set of gaps, each linear in the depth between two events, a depth at which the arrangement the section is read
+// against changes. So the depths at which the wedge stands out are found as a union of intervals, never by sampling.
 import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {RoofPatch, cutIslandsOver, hipPatches, roofPatches, stackOf, storeysOver} from './cover.ts';
+import {decideByStorey, stackOf, storeysOver} from './cover.ts';
+import {cutIslandsOver} from './cut.ts';
 import {sortedUnique} from './numbers.ts';
-import {HeightPlane, stretchesAlong} from './profile.ts';
-import {inPoly, insideIsland, insideLoops, pieceFar} from './rise.ts';
+import {HeightPlane, distinctPlanes} from './profile.ts';
+import {pieceFar} from './rise.ts';
 import type {Piece} from './roof/algoB.ts';
-import {BBox, Pt, bboxOf, compLoops, dot, planeAt, polyArea, sub} from './roof/model.ts';
-import {alongX, atAlong} from './roof/wall-line.ts';
+import {Pt, dot, planeAt, sub} from './roof/model.ts';
+import {along, atAlong} from './roof/wall-line.ts';
 import type {StoreyPlan} from './storey.ts';
+import {WedgeHost, endGaps, hostOf, hostPlanes} from './wedge-host.ts';
 
-/** The first depth read and the resolution of the search for an ending, each half the shell's tolerance. */
-const DEPTH_STEP_CM = SHELL_TOLERANCE_CM / 2;
+/** A range of depths no wider than this is read once, at its middle: below any distance the shell resolves. */
+const MIN_SPAN_CM = 1e-6;
 
-/** The even depths read between a wedge's wall and its reach, beside the depths of every vertex of the host's plans. */
-const DEPTH_GRID = 32;
+/** The thinnest run of depths that counts as a run. */
+const MIN_RUN_CM = 1e-9;
 
-/** One roof patch of a host storey, with its bounding box so that a line far from it never reads it. */
-interface HostPatch { patch: RoofPatch; box: BBox }
+/** Depths this close are one event. */
+const EVENT_MERGE_CM = 1e-7;
 
-/** One storey of a wedge's host: its plan and the roof it stands over its plate. */
-interface HostLevel { plan: StoreyPlan; patches: HostPatch[] }
+/** How far past the root of a gap a depth is taken as inside, so the gap there is within tolerance whatever the rounding. */
+const ROOT_MARGIN_CM = 1e-6;
 
-/** A polygon with its bounding box. */
-interface BoxedPoly { poly: Pt[]; box: BBox }
+/** A gap that changes by less than this per cm of depth is level. */
+const LEVEL_SLOPE = 1e-12;
 
-/** A wedge and its host, read once per wedge. */
-interface Section {
-  plan: StoreyPlan;
-  piece: Piece;
-  /** The wedge's own storey, its hip faces alone (a wedge is never buried in a wedge of its own storey), then every storey above. */
-  levels: HostLevel[];
-  /** The plan outlines the host's membership tests change at. */
-  outlines: BoxedPoly[];
-}
+/** The most a gap may differ from the straight line through two readings of it at a third depth between them. */
+const LINEAR_SLACK_CM = 1e-6;
 
-/** A host level's roof: the patches big enough to be a part, each with its box. */
-const levelOf = (plan: StoreyPlan, patches: RoofPatch[]): HostLevel => ({
-  plan,
-  patches: patches.filter(x => polyArea(x.poly) > SHELL_TOLERANCE_CM ** 2).map((patch): HostPatch => ({patch, box: bboxOf(patch.poly)})),
-});
+/** A depth from the wedge's wall and a position along its wall's line: the wedge's own frame. */
+export interface FramePt { s: number; d: number }
 
-function sectionOf(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[]): Section {
-  const levels = [levelOf(plan, hipPatches(plan)), ...above.map(up => levelOf(up, roofPatches(up)))];
-  const outlines = [
-    ...compLoops(plan.building.comps[piece.wall.comp]),
-    ...levels.flatMap(level => level.plan.building.comps.flatMap(compLoops)),
-    ...above.flatMap(up => up.wallBuilding.comps.flatMap(compLoops)),
-  ].map((poly): BoxedPoly => ({poly, box: bboxOf(poly)}));
-  return {plan, piece, levels, outlines};
-}
+/** A line `a s + b d = c`, its normal a unit vector, in the wedge's frame; with its ends where it is a polygon's edge. */
+export interface FrameLine { a: number; b: number; c: number; ends?: [FramePt, FramePt] }
 
-/** Whether a box meets the axis-aligned segment from `lo` to `hi`, its edges included. */
-const meets = (box: BBox, lo: Pt, hi: Pt): boolean =>
-  box.x0 <= Math.max(lo.x, hi.x) && box.x1 >= Math.min(lo.x, hi.x) && box.y0 <= Math.max(lo.y, hi.y) && box.y1 >= Math.min(lo.y, hi.y);
+/** A depth range's inside part: the depths at which the wedge's section lies inside the host. */
+export interface InsideRun { lo: number; hi: number }
 
-/** A plane of storey `plan`'s Building as a world height over the plan. */
-const worldPlane = (plan: StoreyPlan, id: number): HeightPlane => {
-  const pl = plan.building.planes[id];
-  return {gx: pl.gx, gy: pl.gy, c: pl.c + plan.plate};
+const unit = (a: number, b: number, c: number, ends?: [FramePt, FramePt]): FrameLine | undefined => {
+  const norm = Math.hypot(a, b);
+  return norm < 1e-9 ? undefined : {a: a / norm, b: b / norm, c: c / norm, ends};
 };
 
-/** Whether `q` lies inside an island whose prism cuts storey `plan`'s roof parts (`plan.cuts`). */
-const inCuts = (plan: StoreyPlan, q: Pt): boolean => plan.cuts.some(island => insideLoops(island.loops, q));
+/** The edge `p` to `q` of a polygon, as a line; undefined where it is a point. */
+const edgeLine = (p: FramePt, q: FramePt): FrameLine | undefined => unit(q.d - p.d, p.s - q.s, (q.d - p.d) * p.s + (p.s - q.s) * p.d, [p, q]);
 
-/** The world height of the wedge's top at `q`: the lowest of its planes. */
-const wedgeTop = (plan: StoreyPlan, piece: Piece, q: Pt): number =>
-  plan.plate + Math.min(...piece.planes.map(id => planeAt(plan.building.planes[id], q)));
+/** Whether `x` lies between `u` and `v`, within the events' merge distance. */
+const between = (x: number, u: number, v: number): boolean => x >= Math.min(u, v) - EVENT_MERGE_CM && x <= Math.max(u, v) + EVENT_MERGE_CM;
 
-/** The world height of a host storey's roof parts at `q`, read from its patches: the highest patch holding `q`, none higher than the plate. */
-function roofTop({plan, patches}: HostLevel, q: Pt): number {
-  const tops = patches
-    .filter(({patch}) => inPoly(q, patch.poly, true) && insideIsland(plan.building.comps[patch.comp], q, true))
-    .map(({patch}) => plan.plate + Math.min(...patch.planes.map(id => planeAt(plan.building.planes[id], q))));
-  return Math.max(plan.plate, ...tops);
+/** Where two lines meet, within both where they are edges; undefined where they are parallel or miss. */
+function meet(p: FrameLine, q: FrameLine): FramePt | undefined {
+  const det = p.a * q.b - q.a * p.b;
+  if (Math.abs(det) < 1e-9) return undefined;
+  const at: FramePt = {s: (p.c * q.b - q.c * p.b) / det, d: (p.a * q.c - q.a * p.c) / det};
+  const within = ({ends}: FrameLine): boolean => !ends || (between(at.s, ends[0].s, ends[1].s) && between(at.d, ends[0].d, ends[1].d));
+  return within(p) && within(q) ? at : undefined;
+}
+
+/** The wedge's frame: a plan point as its position along its wall's line and its depth in from it. */
+const frameOf = (host: WedgeHost) => (p: Pt): FramePt => ({s: along(host.piece.wall, p), d: dot(sub(p, host.piece.wall.a), host.piece.wall.n)});
+
+/** A height over the frame: `alpha s + beta d + gamma`. */
+export type FramedHeight = readonly [alpha: number, beta: number, gamma: number];
+
+/** A height over the plan as a height over the frame. */
+function heightInFrame(host: WedgeHost, plane: HeightPlane): FramedHeight {
+  const {wall} = host.piece;
+  const gamma = planeAt(plane, atAlong(wall, 0, 0));
+  return [planeAt(plane, atAlong(wall, 1, 0)) - gamma, planeAt(plane, atAlong(wall, 0, 1)) - gamma, gamma];
+}
+
+/** The line along which two heights over the frame, `p` and `q`, stand level. */
+const levelLine = ([pa, pb, pc]: FramedHeight, [qa, qb, qc]: FramedHeight): FrameLine | undefined => unit(pa - qa, pb - qb, qc - pc);
+
+/** Every line the section's reading changes along: the edges of the polygons it is read against, the places two heights stand level, and the band's ends. */
+function eventLines(host: WedgeHost, reach: number): FrameLine[] {
+  const {piece, levels, outlines} = host;
+  const toFrame = frameOf(host);
+  const edges = [...outlines.map(x => x.poly), ...levels.flatMap(level => level.patches.map(x => x.patch.poly))]
+    .flatMap(poly => poly.map((p, i) => edgeLine(toFrame(p), toFrame(poly[(i + 1) % poly.length]))));
+  const heights = distinctPlanes(hostPlanes(host, levels)).map(plane => heightInFrame(host, plane));
+  const levelLines = heights.flatMap((p, i) => heights.slice(i + 1).map(q => levelLine(p, q)));
+  const bandEnds = [unit(1, 0, piece.bandLo), unit(1, 0, piece.bandHi)];
+  const corners: FramePt[] = [piece.bandLo, piece.bandHi].flatMap(s => [0, reach].map(d => ({s, d})));
+  const crossesRegion = (l: FrameLine): boolean => {
+    const side = corners.map(({s, d}) => l.a * s + l.b * d - l.c);
+    return !(side.every(v => v > 1e-9) || side.every(v => v < -1e-9));
+  };
+  return [...edges, ...levelLines.filter(l => l !== undefined && crossesRegion(l)), ...bandEnds].filter((l): l is FrameLine => l !== undefined);
 }
 
 /**
- * The world height up to which the host stands unbroken over `q` from the wedge's plate: the storey's own roof unless a cut
- * removed it there, then each storey above, for as long as its wall outline holds `q`, its plate and its roof parts unless
- * a cut removed them there. A host part not joined to the plate below it is no part of the host.
+ * The depths at which the arrangement the section is read against changes: where a polygon of the host or wedge has a vertex,
+ * and where any two of the lines the reading is cut along meet (`eventLines`), within the wedge's region; and the wedge's wall
+ * and reach. Between two such depths the cuts keep their order, so each gap is one linear function of the depth. Lowest first.
  */
-function hostTop(levels: readonly HostLevel[], q: Pt): number {
-  const [own, ...over] = levels;
-  let top = own.plan.plate;
-  if (!inCuts(own.plan, q)) top = Math.max(top, roofTop(own, q));
-  for (const level of over) {
-    if (!level.plan.wallBuilding.comps.some(comp => insideIsland(comp, q, true))) break;
-    top = Math.max(top, level.plan.plate);
-    if (!inCuts(level.plan, q)) top = Math.max(top, roofTop(level, q));
+function eventDepths(host: WedgeHost, reach: number): number[] {
+  const lines = eventLines(host, reach);
+  const {bandLo, bandHi} = host.piece;
+  const meets = lines.flatMap((p, i) => lines.slice(i + 1).flatMap(q => meet(p, q) ?? []));
+  const vertices = lines.flatMap(l => l.ends ?? []);
+  const inRegion = ({s, d}: FramePt): boolean => between(s, bandLo, bandHi) && d > 0 && d < reach;
+  const events: number[] = [];
+  for (const d of sortedUnique([0, ...[...meets, ...vertices].filter(inRegion).map(p => p.d), reach])) {
+    if (!events.length || d - events[events.length - 1] > EVENT_MERGE_CM) events.push(d);
   }
-  return top;
+  return events;
 }
 
+/** The straight line a set of readings lies on between two depths, whether the reading at a third depth between them is on it too. */
+const linearBetween = (g1: readonly number[], g2: readonly number[], gm: readonly number[]): boolean =>
+  g1.length === g2.length && g1.length === gm.length && gm.every((v, k) => Math.abs(v - (g1[k] + g2[k]) / 2) <= LINEAR_SLACK_CM);
+
+/** Where every gap of two readings, `g1` at `d1` and `g2` at `d2`, is within `SHELL_TOLERANCE_CM` as straight lines of the depth, within (`a`, `b`). */
+function insideBetween(g1: readonly number[], g2: readonly number[], d1: number, d2: number, a: number, b: number): InsideRun[] {
+  let lo = a, hi = b;
+  g1.forEach((v1, k) => {
+    const slope = (g2[k] - v1) / (d2 - d1);
+    if (Math.abs(slope) <= LEVEL_SLOPE) {
+      if (v1 > SHELL_TOLERANCE_CM) hi = -Infinity;
+      return;
+    }
+    const root = d1 + (SHELL_TOLERANCE_CM - v1) / slope;
+    if (slope > 0) hi = Math.min(hi, root);
+    else lo = Math.max(lo, root);
+  });
+  const start = lo > a ? lo + ROOT_MARGIN_CM : lo;
+  return hi - start > MIN_RUN_CM ? [{lo: start, hi}] : [];
+}
+
+/** `runs`, with a run that ends where the next begins made one. */
+const joined = (runs: readonly InsideRun[]): InsideRun[] =>
+  runs.reduce<InsideRun[]>((all, run) => (all.length && run.lo - all[all.length - 1].hi <= MIN_RUN_CM ? [...all.slice(0, -1), {lo: all[all.length - 1].lo, hi: run.hi}] : [...all, run]), []);
+
 /**
- * How far the wedge's section at `depth` from its wall stands out of the host: the most, over the band at that depth, by
- * which the wedge's top stands above the host's top, where the wedge stands (inside its island, outside every cut). Minus
- * infinity where it stands nowhere. The band is cut where any polygon of the host and wedge is met and where any two of
- * their planes stand level, so each stretch's gap is one plane's less another's: linear, and its highest at an end.
+ * The depths within (`a`, `b`), an interval between two events, at which the section lies inside the host. Each gap is linear
+ * there, so the section is read at a quarter, the middle and three quarters of the way across: the readings at the two quarters
+ * give every gap as a line, and the reading in the middle proves them lines. Where it does not, the interval is halved and each
+ * half read again; below `MIN_SPAN_CM` it is read once.
  */
-function excessAt(s: Section, depth: number): number {
-  const {plan, piece} = s;
-  const wall = piece.wall;
-  const dir: Pt = alongX(wall) ? {x: 1, y: 0} : {x: 0, y: 1};
-  const length = piece.bandHi - piece.bandLo;
-  const o = atAlong(wall, piece.bandLo, depth);
-  const end: Pt = {x: o.x + dir.x * length, y: o.y + dir.y * length};
-  const levels = s.levels.map((level): HostLevel => ({plan: level.plan, patches: level.patches.filter(x => meets(x.box, o, end))}));
-  const polys = [...s.outlines.filter(x => meets(x.box, o, end)).map(x => x.poly), ...levels.flatMap(level => level.patches.map(x => x.patch.poly))];
-  const planes = [
-    ...piece.planes.map(id => worldPlane(plan, id)),
-    ...levels.flatMap(level => [
-      {gx: 0, gy: 0, c: level.plan.plate},
-      ...level.patches.flatMap(x => x.patch.planes.map(id => worldPlane(level.plan, id))),
-    ]),
-  ];
-  const at = (t: number): Pt => ({x: o.x + dir.x * t, y: o.y + dir.y * t});
-  const gap = (q: Pt): number => wedgeTop(plan, piece, q) - hostTop(levels, q);
-  const island = plan.building.comps[wall.comp];
-  let worst = -Infinity;
-  for (const {from, to} of stretchesAlong(o, dir, length, polys, planes)) {
-    const mid = at((from + to) / 2);
-    if (!insideIsland(island, mid) || inCuts(plan, mid)) continue;
-    const near = from + (to - from) / 4, far = from + (3 * (to - from)) / 4;
-    const gapNear = gap(at(near)), gapFar = gap(at(far));
-    const slope = (gapFar - gapNear) / (far - near);
-    worst = Math.max(worst, gapNear - slope * (near - from), gapFar + slope * (to - far));
+function insideWithin(host: WedgeHost, a: number, b: number): InsideRun[] {
+  const width = b - a, mid = (a + b) / 2;
+  if (width <= MIN_SPAN_CM) {
+    const gaps = endGaps(host, mid);
+    return gaps.every(g => g <= SHELL_TOLERANCE_CM) ? [{lo: a, hi: b}] : [];
   }
-  return worst;
+  const d1 = a + width / 4, d2 = a + (3 * width) / 4;
+  const g1 = endGaps(host, d1), g2 = endGaps(host, d2);
+  if (linearBetween(g1, g2, endGaps(host, mid))) return insideBetween(g1, g2, d1, d2, a, b);
+  return joined([...insideWithin(host, a, mid), ...insideWithin(host, mid, b)]);
+}
+
+/** A depth from which the section lies inside the host (`inside`) or stands out of it. */
+export interface DepthRange { from: number; inside: boolean }
+
+/** The ranges of (`a`, `b`) the section is inside the host in, `runs`, and stands out of it in, in order. */
+function rangesOf(a: number, b: number, runs: readonly InsideRun[]): DepthRange[] {
+  const ranges: DepthRange[] = [];
+  let at = a;
+  for (const run of runs) {
+    if (run.lo - at > MIN_RUN_CM) ranges.push({from: at, inside: false});
+    ranges.push({from: run.lo, inside: true});
+    at = run.hi;
+  }
+  if (b - at > MIN_RUN_CM) ranges.push({from: at, inside: false});
+  return ranges;
 }
 
 /**
- * Decision 19, the gap a section stands out of its host by: how far the section of `piece`, a wedge of storey `plan`, at
- * `depth` from its wall stands out of the host `above` makes (`buryDepth`). A section is inside the host where this is at
- * most `SHELL_TOLERANCE_CM`. The measure of every grazing case, a wedge's apex level with the host's ridge.
- */
-export const buryExcess = (plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[], depth: number): number =>
-  excessAt(sectionOf(plan, piece, above), depth);
-
-/**
- * The depths a wedge is read at, lowest first: just clear of its wall and of its reach, evenly between, and just past the
- * depth of every vertex of the host's plans and roof patches, where a plan feature can change what the host holds.
- */
-function depthProbes(s: Section, reach: number): number[] {
-  const wall = s.piece.wall;
-  const polys = [...s.outlines.map(x => x.poly), ...s.levels.flatMap(level => level.patches.map(x => x.patch.poly))];
-  const vertexDepths = polys.flatMap(poly => poly.map(p => dot(sub(p, wall.a), wall.n) + DEPTH_STEP_CM));
-  const even = Array.from({length: DEPTH_GRID - 1}, (_, k) => (reach * (k + 1)) / DEPTH_GRID);
-  return sortedUnique([DEPTH_STEP_CM, reach - DEPTH_STEP_CM, ...even, ...vertexDepths]).filter(d => d >= DEPTH_STEP_CM && d <= reach - DEPTH_STEP_CM);
-}
-
-/**
- * Decisions 17 to 19 (BSA.D388): the depth from its wall at which a wedge's whole cross-section lies inside its host, and
- * stays inside it to the wedge's reach; undefined where the section stands out of the host at the reach itself, 0 where it
- * is inside at every depth read, so the wedge is wholly hidden and builds no part. `above` is the storeys over `plan`, lowest
- * first and each as cut and ended (`storeysOver`); the host is the plan's own hip roof and every part of them.
+ * Decisions 17 to 19 (BSA.D388, BSA.D391): the depth from its wall at which a wedge's whole cross-section first lies inside its
+ * host after it has first stood out of it. A wedge whose start is hidden has not yet stood out, so it runs on. Undefined where
+ * the section stands out of the host from where it first does to the wedge's reach; 0 where it stands out nowhere, or is
+ * inside again within `SHELL_TOLERANCE_CM` of the wall, so the wedge builds no part. `above` is the storeys over `plan`,
+ * lowest first and each as cut and ended; the host is the plan's own hip roof and every part of them.
  *
- * The method: the section is read at `depthProbes`, from the reach down, to the first depth where it stands out of the host
- * by more than `SHELL_TOLERANCE_CM` (`buryExcess`), then bisected between that depth and the next one read, to half the
- * tolerance. The depth returned is one the section is inside the host at, never short of the last depth it stands out at
- * by more than the bisection leaves. "Stays inside" is the first such depth wherever burial is monotone, and where a wedge
- * is buried and then stands out again it keeps that part, so an ending never opens a visible gap. A depth no more than
- * `SHELL_TOLERANCE_CM` is 0, short of the true first by no more than the tolerance.
+ * The depth returned is the first at which the section is inside, found exactly: the section is read between each two events
+ * (`eventDepths`), where each gap is linear in the depth, so no interval of depths inside the host is passed over however
+ * narrow, and an ending never lies short of the true depth.
  */
 export function buryDepth(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[]): number | undefined {
-  const s = sectionOf(plan, piece, above);
-  const probes = depthProbes(s, pieceFar(plan.building, piece));
-  const stands = (depth: number): boolean => excessAt(s, depth) > SHELL_TOLERANCE_CM;
-  const last = probes.findLastIndex(stands);
-  if (last < 0) return 0;
-  if (last === probes.length - 1) return undefined;
-  let outside = probes[last], inside = probes[last + 1];
-  while (inside - outside > DEPTH_STEP_CM) {
-    const mid = (outside + inside) / 2;
-    if (stands(mid)) outside = mid;
-    else inside = mid;
+  const reach = pieceFar(plan.building, piece);
+  if (!(reach > MIN_SPAN_CM)) return undefined;
+  const host = hostOf(plan, piece, above);
+  const events = eventDepths(host, reach);
+  let stoodOut = false;
+  for (let k = 0; k + 1 < events.length; k++) {
+    for (const {from, inside} of rangesOf(events[k], events[k + 1], insideWithin(host, events[k], events[k + 1]))) {
+      if (!inside) stoodOut = true;
+      else if (stoodOut) return from > SHELL_TOLERANCE_CM ? from : 0;
+    }
   }
-  return inside > SHELL_TOLERANCE_CM ? inside : 0;
+  return stoodOut ? undefined : 0;
 }
 
 /** `plan` with each wedge of its kept islands ended at its `buryDepth` below `above`: `farDist` the lesser of that depth and its own. */
@@ -201,23 +215,10 @@ function withEnds(plan: StoreyPlan, above: readonly StoreyPlan[]): StoreyPlan {
 
 /**
  * Decision 36: every plan with its cuts and its wedges' ends, from the top storey down, so every host and stack a storey
- * reads is final: each storey's cuts are read from its roof as solved (`cutIslandsOver`), then its wedges are ended against
- * the storeys over it, cut and ended. The plans may come in any order; they come back in the order given, each a copy;
- * none is changed.
+ * reads is final: each storey's cuts are read from its roof as solved (`cutIslandsOver`, over the unbroken stack of storeys
+ * above it), then its wedges are ended against every storey over it, cut and ended.
  */
-export function withCutsAndEnds(plans: readonly StoreyPlan[]): StoreyPlan[] {
-  const done: StoreyPlan[] = [];
-  const finished = new Map<StoreyPlan, StoreyPlan>();
-  for (const plan of [...plans].sort((p, q) => q.storey - p.storey)) {
-    const above = storeysOver(plan, done);
-    const cut: StoreyPlan = {...plan, cuts: cutIslandsOver(plan, stackOf(plan, above))};
-    const ended = withEnds(cut, above);
-    done.push(ended);
-    finished.set(plan, ended);
-  }
-  return plans.map(plan => {
-    const ended = finished.get(plan);
-    if (!ended) throw new Error(`${plan.label} storey ${plan.storey}: its cuts and ends were not decided`);
-    return ended;
-  });
-}
+export const withCutsAndEnds = (plans: readonly StoreyPlan[]): StoreyPlan[] => decideByStorey(plans, 'down', (plan, decided) => {
+  const cut: StoreyPlan = {...plan, cuts: cutIslandsOver(plan, stackOf(plan, storeysOver(plan, decided)))};
+  return withEnds(cut, [...decided].reverse());
+});

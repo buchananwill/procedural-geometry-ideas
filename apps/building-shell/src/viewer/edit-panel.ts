@@ -74,6 +74,19 @@ function button(label: string, title: string, onClick: () => void, id?: string):
   return b;
 }
 
+/** A line of the build's warnings, under the Ring list, hidden until it has text. */
+function warningNote(id: string): HTMLElement {
+  const note = el('div', undefined, 'refusals warn');
+  note.id = id;
+  return note;
+}
+
+/** Shows `text` in `note`, or hides it where there is none. */
+function showWarning(note: HTMLElement, text: string | null): void {
+  note.textContent = text ?? '';
+  note.hidden = text === null;
+}
+
 /** A number field that commits on `change` only (decision 10). An entry that is not a number is dropped and the field shows the draft's value again. */
 function numberField(id: string, step: number, commit: (value: number) => void, resync: () => void): HTMLInputElement {
   const i = el('input', undefined, 'num');
@@ -259,14 +272,11 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
   const pipeline = el('div', undefined, 'refusals');
   pipeline.id = 'edit-pipeline';
   // Journal decisions 261 and 262: the build's warning that fully internal Rings were dropped, under the Ring list.
-  const droppedNote = el('div', undefined, 'refusals warn');
-  droppedNote.id = 'edit-dropped';
+  const droppedNote = warningNote('edit-dropped');
   // Covered-storey roofs decision 11: the build's warning that plate islands were swallowed, beside it.
-  const swallowedNote = el('div', undefined, 'refusals warn');
-  swallowedNote.id = 'edit-swallowed';
+  const swallowedNote = warningNote('edit-swallowed');
   // Covered-storey roofs decision 25: the build's warning that pieces of a roof are stranded, beside it.
-  const strandedNote = el('div', undefined, 'refusals warn');
-  strandedNote.id = 'edit-stranded';
+  const strandedNote = warningNote('edit-stranded');
   const notice = el('div', undefined, 'notice');
   notice.id = 'edit-notice';
   const link = el('input', undefined, 'link');
@@ -500,14 +510,9 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
       rr.row.classList.toggle('dropped', dropped.includes(i));
     });
     const warning = droppedRingsWarning(dropped);
-    droppedNote.textContent = warning === null ? '' : `${warning}. Move, resize or remove ${byCount(dropped.length, 'it', 'them')} to change the building.`;
-    droppedNote.hidden = warning === null;
-    const swallowedText = swallowedWarning(v.report?.swallowed ?? []);
-    swallowedNote.textContent = swallowedText ?? '';
-    swallowedNote.hidden = swallowedText === null;
-    const strandedText = strandedWarning(v.report?.stranded ?? []);
-    strandedNote.textContent = strandedText ?? '';
-    strandedNote.hidden = strandedText === null;
+    showWarning(droppedNote, warning === null ? null : `${warning}. Move, resize or remove ${byCount(dropped.length, 'it', 'them')} to change the building.`);
+    showWarning(swallowedNote, swallowedWarning(v.report?.swallowed ?? []));
+    showWarning(strandedNote, strandedWarning(v.report?.stranded ?? []));
     notice.textContent = v.notice?.text ?? '';
     notice.className = v.notice?.bad ? 'notice bad' : 'notice';
     link.hidden = v.link === null;
