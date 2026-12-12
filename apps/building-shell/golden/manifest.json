@@ -27,7 +27,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -58,7 +59,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -88,7 +90,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -120,7 +123,8 @@
      "RoofInterior on Underside faces",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -152,7 +156,8 @@
      "RoofInterior on Underside faces",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -184,7 +189,8 @@
      "RoofInterior on Underside faces",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -216,7 +222,8 @@
      "RoofInterior on Underside faces",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -245,7 +252,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -274,7 +282,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -303,7 +312,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -329,7 +339,8 @@
     "partialCells": 56,
     "newEdgeKinds": [],
     "newConventions": [],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -358,7 +369,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -388,7 +400,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -418,7 +431,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -449,7 +463,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -478,7 +493,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -506,7 +522,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -534,7 +551,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -564,7 +582,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -594,7 +613,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -625,7 +645,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -656,7 +677,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -684,16 +706,14 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
   {
    "fixture": "StoreyRingConflictSwapped",
-   "cppReplayable": false,
-   "reasons": [
-    "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
-   ],
+   "cppReplayable": true,
    "expectedGenus": [
     0
    ],
@@ -703,10 +723,9 @@
    "clean": true,
    "shell": "StoreyRingConflictSwapped.json",
    "union": "StoreyRingConflictSwapped.union.json",
+   "input": "StoreyRingConflictSwapped.input.json",
    "report": {
-    "conflicts": [
-     "StoreyRingConflictSwapped: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
@@ -716,7 +735,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -745,7 +765,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -774,7 +795,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -805,7 +827,8 @@
     ],
     "droppedRings": [
      1
-    ]
+    ],
+    "swallowed": []
    },
    "violations": []
   },
@@ -836,7 +859,8 @@
     ],
     "droppedRings": [
      1
-    ]
+    ],
+    "swallowed": []
    },
    "violations": []
   },
@@ -866,7 +890,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -897,7 +922,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -927,7 +953,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -957,7 +984,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -990,7 +1018,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1023,7 +1052,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1058,7 +1088,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1093,7 +1124,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1128,7 +1160,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1163,7 +1196,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1194,7 +1228,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1225,7 +1260,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1258,7 +1294,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1287,7 +1324,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1316,16 +1354,14 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
   {
    "fixture": "Court5Seed1h300",
-   "cppReplayable": false,
-   "reasons": [
-    "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
-   ],
+   "cppReplayable": true,
    "expectedGenus": [
     1
    ],
@@ -1335,26 +1371,21 @@
    "clean": true,
    "shell": "Court5Seed1h300.json",
    "union": "Court5Seed1h300.union.json",
+   "input": "Court5Seed1h300.input.json",
    "report": {
-    "conflicts": [
-     "Court5Seed1h300: n=(-1.000000, 0.000000, 0.000000) d=-50.000: Wall storey 1 wall 6 (part 5) over Gable storey 0 wall 7 (part 3)",
-     "Court5Seed1h300: n=(-1.000000, 0.000000, 0.000000) d=-50.000: Wall storey 2 wall 3 (part 10) over Gable storey 1 wall 6 (part 9)",
-     "Court5Seed1h300: n=(0.000000, 1.000000, 0.000000) d=200.000: Wall storey 1 wall 2 (part 5) over Gable storey 0 wall 11 (part 2)",
-     "Court5Seed1h300: n=(0.000000, 1.000000, 0.000000) d=200.000: Wall storey 2 wall 2 (part 10) over Gable storey 1 wall 2 (part 8)",
-     "Court5Seed1h300: n=(1.000000, 0.000000, 0.000000) d=500.000: Wall storey 1 wall 1 (part 5) over Gable storey 0 wall 1 (part 3)",
-     "Court5Seed1h300: n=(1.000000, 0.000000, 0.000000) d=500.000: Wall storey 2 wall 1 (part 10) over Gable storey 1 wall 1 (part 7)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 87,
+    "partialCells": 79,
     "newEdgeKinds": [],
     "newConventions": [
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1374,23 +1405,19 @@
    "shell": "Court16Seed1h250.json",
    "union": "Court16Seed1h250.union.json",
    "report": {
-    "conflicts": [
-     "Court16Seed1h250: n=(-1.000000, 0.000000, 0.000000) d=-100.000: Wall storey 1 wall 9 (part 8) over Gable storey 0 wall 7 (part 3)",
-     "Court16Seed1h250: n=(0.000000, 1.000000, 0.000000) d=550.000: Wall storey 1 wall 6 (part 8) over Gable storey 0 wall 4 (part 2)",
-     "Court16Seed1h250: n=(0.000000, 1.000000, 0.000000) d=550.000: Wall storey 2 wall 2 (part 14) over Gable storey 1 wall 6 (part 10)",
-     "Court16Seed1h250: n=(1.000000, 0.000000, 0.000000) d=300.000: Wall storey 1 wall 3 (part 8) over Gable storey 0 wall 8 (part 5)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 93,
+    "partialCells": 81,
     "newEdgeKinds": [],
     "newConventions": [
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1422,7 +1449,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": [
     "genus per component 0, expected 0,0: genus 0 at (0, 0, 0)"
@@ -1457,7 +1485,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": [
     "two components lie 9.766e-4 cm apart, within CLEAN_TOLERANCE_CM, at (500.0009765625, 100, 0) and (500, 100, 0)"
@@ -1488,7 +1517,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1517,7 +1547,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1548,7 +1579,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1577,7 +1609,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1606,7 +1639,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1635,7 +1669,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1665,7 +1700,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1696,7 +1732,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1724,7 +1761,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1754,7 +1792,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1782,7 +1821,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1813,7 +1853,8 @@
     ],
     "droppedRings": [
      20
-    ]
+    ],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1844,7 +1885,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1873,16 +1915,14 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
   {
    "fixture": "Court14Seed7h250",
-   "cppReplayable": false,
-   "reasons": [
-    "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
-   ],
+   "cppReplayable": true,
    "expectedGenus": [
     1
    ],
@@ -1892,21 +1932,21 @@
    "clean": true,
    "shell": "Court14Seed7h250.json",
    "union": "Court14Seed7h250.union.json",
+   "input": "Court14Seed7h250.input.json",
    "report": {
-    "conflicts": [
-     "Court14Seed7h250: n=(0.000000, -1.000000, 0.000000) d=-250.000: Wall storey 2 wall 0 (part 7) over Gable storey 1 wall 4 (part 6)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 168,
+    "partialCells": 107,
     "newEdgeKinds": [],
     "newConventions": [
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1935,7 +1975,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -1956,24 +1997,20 @@
    "shell": "SplitCourt1Seed1h250.json",
    "union": "SplitCourt1Seed1h250.union.json",
    "report": {
-    "conflicts": [
-     "SplitCourt1Seed1h250: n=(-1.000000, 0.000000, 0.000000) d=-600.000: Wall storey 1 wall 4 (part 9) over Gable storey 0 wall 13 (part 7)",
-     "SplitCourt1Seed1h250: n=(-1.000000, 0.000000, 0.000000) d=-600.000: Wall storey 2 wall 4 (part 14) over Gable storey 1 wall 4 (part 12)",
-     "SplitCourt1Seed1h250: n=(1.000000, 0.000000, 0.000000) d=900.000: Wall storey 1 wall 1 (part 9) over Gable storey 0 wall 2 (part 2)",
-     "SplitCourt1Seed1h250: n=(1.000000, 0.000000, 0.000000) d=900.000: Wall storey 2 wall 1 (part 14) over Gable storey 1 wall 1 (part 11)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 1,
     "tucks": 0,
-    "partialCells": 217,
+    "partialCells": 180,
     "newEdgeKinds": [],
     "newConventions": [
      "Cheek faces",
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": [
     "cheeks 1, expected 0, at (250, 700, 400)"
@@ -2009,7 +2046,8 @@
      "RoofInterior on Underside faces",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": [
     "1 Unclassified Edges: (0, 500, 250) to (250, 250, 500.0048828125)",
@@ -2068,7 +2106,8 @@
      "RoofInterior on Underside faces",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": [
     "genus per component 2, expected 1: genus 2 at (0, 0, 0)",
@@ -2102,7 +2141,8 @@
     ],
     "droppedRings": [
      1
-    ]
+    ],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2135,7 +2175,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2166,7 +2207,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2197,7 +2239,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2229,7 +2272,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2258,7 +2302,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2289,7 +2334,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2320,7 +2366,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2352,7 +2399,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2384,7 +2432,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2415,7 +2464,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2446,7 +2496,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2481,7 +2532,8 @@
      "RoofInterior on Underside faces",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2507,12 +2559,13 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 112,
+    "partialCells": 144,
     "newEdgeKinds": [],
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2520,8 +2573,7 @@
    "fixture": "BuriedRise",
    "cppReplayable": false,
    "reasons": [
-    "a side not one run from 0 to its length",
-    "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
+    "a side not one run from 0 to its length"
    ],
    "expectedGenus": [
     0
@@ -2533,9 +2585,7 @@
    "shell": "BuriedRise.json",
    "union": "BuriedRise.union.json",
    "report": {
-    "conflicts": [
-     "BuriedRise: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
@@ -2545,7 +2595,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2576,7 +2627,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2607,7 +2659,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2638,7 +2691,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2669,7 +2723,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2700,7 +2755,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2732,7 +2788,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2764,7 +2821,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2796,7 +2854,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2828,7 +2887,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2860,7 +2920,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2891,7 +2952,8 @@
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2922,7 +2984,8 @@
     ],
     "droppedRings": [
      4
-    ]
+    ],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2951,7 +3014,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -2980,7 +3044,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -3011,7 +3076,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -3040,7 +3106,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -3069,7 +3136,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -3098,7 +3166,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -3127,7 +3196,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -3156,7 +3226,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -3185,7 +3256,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -3214,7 +3286,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -3243,7 +3316,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -3272,7 +3346,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -3301,7 +3376,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   },
@@ -3330,7 +3406,8 @@
      "InternalCorner between Rings, named by geometry (C++: RingJunction)",
      "Roof lines cut exactly (C++: staircase)"
     ],
-    "droppedRings": []
+    "droppedRings": [],
+    "swallowed": []
    },
    "violations": []
   }
