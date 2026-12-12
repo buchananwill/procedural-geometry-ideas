@@ -102,28 +102,51 @@ plate outline (BSA.D370) changed. Its tuck count is unchanged and no tuck is new
 `y = 550` (storey 1 facing -y, storey 2 facing +y) grows from 6,516.1 cm² to 19,548.3 cm². The outline change moves the
 faces Manifold tucks; the cause of a tuck is still unknown (BSA.F87).
 
-## `GableUnderTowerCorner`'s tuck, the user's draft 10 (BSA.F128)
+## The tucks the covered-storey roofs spec added (BSA.F129, BSA.D384)
 
-[GableUnderTowerCorner](<../../examples/NarrowUpperStorey-draft.input (10).json>), the user's draft 10, builds closed
-under the covered-storey roofs spec, with no conflict and no Cheek, and one tuck. The tuck lies on the N wall line
-`y = 2000`: its storey 1 layer faces +y and its storey 2 layer faces -y, each 122,779 cm² over x 500 to 1000, z 500 to
-750. The test that the fixture builds with no tuck
-([covered-storey.test.ts](../../apps/building-shell/tests/covered-storey.test.ts)) is red, and stays red until the tuck
-is fixed. It is not a pin: it asserts the correct result.
+The covered-storey roofs spec raised the tucked split-court builds from 4 to 97, and gave draft 10
+([GableUnderTowerCorner](<../../examples/NarrowUpperStorey-draft.input (10).json>)) a tuck it did not have. Prediction 49
+(no fixture gains a tuck) failed for these builds, and BSA.D383 amended it: a new tuck is explained and labelled, and
+prevented only where prevention is cheaper than labelling.
 
-Whether draft 10 tucked before the spec was measured at `513b6c5`, in a git worktree of that commit, over the same
-file: it did not tuck. It built with no tuck, no Cheek and no Unclassified Edge, and with three Wall-over-Gable
-conflicts, which the spec's gable clip (BSA.D375) removed. So draft 10's tuck is new with the spec, which breaks
-prediction 49 (no fixture gains a tuck). The tuck's cause is still unknown (BSA.F87): the clip changes the faces
-Manifold unions, and the union leaves a tuck on this plan.
+**The mechanism (BSA.F129).** Every new tuck lies where a storey's gable piece faces a passing Ring's upper wall prism
+back to back. The two faces are coplanar and opposite, and the contact between them is bare: no third part of the
+union holds it. The contact is not new. At `513b6c5` it lay on the same planes with the same overlaps (draft 10's is
+122,779.1 cm² in both trees), but the storey's hip solid held 50 to 75% of it on both sides. Spec decision 2 ends the
+hip solid at the wall line, so nothing holds it now. Draft 10's tuck is this contact on `y = 2000`, where its N gable on the
+abutted stretch x 500 to 1000 lies back to back with ring 3's S wall: the storey 1 layer faces +y and the storey 2 layer
+faces -y, each 122,779.1 cm² over z 500 to 750.
 
-## Tucks the covered-storey roofs spec brought back (BSA.D378)
+**The figures (BSA.F129).** Over 2,421 split-court builds (seeds 1 to 13, at 250, 263 and 300 cm, with their one-pitch
+twins):
 
-Seven builds tuck that did not before, each found by a test that asserts the correct result and is red. No spec decision
-names them, and the tuck's cause is still unknown (BSA.F87), so each is reported, not fixed:
+| tree | contacts of this kind | bare | tucked | builds that tuck |
+|---|---|---|---|---|
+| head | 1,492 | 1,492 | 111 | 97 |
+| `513b6c5` | 1,470 | 27 | 4 | 4 |
 
-- `s6h250`, `s6h263` and `s6h300/SplitCourt8`, `s12h250` and `s12h300/SplitCourt20` and `s13h300/SplitCourt11` tucked
-  until the holed roof (holed roof decision 48), which left them with none. They tuck again.
-  [robustness.test.ts](../../apps/building-shell/tests/robustness.test.ts) holds each as `TUCKS_GONE_WITH_THE_CUT`.
-- `s2h250/SplitCourt8`'s unsplit twin builds two Tuck faces of 10,547 cm² each, which the split fixture does not. No half
-  of that split is held by the storey above, so BSA.D377's exemption does not cover it.
+- Every Tuck face in both trees lies on this contact kind. Gable/Gable, Cheek/Gable and Wall/Wall contacts never tuck.
+- A bare contact tucks only sometimes. Whether it does depends on parts away from it: dropping draft 10's storey-1 wall
+  prism, its hip solid or its storey-2 tower removes its tuck (BSA.F87). Which of two bare contacts tucks is Manifold's
+  choice: `s2h250/SplitCourt8` and its unsplit twin have the same bare contacts and tuck on different ones, so the twin
+  builds two Tuck faces of 10,547 cm² each that the split fixture does not. No half of that split is held by the storey
+  above, so BSA.D377's exemption does not cover it.
+- No prevention is clearly cheap. Embedding, trimming or pushing a part each adds faces to tag and moves the contact to
+  the upper plate, a known tuck site; burying the contact again would change spec decision 2's outline.
+
+**Accepted as labelled artefacts (BSA.D384).** The tuck pass already labels both layers `Tuck` and lays no Cells on
+them, which covers all 97 builds, so no prevention is made. The rise from 4 to 97 tucked builds is a known cost for the
+Cell-free unit and for the MCF reading of the shell.
+
+**The red tests.** Eight tests of the correct result stay red under this note, until a tuck is prevented. None is a
+pin: each asserts what the correct build is.
+
+- `GableUnderTowerCorner builds with no tuck (prediction 49)` in
+  [covered-storey.test.ts](../../apps/building-shell/tests/covered-storey.test.ts).
+- The six split-band courtyards `s6h250/SplitCourt8`, `s6h263/SplitCourt8`, `s6h300/SplitCourt8`,
+  `s12h250/SplitCourt20`, `s12h300/SplitCourt20` and `s13h300/SplitCourt11`, each as `split-band courtyard <key> builds`
+  in [robustness.test.ts](../../apps/building-shell/tests/robustness.test.ts). They tucked until the holed roof (holed
+  roof decision 48) left them none, and `TUCKS_GONE_WITH_THE_CUT` there states that none is the correct result.
+- `SplitCourt8, at one pitch, with no half held by the storey above, builds its unsplit twin's canonical shell` for
+  seed 2 at 250 cm storeys, in the same file.
+
