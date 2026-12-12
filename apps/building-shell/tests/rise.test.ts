@@ -13,7 +13,7 @@ import {
   ridgeSlopeReadings, risePieces, slopeInBuilding, storeyGables, storeyRises,
 } from '../src/rise.ts';
 import {ShellBuild, buildShellDetailed, buildShellFromUnion} from '../src/shell.ts';
-import {StoreyPlan, buildingOf, planChecked, planStorey, storeyForms} from '../src/storey.ts';
+import {StoreyPlan, buildingOf, planChecked, planStorey, roofForms, storeyForms} from '../src/storey.ts';
 import {unionPlans} from '../src/union.ts';
 import {WIRE_FORMS, readInput, writeInput} from '../src/wire/input-adapter.ts';
 import type {BuildingShellInputV1} from '../src/wire/input-types.ts';
@@ -30,7 +30,7 @@ const rise = (name: string): ShellFixture => {
 
 /** The limit context production gives one of a storey's rises: its wall, island and band, and the storey's gables. */
 function limitContextOf(f: ShellFixture, plan: StoreyPlan, r: RisePiece): LimitContext {
-  const forms = storeyForms(storeyRings(f, plan.storey));
+  const forms = roofForms(f, plan.storey);
   return {plan, wall: r.piece.wall, comp: plan.building.comps[r.piece.wall.comp], rise: r.rise, gables: storeyGables(plan, storeyRises(forms.walls, forms.covered))};
 }
 
@@ -218,11 +218,12 @@ describe('journal decision 209, M1: each rise fixture against hand-named planes 
     expect(intervalTop(b.union, x + 0.013, y + 0.017, 250.5)).toBeCloseTo(want.z, 1);
   });
 
-  it('names the cap that won: the floor, the wall top, the rise\'s own maxHeight', () => {
+  it('names the cap that won: the floor, the rise\'s own maxHeight; the wall-top cap is deleted (covered-storey roofs decision 20)', () => {
     const cap = (name: string) => planStorey(rise(name), 0).rises?.map(r => [r.cap, r.capCm]);
     expect(cap('OverhangCappedRise')).toEqual([['floor', 249]]);
-    expect(cap('SetBackCappedRise')).toEqual([['wallTop', 250]]);
-    expect(cap('BuriedRise')).toEqual([['wallTop', 250]]);
+    expect(cap('SetBackCappedRise')).toEqual([[undefined, undefined]]);
+    // The storey above stands flush on BuriedRise's wall top and covers it: the band is clipped away, so no rise starts.
+    expect(cap('BuriedRise')).toBeUndefined();
     expect(cap('FlatTopRise')).toEqual([['maxHeight', 200]]);
     expect(cap('MidWallRise')).toEqual([[undefined, undefined]]);
   });

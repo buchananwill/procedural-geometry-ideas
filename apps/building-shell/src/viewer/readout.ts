@@ -16,7 +16,10 @@ export function distance(a: Readonly<Vec3>, b: Readonly<Vec3>): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
-/** The source of a face, as the spec names it: a source wall label for Wall, Gable and Cheek, a plane for Roof. */
+/**
+ * The source of a face, as the spec names it: a source wall label for Wall, Gable and Cheek, a plane for Roof. A Wall
+ * face's wall indexes the storey's wall outline, a Gable or Cheek face's the roof's (covered-storey roofs decision 4).
+ */
 export function sourceLabel(build: ShellBuild, tag: FaceTag): string {
   const plan = build.union.plans.find(p => p.storey === tag.storey);
   if (tag.kind === 'Roof') {
@@ -24,7 +27,7 @@ export function sourceLabel(build: ShellBuild, tag: FaceTag): string {
     return plane ? `plane ${tag.plane} (${plane.label})` : `plane ${tag.plane}`;
   }
   if (tag.wall < 0) return 'no source wall';
-  const wall = plan?.building.walls.find(w => w.id === tag.wall);
+  const wall = (tag.kind === 'Wall' ? plan?.wallBuilding : plan?.building)?.walls.find(w => w.id === tag.wall);
   return wall ? `wall ${tag.wall} (${wallLabel(wall)})` : `wall ${tag.wall}`;
 }
 

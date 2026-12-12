@@ -8,7 +8,7 @@ import {errorMessage} from '../errors.ts';
 import {RING_FORMS, RING_SIDES, RISE_FACINGS} from '../fixture.ts';
 import type {FixtureRing, RingForm, RingSide, RiseFacing} from '../fixture.ts';
 import {DEFAULT_RISE_FACING} from '../ring-forms.ts';
-import {droppedRingsWarning} from '../shell.ts';
+import {PlateIslandRef, droppedRingsWarning, swallowedWarning} from '../shell.ts';
 import type {Draft, DraftAction, FieldName, Refusal} from './draft.ts';
 import {canRedo, canUndo, resolveSides} from './draft.ts';
 import {CAP_TOO_LOW_NOTE, PITCH_STEP_DEG, canHalveStretch, canSplitStretch, capTooLowToBuild, sideLengthCm} from './edit.ts';
@@ -31,6 +31,11 @@ export interface PanelView {
    * its report names them; null when the build on show is not the draft's.
    */
   dropped: readonly number[] | null;
+  /**
+   * Covered-storey roofs decision 11: the plate islands the draft's own build swallowed under a lower roof, as its report
+   * names them; null when the build on show is not the draft's.
+   */
+  swallowed: readonly PlateIslandRef[] | null;
   /** Journal decision 198, M2: why a valid draft is not being built (a build that did not finish, a very tall draft), offered with Build; null when it is. */
   held: string | null;
   notice: Notice | null;
@@ -260,13 +265,16 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
   // Journal decisions 261 and 262: the build's warning that fully internal Rings were dropped, under the Ring list.
   const droppedNote = el('div', undefined, 'refusals warn');
   droppedNote.id = 'edit-dropped';
+  // Covered-storey roofs decision 11: the build's warning that plate islands were swallowed, beside it.
+  const swallowedNote = el('div', undefined, 'refusals warn');
+  swallowedNote.id = 'edit-swallowed';
   const notice = el('div', undefined, 'notice');
   notice.id = 'edit-notice';
   const link = el('input', undefined, 'link');
   link.id = 'edit-link-text';
   link.readOnly = true;
   link.addEventListener('focus', () => link.select());
-  body.append(title, list, droppedNote, listActions, fields, actions, held, refusals, pipeline);
+  body.append(title, list, droppedNote, swallowedNote, listActions, fields, actions, held, refusals, pipeline);
 
   for (const input of [loadInput, startLoad]) {
     input.addEventListener('change', async () => {
@@ -495,6 +503,9 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
     const warning = droppedRingsWarning(dropped);
     droppedNote.textContent = warning === null ? '' : `${warning}. Move, resize or remove ${dropped.length === 1 ? 'it' : 'them'} to change the building.`;
     droppedNote.hidden = warning === null;
+    const swallowedText = swallowedWarning(v.draft ? v.swallowed ?? [] : []);
+    swallowedNote.textContent = swallowedText ?? '';
+    swallowedNote.hidden = swallowedText === null;
     notice.textContent = v.notice?.text ?? '';
     notice.className = v.notice?.bad ? 'notice bad' : 'notice';
     link.hidden = v.link === null;

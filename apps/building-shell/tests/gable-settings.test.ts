@@ -366,13 +366,6 @@ describe('decision 12 (WP-S1.1, H1): a rise capped within RISE_MIN_CAP_CM of its
     }
     expect(topAt(await build(capped('BoxAboveTop', 300, 500, 5.05)), 400, 2)).toBeCloseTo(5.05, 1);
   });
-
-  // The rule reads the lowest cap whatever its source: SetBackCappedRise's wall-top cap is the storey height.
-  it('applies to the wall-top cap too: a storey 4 cm tall caps the rise below the threshold, one 6 cm tall does not', () => {
-    const f = RISE_FIXTURES.find(x => x.name === 'SetBackCappedRise') as ShellFixture;
-    expect(planStorey({...f, storeyHeight: 4}, 0).rises ?? []).toEqual([]);
-    expect(planStorey({...f, storeyHeight: 6}, 0).rises?.map(r => [r.cap, r.capCm])).toEqual([['wallTop', 6]]);
-  });
 });
 
 // ---- WP-S1.1, L1 and L4: where `split` cuts ----------------------------------------------------------------------------

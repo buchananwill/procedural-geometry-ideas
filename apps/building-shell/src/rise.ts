@@ -34,6 +34,9 @@ import type {StoreyPlan} from './storey.ts';
  */
 export interface RisePiece { rise: GableRise; piece: Piece; limitPlane?: number; capCm?: number; cap?: RiseCapName }
 
+/** Every gable piece a storey builds: its own, then its rises' (gable rise decision 8). */
+export const storeyPieces = (plan: StoreyPlan): Piece[] => [...plan.roof.pieces, ...(plan.rises ?? []).map(r => r.piece)];
+
 /** Decision 12 (journal decision 204): the floor cap stands this far below an overhanging storey's floor. */
 export const FLOOR_CAP_GAP_CM = 1;
 
@@ -51,8 +54,8 @@ export const FLOOR_CAP_GAP_CM = 1;
  * - **The margin**: 5 cm, nearly twice the worst measured. A cap that low is a rise no one sees.
  * - It is no derivation of the shell's tolerances: it is 500 times `SHELL_TOLERANCE_CM` and about 1,300 times
  *   `CLEAN_TOLERANCE_CM`. The failure is the aspect of a corner sliver, not a length below a weld or cleaning step.
- * - The floor cap and the wall-top cap stand at least a storey height less `FLOOR_CAP_GAP_CM` above the plate, so they
- *   reach it only on storeys under 6 cm tall; the rule reads the lowest cap whatever its source all the same.
+ * - The floor cap stands at least a storey height less `FLOOR_CAP_GAP_CM` above the plate, so it reaches it only on
+ *   storeys under 6 cm tall; the rule reads the lowest cap whatever its source all the same.
  */
 export const RISE_MIN_CAP_CM = 5;
 
@@ -136,6 +139,15 @@ export function ringSideLineIds(rings: readonly StoreyRing[]): LineId[] {
 export type BandsOfLine = (line: LineId) => GableRise[];
 
 /**
+ * Covered-storey roofs decision 14: a line's claimed bands cut to the stretches that start a gable, before `claimedWalls`
+ * reads them. A band keeps its settings on each stretch it keeps.
+ */
+export type BandClip = (line: LineId, bands: readonly GableRise[]) => GableRise[];
+
+/** The clip of a storey with no storey above: every claimed band whole. */
+export const keepWhole: BandClip = (_line, bands) => [...bands];
+
+/**
  * Journal decision 243, rule 3 (the band rule, for covered bands): **a gable stretch is built even where a neighbouring
  * Ring covers all of it at plate level**; the union shows whatever stands above the neighbour's roof. Every claimed band
  * of every Ring side line that algorithm B and the union walls have not taken, and that overlaps no union wall on its
@@ -153,7 +165,7 @@ export interface ClaimedForms { walls: UnionWall[]; changed: boolean; covered: C
 
 /**
  * Gable rise decision 5 as amended (journal decisions 220 and 243), on a storey's union walls as `unionWallForms`
- * derives them and the Building built from them (`b`):
+ * derives them and the Building built from them (`b`), over bands `clip` has cut (covered-storey roofs decision 14):
  * - The all-gable walls are grouped by algorithm B's extent (their line and `algorithmBSpan`). The claimed bands that
  *   count on an extent are those `bandCountsOnExtent` gives: those overlapping its span (journal decision 243, rule 3).
  *   `algorithmBBuildsGable` decides the extent once, and every wall on it takes that verdict.
@@ -165,11 +177,11 @@ export interface ClaimedForms { walls: UnionWall[]; changed: boolean; covered: C
  * Every band is built once: by algorithm B, as one rise carried by the first wall, in order, that overlaps it, or as a
  * covered rise. `changed` says whether any wall changed form, so the caller rebuilds the Building only then.
  */
-export function claimedWalls(rings: StoreyRing[], walls: readonly UnionWall[], b: Building, covered: CoveredBands = coveredBands): ClaimedForms {
+export function claimedWalls(rings: StoreyRing[], walls: readonly UnionWall[], b: Building, covered: CoveredBands = coveredBands, clip: BandClip = keepWhole): ClaimedForms {
   const lines: {line: LineId; bands: GableRise[]}[] = [];
   const bandsOf: BandsOfLine = l => {
     let hit = lines.find(x => sameLineId(x.line, l));
-    if (!hit) lines.push(hit = {line: l, bands: claimedBands(rings, l)});
+    if (!hit) lines.push(hit = {line: l, bands: clip(l, claimedBands(rings, l))});
     return hit.bands;
   };
   const extents: LineExtent[] = [];
@@ -276,7 +288,7 @@ const insideIsland = (comp: Comp, p: Pt): boolean => inPoly(p, comp.outer, false
  * the finished building (`built`, `SlopeInBuilding`, journal decision 231), and whether a gable of its wall stands over
  * the walk line in its place (`replaced`, `GableOverWalk`, journal decision 243, rule 1).
  */
-interface FacePoly { plane: number; poly: Pt[]; built: boolean; replaced: boolean }
+export interface FacePoly { plane: number; poly: Pt[]; built: boolean; replaced: boolean }
 
 /** A face whose slope is on the walk: built (journal decision 231), and not replaced over the walk line (decision 243). */
 const onWalk = (f: FacePoly): boolean => f.built && !f.replaced;
@@ -347,7 +359,7 @@ function pieceRect(b: Building, piece: Piece): Pt[] {
  * decision 243, rule 1: a face a gable replaces over the walk line (`replaced`) gives no plane where no piece wins; the
  * gable over it is a rise, which is no piece of the roof before rises, and its slope is not on the walk.
  */
-function builtSurface(b: Building, comp: Comp, faces: readonly FacePoly[], pieces: readonly Piece[]): Surface {
+export function builtSurface(b: Building, comp: Comp, faces: readonly FacePoly[], pieces: readonly Piece[]): Surface {
   const hip = hipFace(faces);
   return p => {
     const base = hip(p);
@@ -685,21 +697,18 @@ export const floorCap: CapPolicy = ctx => {
   return m === undefined ? undefined : m * ctx.f.storeyHeight - ctx.plan.plate - FLOOR_CAP_GAP_CM;
 };
 
-/** Decision 12 (journal decision 204, F72): the wall top (the plate) of the storey directly above, where it overlaps the reach. */
-export const wallTopCap: CapPolicy = ctx => (storeysOf(ctx.f).includes(ctx.plan.storey + 1) && overlaps(ctx, ctx.plan.storey + 1) ? ctx.f.storeyHeight : undefined);
-
 /** Decision 12's caps by name (journal decision 209, N1), in the order a tie between them is read. */
-export const RISE_CAP_NAMES = ['maxHeight', 'floor', 'wallTop'] as const;
+export const RISE_CAP_NAMES = ['maxHeight', 'floor'] as const;
 
 /** One of `RISE_CAP_NAMES`. */
 export type RiseCapName = typeof RISE_CAP_NAMES[number];
 
 /** Decision 12's caps. The lowest that applies caps the rise, the first by `RISE_CAP_NAMES` among equals. */
-export const RISE_CAPS: Readonly<Record<RiseCapName, CapPolicy>> = {maxHeight: maxHeightCap, floor: floorCap, wallTop: wallTopCap};
+export const RISE_CAPS: Readonly<Record<RiseCapName, CapPolicy>> = {maxHeight: maxHeightCap, floor: floorCap};
 
 // ---- The piece (decisions 8 to 10) ---------------------------------------------------------------------------------
 
-const inwardOf = (n: WallLine['n']): Pt => ({'+x': {x: 1, y: 0}, '-x': {x: -1, y: 0}, '+y': {x: 0, y: 1}, '-y': {x: 0, y: -1}}[n]);
+export const inwardOf = (n: WallLine['n']): Pt => ({'+x': {x: 1, y: 0}, '-x': {x: -1, y: 0}, '+y': {x: 0, y: 1}, '-y': {x: 0, y: -1}}[n]);
 
 /** The storey walls standing on a line, facing its way. */
 function wallsOnLine(b: Building, line: LineId): Wall[] {
@@ -761,7 +770,7 @@ export interface RiseOnLine { line: LineId; rise: GableRise }
 
 /**
  * A storey gable whose rise its own `maxHeight` holds within `RISE_MIN_CAP_CM` of the plate builds no piece, so it
- * replaces no slope (journal decision 243, rule 1). The floor and wall-top caps stand at least a storey height less
+ * replaces no slope (journal decision 243, rule 1). The floor cap stands at least a storey height less
  * `FLOOR_CAP_GAP_CM` above the plate, so on any storey taller than 6 cm only `maxHeight` can, and the gables are read
  * from bands without heights.
  */

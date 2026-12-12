@@ -2,11 +2,12 @@
 // Wall and Gable Cell carries the Ring side its raw wall came from, read from the fixture's Ring rectangles, the
 // storey's union walls and its covered rises' bands (journal decision 244), never from anything inside the mesh.
 // Browser-safe.
-import {RING_SIDES, ShellFixture, storeyRings} from './fixture.ts';
+import {RING_SIDES, ShellFixture, StoreyRing, storeyRings} from './fixture.ts';
 import type {ShellFace} from './faces.ts';
 import {WallLine, loopRuns, ringSideLines, storeyLoops} from './ring-forms.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {storeyForms} from './storey.ts';
+import {plateRings} from './cover.ts';
+import {roofForms} from './storey.ts';
 
 /**
  * One Cell's provenance: the Ring and the side its raw wall came from. `ringModelIndex` is the Ring's model index (its
@@ -30,16 +31,29 @@ function onFaceLine(l: WallLine, axis: 'x' | 'y', at: number, outward: number): 
   return l.axis === axis && l.n === (outward > 0 ? `-${axis}` : `+${axis}`) && Math.abs(l.at - at) <= SHELL_TOLERANCE_CM;
 }
 
+/** The Rings whose sides a face of one kind can name, and the stretches of their lines where those sides show. */
+interface Visible { rings: StoreyRing[]; stretches: WallLine[] }
+
+/** The union walls of `rings`: the outline they trace. */
+const outlineWalls = (rings: readonly StoreyRing[]): WallLine[] => storeyLoops(rings.map(r => r.ring.rect)).flatMap(loopRuns);
+
 /**
- * The stretches of a storey's lines where a Ring side shows: its union walls, and the bands of its covered rises (journal
- * decision 244, gable rise decision 14). A covered rise stands on a stretch of a Ring side that a neighbouring Ring covers
- * at plate level (journal decision 243, rule 3), so its Gable face lies where no union wall does; its band is that face's
- * visible stretch, and the Ring and side that claim it are its source, whether or not the line holds a union wall.
+ * The stretches of a storey's lines where a Ring side shows, for a Wall face and for a Gable face (covered-storey roofs
+ * decision 4). A Wall face stands on the wall prisms' outline, the union walls of every Ring on the storey. A Gable face
+ * stands on the roof's, the union walls of the storey's plate Rings alone, and the bands of its covered rises (journal
+ * decision 244, gable rise decision 14); only a plate Ring's side claims a gable. A covered rise stands on a stretch of a
+ * Ring side that a neighbouring Ring covers at plate level (journal decision 243, rule 3), so its Gable face lies where no
+ * union wall does; its band is that face's visible stretch, and the Ring and side that claim it are its source, whether or
+ * not the line holds a union wall.
  */
-export function visibleStretches(fixture: ShellFixture, storey: number): WallLine[] {
-  const rings = storeyRings(fixture, storey);
-  const covered = storeyForms(rings).covered.map(({line, rise}): WallLine => ({axis: line.axis, at: line.at, n: line.n, lo: rise.lo, hi: rise.hi}));
-  return [...storeyLoops(rings.map(r => r.ring.rect)).flatMap(loopRuns), ...covered];
+export function visibleStretches(fixture: ShellFixture, storey: number, kind: 'Wall' | 'Gable'): Visible {
+  if (kind === 'Wall') {
+    const rings = storeyRings(fixture, storey);
+    return {rings, stretches: outlineWalls(rings)};
+  }
+  const rings = plateRings(fixture, storey);
+  const covered = roofForms(fixture, storey).covered.map(({line, rise}): WallLine => ({axis: line.axis, at: line.at, n: line.n, lo: rise.lo, hi: rise.hi}));
+  return {rings, stretches: [...outlineWalls(rings), ...covered]};
 }
 
 /**
@@ -51,11 +65,12 @@ export function visibleStretches(fixture: ShellFixture, storey: number): WallLin
  * takes the nearest (`sourceAt`). Empty for every other kind. One reader per fixture, so each storey is traced once.
  */
 export function makeSourceSpans(fixture: ShellFixture): (face: ShellFace) => SourceSpan[] {
-  const walls = new Map<number, WallLine[]>();
-  const wallsOf = (storey: number): WallLine[] => {
-    let w = walls.get(storey);
-    if (!w) { w = visibleStretches(fixture, storey); walls.set(storey, w); }
-    return w;
+  const seen = new Map<string, Visible>();
+  const visibleOf = (storey: number, kind: 'Wall' | 'Gable'): Visible => {
+    const key = `${kind}${storey}`;
+    let v = seen.get(key);
+    if (!v) { v = visibleStretches(fixture, storey, kind); seen.set(key, v); }
+    return v;
   };
   return face => {
     const kind = face.tag.kind;
@@ -64,8 +79,9 @@ export function makeSourceSpans(fixture: ShellFixture): (face: ShellFace) => Sou
     const axis = Math.abs(ny) > Math.abs(nx) ? 'y' : 'x';
     const outward = axis === 'y' ? ny : nx;
     const at = face.offset * outward;
-    const visible = wallsOf(face.tag.storey).filter(l => onFaceLine(l, axis, at, outward));
-    const candidates: SourceSpan[] = storeyRings(fixture, face.tag.storey).flatMap(({index, ring}) => {
+    const {rings, stretches} = visibleOf(face.tag.storey, kind);
+    const visible = stretches.filter(l => onFaceLine(l, axis, at, outward));
+    const candidates: SourceSpan[] = rings.flatMap(({index, ring}) => {
       const lines = ringSideLines(ring.rect);
       return RING_SIDES.flatMap((side, k) => {
         const l = lines[side];

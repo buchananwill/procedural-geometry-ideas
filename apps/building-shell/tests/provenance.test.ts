@@ -3,6 +3,7 @@
 // The independent check reads the fixture's Ring rectangles here, never the pipeline's spans.
 import {describe, expect, it} from 'vitest';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
+import {plateRings} from '../src/cover.ts';
 import {EXPORTED_FIXTURES, RING_SIDES, ShellFixture, fixtureByName, ring, storeyRings} from '../src/fixture.ts';
 import type {CellSource, SourceSpan} from '../src/provenance.ts';
 import type {Vec3} from '../src/tags.ts';
@@ -25,7 +26,9 @@ function sidesOnPlane(f: ShellFixture, shell: BuildingShell, face: number): Sour
   const {normal, offset, tag} = shell.faces[face];
   const alongY = Math.abs(normal[0]) > Math.abs(normal[1]);
   const outward = alongY ? normal[0] : normal[1];
-  return storeyRings(f, tag.storey).flatMap(({index, ring}) => RING_SIDES.flatMap((side, k) => {
+  // Covered-storey roofs decisions 2 and 4: only a plate Ring's side claims a gable; a Wall face names any Ring standing on the storey.
+  const rings = tag.kind === 'Gable' ? plateRings(f, tag.storey) : storeyRings(f, tag.storey);
+  return rings.flatMap(({index, ring}) => RING_SIDES.flatMap((side, k) => {
     const l = ringSideLines(ring.rect)[side];
     const onPlane = l.axis === (alongY ? 'x' : 'y') && Math.abs(l.at - offset * outward) <= SHELL_TOLERANCE_CM;
     const facing = (side === 'E' || side === 'N') === outward > 0;

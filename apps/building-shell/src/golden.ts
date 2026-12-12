@@ -5,12 +5,13 @@
 import {z} from 'zod';
 import {EDGE_KINDS} from './edges.ts';
 import {PlanRefusal} from './errors.ts';
-import {RING_SIDES, storeyRings, storeysOf} from './fixture.ts';
-import type {ShellFixture, StoreyRing} from './fixture.ts';
+import {plateRings} from './cover.ts';
+import {RING_SIDES, storeysOf} from './fixture.ts';
+import type {ShellFixture} from './fixture.ts';
 import type {ShellMesh} from './mesh.ts';
 import {ringSideLines, storeyLoops, unionWallForms} from './ring-forms.ts';
 import type {ShellReport} from './shell.ts';
-import {storeyForms} from './storey.ts';
+import {roofForms} from './storey.ts';
 import type {RawPart, StoreyForms} from './storey.ts';
 import type {FaceTag, PartlessTag, Plane3} from './tags.ts';
 import type {ShellUnion} from './union.ts';
@@ -112,8 +113,8 @@ export type RiseForms = Pick<StoreyForms, 'walls' | 'covered'>;
  * Gable rise decision 17: whether any storey of `f` builds a rise. A rise reached through flush Rings has every side
  * one whole run, so `isOneWholeRun` alone would offer it as replayable; so has an all-gable wall that journal decision
  * 220 turns into a rise. Each storey is read in one of three ways (journal decision 222, L1, as ruled in decision 224):
- * - **The walls the pipeline plans from** (`forms`, `storeyForms` by default): the storey builds a rise where one of
- *   them carries one, or where it has a covered rise (journal decision 243, rule 3).
+ * - **The walls the pipeline plans from** (`forms`, `roofForms` by default, over the storey's plate Rings): the storey
+ *   builds a rise where one of them carries one, or where it has a covered rise (journal decision 243, rule 3).
  * - **On a `PlanRefusal` there, the per-extent derivation alone** (`unionWallForms`, without decision 220's claimed
  *   bands); a refusal from that too reads as no rise, the refusal being `readInput`'s and the build's to report.
  * - **Any other error propagates.** Decision 220's derivation has throw sites of its own (`algorithmBSpan`, a second
@@ -121,11 +122,11 @@ export type RiseForms = Pick<StoreyForms, 'walls' | 'covered'>;
  *   offered to the C++ replay.
  * `forms` is a parameter only so a test can reach each branch.
  */
-export function buildsARise(f: ShellFixture, forms: (rings: StoreyRing[]) => RiseForms = storeyForms): boolean {
+export function buildsARise(f: ShellFixture, forms: (f: ShellFixture, n: number) => RiseForms = roofForms): boolean {
   return storeysOf(f).some(n => {
-    const rings = storeyRings(f, n);
+    const rings = plateRings(f, n);
     try {
-      const planned = forms(rings);
+      const planned = forms(f, n);
       return planned.walls.some(w => w.rises?.length) || planned.covered.length > 0;
     } catch (e) {
       if (!(e instanceof PlanRefusal)) throw e;
@@ -205,6 +206,7 @@ export const ShellReportSchema = z.strictObject({
   newEdgeKinds: z.array(z.enum(EDGE_KINDS)),
   newConventions: z.array(z.string()),
   droppedRings: z.array(z.number().int().nonnegative()),
+  swallowed: z.array(z.strictObject({storey: z.number().int().nonnegative(), island: z.number().int().nonnegative()})),
 });
 
 /** The residue classes the golden set enrols a member of, each by its stable name (journal decision 161). */

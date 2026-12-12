@@ -7,6 +7,7 @@
 import type {ErrorStatus, Manifold} from 'manifold-3d';
 import {CleanStats, NO_CLEAN, cleanMesh, meshOf} from './clean.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
+import {withDrops} from './cover.ts';
 import {ShellFixture, storeysOf} from './fixture.ts';
 import {Wasm, getManifold} from './manifold.ts';
 import {errorMessage} from './errors.ts';
@@ -271,12 +272,16 @@ export function unionRawParts(wasm: Wasm, label: string, plans: StoreyPlan[], pa
   return {label, status, closed, genus, mesh, boolean, clean, imprint, tuck, tags, parts, plans, triTags, conflicts, survivingInternal, cheeks};
 }
 
-/** Unions already-planned storeys: builds every raw part, then `unionRawParts`. */
+/**
+ * Unions already-planned storeys: decides which islands build no roof, from the bottom storey up (covered-storey roofs
+ * decision 12), builds every raw part, then `unionRawParts`.
+ */
 export function unionPlans(wasm: Wasm, label: string, plans: StoreyPlan[]): ShellUnion {
   const tags = makeShellTags();
   const ctx: PartContext = makePartContext(wasm, tags);
-  for (const plan of plans) buildStoreyParts(ctx, plan);
-  return unionRawParts(wasm, label, plans, ctx.parts, tags);
+  const decided = withDrops(plans);
+  for (const plan of decided) buildStoreyParts(ctx, plan);
+  return unionRawParts(wasm, label, decided, ctx.parts, tags);
 }
 
 /** Spec decisions 2, 12 to 17: every storey of the fixture planned, stacked and unioned. */

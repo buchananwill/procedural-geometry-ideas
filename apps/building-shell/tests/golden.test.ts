@@ -6,9 +6,10 @@ import {readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {beforeAll, describe, expect, it} from 'vitest';
+import {plateRings} from '../src/cover.ts';
 import {PlanRefusal, errorMessage} from '../src/errors.ts';
 import {UnionWall, storeyLoops, unionWallForms} from '../src/ring-forms.ts';
-import {RING_SIDES, ShellFixture, fixtureByName, ring, storeyRings, storeysOf} from '../src/fixture.ts';
+import {RING_SIDES, ShellFixture, fixtureByName, ring, storeysOf} from '../src/fixture.ts';
 import {
   BUILDS_A_RISE, GoldenEntry, GoldenEntrySchema, GoldenManifest, GoldenManifestSchema, LIVE_RESIDUE_CLASSES, MANIFEST_FILE, NOT_ONE_WHOLE_RUN, RESIDUE_CLASS_NAMES,
   RETIRED_RESIDUE_CLASSES, Replayability, UnionStages, buildsARise,
@@ -18,7 +19,7 @@ import {BuildingShell, buildShellDetailed} from '../src/shell.ts';
 import {withFileModelIndices} from '../src/wire/dump.ts';
 import {readInput, writeInput} from '../src/wire/input-adapter.ts';
 import type {BuildingShellInputV1, WireRun, WireVec2} from '../src/wire/input-types.ts';
-import {planStorey, storeyForms} from '../src/storey.ts';
+import {planStorey, roofForms} from '../src/storey.ts';
 import {
   GOLDEN_FIXTURES, MODEL_ORDER_CONFLICTS, MODEL_ORDER_ORACLES, RESIDUE_CLASSES, RING_DROP_ORACLES, RULE_ORACLES, UNMOVED_BY_FILE_ORDER, fileReversedName,
   goldenFiles, goldenInput,
@@ -286,10 +287,10 @@ describe('C++ replayability (journal decision 152, amended)', () => {
     // Journal decisions 222 (L1) and 224: only a PlanRefusal falls back, to the per-extent derivation, whose own refusal
     // reads as no rise. Nothing else is caught here, so an unexpected error fails this test as it fails the export.
     const any = storeysOf(r.fixture).some(n => {
-      const rings = storeyRings(r.fixture, n);
+      const rings = plateRings(r.fixture, n);
       let walls: readonly UnionWall[];
       try {
-        const forms = storeyForms(rings);
+        const forms = roofForms(r.fixture, n);
         if (forms.covered.length) return true;
         walls = forms.walls;
       } catch (e) {

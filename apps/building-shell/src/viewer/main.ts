@@ -4,7 +4,7 @@
 // `(await buildShellDetailed(f)).shell`.
 import {errorMessage} from '../errors.ts';
 import {GABLE_SETTING_FIXTURES, HOLED_FIXTURES, PORT_FIXTURES, RING_CONFLICT_FIXTURES, RISE_FIXTURES, SHELL_FIXTURES, ShellFixture, storeysOf} from '../fixture.ts';
-import {ShellBuild, buildShellDetailed, droppedRingsWarning} from '../shell.ts';
+import {ShellBuild, buildShellDetailed, droppedRingsWarning, swallowedWarning} from '../shell.ts';
 import type {Vec3} from '../tags.ts';
 import {readInput} from '../wire/input-adapter.ts';
 import {GOLDEN_FIXTURES} from '../../tests/golden-fixtures.ts';
@@ -204,6 +204,9 @@ function renderReport(b: ShellBuild): void {
   // Journal decisions 261 and 262: the warning that fully internal Rings were dropped from the solve, each named.
   const dropped = droppedRingsWarning(r.droppedRings);
   item(`droppedRings (${r.droppedRings.length})`, dropped ?? 'none', dropped !== null);
+  // Covered-storey roofs decision 11: the warning that plate islands lie under a lower storey's roof, each named.
+  const swallowed = swallowedWarning(r.swallowed);
+  item(`swallowed (${r.swallowed.length})`, swallowed ?? 'none', swallowed !== null);
   box.append(dl);
   const details = el('details');
   details.append(el('summary', 'ShellReport as JSON'));
@@ -574,6 +577,7 @@ function renderPanel(): void {
     pipelineMessage: showingDraft ? pipelineMessage : null,
     // Journal decisions 261 and 262: the Rings the draft's own build dropped, read from its report.
     dropped: d && build && builtFixture === d.fixture ? build.shell.report.droppedRings : null,
+    swallowed: d && build && builtFixture === d.fixture ? build.shell.report.swallowed : null,
     held: showingDraft ? held : null,
     notice,
     link,

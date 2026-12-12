@@ -10,6 +10,9 @@ import {Wasm, getManifold} from './manifold.ts';
 import type {AlongAxis} from './storey.ts';
 import {ShellUnion, unionShell} from './union.ts';
 
+/** One island of a storey's roof Building: the storey, and the island's index among that plan's islands. */
+export interface PlateIslandRef { storey: number; island: number }
+
 export interface ShellReport {
   conflicts: string[];
   survivingInternal: number;
@@ -31,6 +34,12 @@ export interface ShellReport {
    * renumbered: a shell from `input@1` names the file's own model indices (`withFileModelIndices`).
    */
   droppedRings: number[];
+  /**
+   * Covered-storey roofs decisions 10 and 11: the warning that plate islands lie under a lower storey's kept roof, as the
+   * storey and island of each, in storey then island order; empty when none does. A swallowed island builds no roof part,
+   * and its wall prisms are built.
+   */
+  swallowed: PlateIslandRef[];
 }
 
 export interface BuildingShell {
@@ -71,6 +80,17 @@ export function droppedRingsWarning(droppedRings: readonly number[]): string | n
   if (!droppedRings.length) return null;
   const names = droppedRings.length === 1 ? `Ring ${droppedRings[0]} is` : `Rings ${droppedRings.slice(0, -1).join(', ')} and ${droppedRings[droppedRings.length - 1]} are`;
   return `${names} fully internal and dropped from the solve: ${droppedRings.length === 1 ? 'it builds' : 'they build'} nothing`;
+}
+
+/**
+ * Covered-storey roofs decision 11: the report's warning in words, naming each swallowed plate island by its storey and
+ * index; null when none was swallowed.
+ */
+export function swallowedWarning(swallowed: readonly PlateIslandRef[]): string | null {
+  if (!swallowed.length) return null;
+  const names = swallowed.map(({storey, island}) => `island ${island} of storey ${storey}`);
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${list} lie${swallowed.length === 1 ? 's' : ''} under a lower storey's roof: ${swallowed.length === 1 ? 'it builds' : 'they build'} no roof`;
 }
 
 /** A BuildingShell with the intermediate records it was read from, for tests and the viewer. */
@@ -116,6 +136,7 @@ function report(fixture: ShellFixture, u: ShellUnion, faces: ShellFace[], edges:
     newEdgeKinds: NEW_EDGE_KINDS.filter(k => emitted.has(k)),
     newConventions,
     droppedRings: internalRings(fixture),
+    swallowed: [...u.plans].sort((p, q) => p.storey - q.storey).flatMap(plan => plan.drops.flatMap((drop, island) => (drop === 'swallowed' ? [{storey: plan.storey, island}] : []))),
   };
 }
 

@@ -2,36 +2,44 @@
 // (spec decisions 2 to 11). Parts are never pre-unioned: the one union is `union.ts`'s.
 import type {Mesh, Vec2} from 'manifold-3d';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
+import {RoofDrop, coverClip, keptDrops, plateRings} from './cover.ts';
 import {ShellFixture, StoreyRing, storeyRings} from './fixture.ts';
 import {Wasm} from './manifold.ts';
 import {UnionWall, storeyLoops, unionWallForms, wallSel} from './ring-forms.ts';
-import {CoveredRise, RisePiece, claimedWalls, risePieces} from './rise.ts';
+import {BandClip, CoveredRise, RisePiece, claimedWalls, keepWhole, risePieces, storeyPieces} from './rise.ts';
 import {Piece, RoofParts, solveRoofParts} from './roof/algoB.ts';
-import {Building, Comp, Plane, Pt, Wall, buildFromLoops, ccwLoop, compLoops, planeAt} from './roof/model.ts';
+import {Building, Comp, Plane, Pt, Wall, buildFromLoops, ccwLoop, compLoops, planeAt, wallLabel} from './roof/model.ts';
 import {alongX, atAlong, bboxReach} from './roof/wall-line.ts';
 import {relabelled} from './errors.ts';
 import {LocalTag, PartlessTag, Plane3, ShellTags, Vec3, addFace, samePlane} from './tags.ts';
 import {TriIndices, TriSoup, WeldStats, triCross, weldAndSnap} from './weld.ts';
 import {add3, dot3, scale3, sub3} from './vec3.ts';
 
-/** One storey's union outline (as a roof-gable `Building`) and its solved roof. */
+/** One storey's two outlines (as roof-gable `Building`s) and its solved roof. */
 export interface StoreyPlan {
   /** The fixture (or case) name, for every error this storey raises. */
   label: string;
   storey: number;
   floor: number;
   plate: number;
+  /** The roof's Building: the union outline of the storey's plate Rings; no island where it has none. */
   building: Building;
+  /** The wall prisms' Building: the union outline of every Ring on the storey. */
+  wallBuilding: Building;
   roof: RoofParts;
   /**
    * Gable rise decision 8: the storey's rises, each one more gable piece beside `roof.pieces`, never part of the roof
    * solve. Set by `planStorey`; absent on a plan built from a Building alone.
    */
   rises?: RisePiece[];
+  /**
+   * Covered-storey roofs decisions 9 to 12: per island of `building`, whether its roof parts are built. Every island is
+   * kept until `withDrops` decides them across the plans.
+   */
+  drops: RoofDrop[];
 }
 
-/** Every gable piece a storey builds: its own, then its rises' (gable rise decision 8). */
-export const storeyPieces = (plan: StoreyPlan): Piece[] => [...plan.roof.pieces, ...(plan.rises ?? []).map(r => r.piece)];
+export {storeyPieces};
 
 export type PartKind = 'wallPrism' | 'hip' | 'gable';
 
@@ -57,16 +65,17 @@ export const makePartContext = (wasm: Wasm, tags: ShellTags): PartContext => ({w
 
 /**
  * Solves one storey's roof. A skeleton refusal is a hard error naming the label and storey (journal decision 51), an
- * `IslandRefusal` still, with its fields.
+ * `IslandRefusal` still, with its fields. `wallBuilding` is the Building of the wall prisms, the roof's own where the
+ * storey has no Ring passing through it.
  */
-export function planBuilding(label: string, storey: number, floor: number, plate: number, building: Building): StoreyPlan {
+export function planBuilding(label: string, storey: number, floor: number, plate: number, building: Building, wallBuilding: Building = building): StoreyPlan {
   let roof: RoofParts;
   try {
     roof = solveRoofParts(building, {far: 'plane'});
   } catch (e) {
     throw relabelled(`${label} storey ${storey}`, e);
   }
-  return {label, storey, floor, plate, building, roof};
+  return {label, storey, floor, plate, building, wallBuilding, roof, drops: keptDrops(building)};
 }
 
 /**
@@ -83,14 +92,15 @@ export interface StoreyForms { building: Building; walls: UnionWall[]; covered: 
  * and pitch. The walls are
  * derived per extent (`unionWallForms`), then gable rise decision 5 as amended by journal decisions 220 and 243 decides
  * which all-gable walls algorithm B keeps and which bands are covered rises (`claimedWalls`), which reads algorithm B's
- * span off the Building those walls give. Where a wall changes form the Building is built again.
+ * span off the Building those walls give and reads each claimed band as `clip` has cut it. Where a wall changes form the
+ * Building is built again. No Rings give the empty Building.
  */
-export function storeyForms(rings: StoreyRing[]): StoreyForms {
+export function storeyForms(rings: StoreyRing[], clip: BandClip = keepWhole): StoreyForms {
   const rects = rings.map(r => r.ring.rect);
   const loops = storeyLoops(rects);
   const derived = unionWallForms(rings, loops);
   const first = buildingOf(loops, derived);
-  const {walls, changed, covered} = claimedWalls(rings, derived, first);
+  const {walls, changed, covered} = claimedWalls(rings, derived, first, undefined, clip);
   return {building: changed ? buildingOf(loops, walls) : first, walls, covered};
 }
 
@@ -105,33 +115,41 @@ export function buildingOf(loops: Pt[][], walls: UnionWall[]): Building {
 }
 
 /**
+ * Covered-storey roofs decisions 2 and 14: storey `n`'s roof forms, over its plate Rings alone and its claimed bands
+ * clipped where the storey above covers the wall top.
+ */
+export const roofForms = (f: ShellFixture, n: number): StoreyForms => storeyForms(plateRings(f, n), coverClip(f, n));
+
+/**
  * Solves an already-built storey Building, with every check a fixture's storey must pass. Each is a hard error naming
  * the label and storey:
  * - a skeleton refusal, naming the island and its cause (journal decision 51, holed roof decision 17);
  * - any `solveRoofParts` note, since `buildPieces` writes one only when it drops a piece (journal decisions 64, 73).
  */
-export function planChecked(label: string, storey: number, floor: number, plate: number, building: Building): StoreyPlan {
-  const plan = planBuilding(label, storey, floor, plate, building);
+export function planChecked(label: string, storey: number, floor: number, plate: number, building: Building, wallBuilding: Building = building): StoreyPlan {
+  const plan = planBuilding(label, storey, floor, plate, building, wallBuilding);
   if (plan.roof.notes.length) throw new Error(`${label} storey ${storey}: gable piece dropped: ${plan.roof.notes.join('; ')}`);
   return plan;
 }
 
 /**
- * Spec decisions 2 to 4 and 9: storey `n`'s plan is the union of its Rings' rectangles, its walls' forms derived from
- * the Rings', roofed as if it were the top storey (`storeyForms`, then `planChecked`). A Ring side authored with a
- * form other than hip or gable is a hard error naming the fixture and storey.
+ * Covered-storey roofs decisions 2 and 3: storey `n`'s plan. Its roof is solved over its plate Rings alone, its walls'
+ * forms derived from theirs (`roofForms`, then `planChecked`); its wall prisms stand over every Ring on the storey. A Ring
+ * side authored with a form other than hip or gable is a hard error naming the fixture and storey.
  */
 export function planStorey(f: ShellFixture, n: number): StoreyPlan {
   const rings = storeyRings(f, n);
   if (!rings.length) throw new Error(`${f.name} storey ${n}: no Ring holds this storey`);
   let forms: StoreyForms;
+  let wallBuilding: Building;
   try {
-    forms = storeyForms(rings);
+    forms = roofForms(f, n);
+    wallBuilding = buildingOf(storeyLoops(rings.map(r => r.ring.rect)), []);
   } catch (e) {
     // A plan refusal keeps its class through the label (journal decision 146).
     throw relabelled(`${f.name} storey ${n}`, e);
   }
-  const plan = planChecked(f.name, n, n * f.storeyHeight, (n + 1) * f.storeyHeight, forms.building);
+  const plan = planChecked(f.name, n, n * f.storeyHeight, (n + 1) * f.storeyHeight, forms.building, wallBuilding);
   // Gable rise decision 8: a storey with no rise carries none, so its plan is the roof solve's alone.
   if (!forms.walls.some(w => w.rises?.length) && !forms.covered.length) return plan;
   try {
@@ -185,9 +203,10 @@ function triangulateLoops(wasm: Wasm, loops: Pt[][]): TriIndices[] {
  * The island's outline extruded from floor to plate, for part `id`: its floor cap and its Wall sides, and with
  * `plateCap` its Internal cap at the plate (holed roof decision 24). Each loop of `compLoops` is written at the floor and
  * then each at the plate, the caps are triangulated from the loops together, the holes holes in them, and wall `j` of
- * loop `k` is the side from that loop's vertex `j` to `j + 1`. An island with no hole writes its one loop.
+ * loop `k` is the side from that loop's vertex `j` to `j + 1`, tagged with the id `wallId` gives it. An island with no
+ * hole writes its one loop.
  */
-function extrudeOutline(ctx: PartContext, plan: StoreyPlan, comp: Comp, id: number, plateCap: boolean): TriSoup {
+function extrudeOutline(ctx: PartContext, plan: StoreyPlan, comp: Comp, id: number, plateCap: boolean, wallId: (w: Wall) => number): TriSoup {
   const tag = (t: LocalTag, pl: Plane3): number => addFace(ctx.tags, {...t, storey: plan.storey, part: id}, pl);
   const loops = compLoops(comp);
   const starts: number[] = [];
@@ -205,7 +224,7 @@ function extrudeOutline(ctx: PartContext, plan: StoreyPlan, comp: Comp, id: numb
   for (const w of comp.walls) {
     const n = loops[w.loop].length;
     const i = starts[w.loop] + w.edge, j = starts[w.loop] + (w.edge + 1) % n;
-    const f = tag({kind: 'Wall', wall: w.id, plane: -1}, wallPlane(w));
+    const f = tag({kind: 'Wall', wall: wallId(w), plane: -1}, wallPlane(w));
     tris.push(i, j, m + j, i, m + j, m + i);
     faceIDs.push(f, f);
   }
@@ -225,7 +244,20 @@ function plateBottom(ctx: PartContext, plan: StoreyPlan, comp: Comp, id: number)
 
 /** Spec decision 6: the island's outline extruded from floor to plate, capped Internal at the plate. */
 function wallPrism(ctx: PartContext, plan: StoreyPlan, ci: number, comp: Comp): RawPart {
-  return finishPart(ctx, plan, 'wallPrism', `wall prism island ${ci}`, extrudeOutline(ctx, plan, comp, ctx.parts.length, true));
+  return finishPart(ctx, plan, 'wallPrism', `wall prism island ${ci}`, extrudeOutline(ctx, plan, comp, ctx.parts.length, true, w => w.id));
+}
+
+/**
+ * Covered-storey roofs decision 4: the id of the wall of `plan.wallBuilding` that stands where the roof island's wall `w`
+ * does, so a holed hip solid's sides carry their wall prism's own tags (they merge as one identity). A roof island wall
+ * that is no wall of the wall outline is a hard error naming the storey: the holed hip solid's sides would then clash with
+ * the wall prism's.
+ */
+function wallPrismWallId(plan: StoreyPlan, w: Wall): number {
+  const same = (p: Pt, q: Pt): boolean => p.x === q.x && p.y === q.y;
+  const wall = plan.wallBuilding.walls.find(o => same(o.a, w.a) && same(o.b, w.b));
+  if (!wall) throw new Error(`${plan.label} storey ${plan.storey}: the holed roof island's wall ${wallLabel(w)} is no wall of the storey's wall outline`);
+  return wall.id;
 }
 
 /**
@@ -240,7 +272,7 @@ function wallPrism(ctx: PartContext, plan: StoreyPlan, ci: number, comp: Comp): 
 function hipSolid(ctx: PartContext, plan: StoreyPlan, ci: number, comp: Comp): RawPart {
   const id = ctx.parts.length;
   const b = plan.building;
-  const {positions, tris, faceIDs} = comp.holes.length ? extrudeOutline(ctx, plan, comp, id, false) : plateBottom(ctx, plan, comp, id);
+  const {positions, tris, faceIDs} = comp.holes.length ? extrudeOutline(ctx, plan, comp, id, false, w => wallPrismWallId(plan, w)) : plateBottom(ctx, plan, comp, id);
   for (const face of plan.roof.faces) {
     if (face.wall.comp !== ci) continue;
     const pl = b.planes[face.wall.plane];
@@ -482,13 +514,19 @@ function gablePiece(ctx: PartContext, plan: StoreyPlan, k: number, piece: Piece)
   return finishPart(ctx, plan, 'gable', name, raw);
 }
 
-/** Spec decision 5: one wall prism and one hip solid per island, and one solid per gable piece, a rise's included. */
+/**
+ * Covered-storey roofs decisions 3, 5 and 9 to 11: one wall prism per island of the wall outline; one hip solid per island
+ * of the roof outline and one solid per gable piece, a rise's included, where the island's roof is kept (`plan.drops`).
+ * The prism and hip solid of islands of one index are built together, in index order.
+ */
 export function buildStoreyParts(ctx: PartContext, plan: StoreyPlan): RawPart[] {
   const out: RawPart[] = [];
-  plan.building.comps.forEach((comp, ci) => {
-    out.push(wallPrism(ctx, plan, ci, comp));
-    out.push(hipSolid(ctx, plan, ci, comp));
-  });
-  storeyPieces(plan).forEach((piece, k) => out.push(gablePiece(ctx, plan, k, piece)));
+  const islands = Math.max(plan.wallBuilding.comps.length, plan.building.comps.length);
+  for (let ci = 0; ci < islands; ci++) {
+    const prism = plan.wallBuilding.comps[ci], roof = plan.building.comps[ci];
+    if (prism) out.push(wallPrism(ctx, plan, ci, prism));
+    if (roof && plan.drops[ci] === 'kept') out.push(hipSolid(ctx, plan, ci, roof));
+  }
+  storeyPieces(plan).forEach((piece, k) => { if (plan.drops[piece.wall.comp] === 'kept') out.push(gablePiece(ctx, plan, k, piece)); });
   return out;
 }

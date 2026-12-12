@@ -347,6 +347,49 @@ export const GABLE_SETTING_FIXTURES: readonly ShellFixture[] = (() => {
   ];
 })();
 
+/**
+ * `TowerThroughPlate` (covered-storey roofs test 39, adopted from `examples/NarrowUpperStorey-draft.input (6).json`),
+ * the tower standing on `k` storeys: a 2000 square Ring 0 over storeys 0 to 2, S and N at 60 degrees and E and W at 22.5; a
+ * 2000 square Ring 1 on storey 0 at 45, overlapping Ring 0's NE corner; and the 600 square tower on storeys 0 to `k - 1` at
+ * 22.5, which pokes out of Ring 0's E side. The draft is `k = 4`.
+ */
+export const towerThroughPlate = (k: number): ShellFixture => fixture(`TowerThroughPlateK${k}`, [
+  ring([0, 0, 2000, 2000], 0, 3, 60, {E: {form: 'hip', deg: 22.5}, W: {form: 'hip', deg: 22.5}}),
+  ring([1500, 1500, 3500, 3500], 0, 1, 45),
+  ring([1600, 1600, 2200, 2200], 0, k, 22.5),
+]);
+
+/** The tower's storey counts `TowerThroughPlate` is tested over (covered-storey roofs test 39). */
+export const TOWER_STOREY_COUNTS: readonly number[] = [1, 2, 3, 4, 5, 6];
+
+/**
+ * Covered-storey roofs tests 37, 38, 42 and 46 (`building-shell-covered-storey-roofs-decisions.md`), each a layout the spec
+ * rules on. Not in `EXPORTED_FIXTURES` or the golden set, and not listed by the viewer.
+ * - `StackedGableOneRing`, `StackedGableThreeRings`, `StackedGableOneUnderTwo` (test 37): a 1000 cm square gabled W and E at
+ *   45, as one Ring over three storeys, as three stacked Rings, and as a one-storey Ring under a two-storey Ring. The three
+ *   build the same face lists, and each end wall carries one Gable identity, the top storey's.
+ * - `SplitWingOneRing`, `SplitWingStacked` (test 38): a two-storey 1000 cm Ring with a one-storey wing beside it, and the
+ *   same building with the two-storey Ring split into two stacked Rings. They build the same shell.
+ * - `FrontBlock` (test 42): storey 0 `[0, 0, 1000, 1000]` hipped at 30 with its S side claimed gable, storey 1
+ *   `[0, 0, 1000, 400]` hipped at 30, whose S wall stands on storey 0's S wall top and covers it.
+ * - `SwallowedTower` (test 46): storey 0 `[0, 0, 1000, 1000]` at 45, with a one-storey tower `[350, 350, 650, 650]` at 45 on
+ *   it, wholly under storey 0's roof.
+ */
+export const COVERED_STOREY_FIXTURES: readonly ShellFixture[] = (() => {
+  const square: Rect = [0, 0, 1000, 1000];
+  const ends: RingSides = {W: gable, E: gable};
+  const wing = ring([1000, 0, 1500, 1000], 0, 1, 30);
+  return [
+    fixture('StackedGableOneRing', [ring(square, 0, 3, 45, ends)]),
+    fixture('StackedGableThreeRings', [ring(square, 0, 1, 45, ends), ring(square, 1, 1, 45, ends), ring(square, 2, 1, 45, ends)]),
+    fixture('StackedGableOneUnderTwo', [ring(square, 0, 1, 45, ends), ring(square, 1, 2, 45, ends)]),
+    fixture('SplitWingOneRing', [ring(square, 0, 2, 30), wing]),
+    fixture('SplitWingStacked', [ring(square, 0, 1, 30), ring(square, 1, 1, 30), wing]),
+    fixture('FrontBlock', [ring(square, 0, 1, 30, {S: gable}), ring([0, 0, 1000, 400], 1, 1, 30)]),
+    fixture('SwallowedTower', [ring(square, 0, 1, 45), ring([350, 350, 650, 650], 1, 1, 45)]),
+  ];
+})();
+
 // ---- The holed layouts, by role --------------------------------------------------------------------------------------
 // Every named layout on an island with a hole, by the role it plays for the port, in one table (R10, BSA.D356).
 // - Oracle input: built and held to the oracles (spec decision 32's invariants, the golden set, and for the
