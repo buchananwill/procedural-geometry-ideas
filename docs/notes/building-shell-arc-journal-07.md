@@ -246,6 +246,9 @@ session 3's own.
    `tests/viewer-facts.test.ts` (BSA.D385).
 4. **`examples/NarrowUpperStorey-draft.input (9).json` is untracked and unexplained**; the user has not said whether it
    belongs to the arc.
+5. **Before any heavy CPU work (a test sweep, a golden re-export, a dev build), message the MCF session ("Cell Net vs
+   octree proximity")**: it runs timed Unreal benches on this machine and asked on 2026-12-12 to be warned while one
+   runs.
 
 ## Decisions
 
