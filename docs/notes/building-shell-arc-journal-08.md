@@ -284,11 +284,30 @@ session 3's own.
     as a finding. Golden drift reds are U4's and are listed by fixture; U2 re-exports nothing.
   - **AMENDED by decision BSA.D389:** Its last clause, that golden drift reds are U4's and U2 re-exports nothing,
     contradicts BSA.D371 and is struck; the lead's error, from not fetching BSA.D371 before ruling.
+  - **AMENDED by decision BSA.D391:** Its depth-0 clause is replaced: a wedge is ended only after it has stood out of
+    its host, and only a wedge that stands out nowhere builds no part.
 - **389. U2 re-exports the golden set it changes, in its own commit, after its code is reviewed and verified, as
   BSA.D371 rules for every unit.** Each changed fixture is listed with the spec prediction that explains it (48 to 59,
   67, 68); a change no prediction explains stops the unit for a ruling (spec decision 48).
   - Adding `stranded` to `ShellReport` changes every golden's bytes by that field alone; that change is attributed to
     decision 25 for the whole set, and any other difference is attributed per fixture.
   - The viewer shows `stranded` beside `swallowed`, as BSA.D371 rules.
+- **390. The user, 2026-12-12: Draft 9 is deleted** (`examples/NarrowUpperStorey-draft.input (9).json`, untracked): the
+  user ruled it superseded by draft 10, which differs only in its two N/S gable pitches (45° against 22.5°), and nothing
+  in the arc read it. Closes open item 4.
+- **391. A wedge's `buryDepth` is the first depth at which its section lies inside the host after it has first stood out
+  of it; a wedge that never stands out builds no part.** The U2 draft (`6037be4`) returns instead the depth from which
+  the section stays inside to the reach, and flagged the choice; this ruling replaces both readings.
+  - Spec decision 17 and the spec's preamble say a wedge "ends where it is first buried". A wedge that stands out and
+    then passes into a storey above ends there, even if it would emerge again past that storey: that is the case
+    decision 17 exists for, the robustness rises standing through a storey above (BSA.D376). The draft's reading would
+    carry such a rise on past the storey, so it is declined.
+  - A wedge whose start is hidden (a covered stretch kept under BSA.D375 that lies inside the storey above at its wall)
+    has not yet stood out, so it is not "first buried" at depth 0; it runs on until, having stood out, it is buried. The
+    literal "first inside depth" would delete it and the gable BSA.D375 keeps.
+  - BSA.D388's depth-0 clause is amended to this: no wedge is ended at a depth where it has not yet stood out, and only
+    a wedge that stands out nowhere between its wall and its reach builds no part.
+  - `buryDepth`'s precision property in BSA.D388 stands: never short of the true depth by more than
+    `SHELL_TOLERANCE_CM`.
 
 ## Findings
