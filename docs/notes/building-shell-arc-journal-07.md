@@ -391,6 +391,15 @@ session 3's own.
   - The seven tucks (six `TUCKS_GONE_WITH_THE_CUT` split courtyards and `s2h250/SplitCourt8`'s twin) and draft 10's new
     tuck break prediction 49, and go to an Opus diagnosis first. Draft 10's lead: its N gable on the abutted stretch x
     500 to 1000 lies back to back with ring 3's S wall on y = 2000, a coplanar contact the merged outline never made.
+- **383. The user, 2026-12-12: A new tuck is explained and labelled, and prevented only where prevention is cheaper than
+  labelling** (the user, 2026-12-12: "a failed prediction doesn't mean a failed outcome. It means something extra must
+  be explained and potentially mitigated"; "if it's even cheaper to just label it, then ignore it, we should do that
+  because ... the Cells are what choke on tucks").
+  - The tuck pass already labels both layers `Tuck` and lays no Cells on them (BSA.D277), and the Cell engine is to go
+    (BSA.D381), so a labelled tuck is an artefact consumers skip, not a build failure.
+  - Prediction 49 is amended: no fixture gains an unexplained tuck. Each new tuck's mechanism is recorded in
+    `ISSUE-building-shell-union-tuck.md`, and its test of the correct result stays red under that note.
+  - The diagnosis BSA.D382 dispatched is narrowed to explanation; a fix is taken only if it is cheaper than labelling.
 
 ## Findings
 
