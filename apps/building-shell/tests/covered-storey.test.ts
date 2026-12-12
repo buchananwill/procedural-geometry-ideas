@@ -4,7 +4,7 @@
 import {beforeAll, describe, expect, it} from 'vitest';
 import {coverClip, keptRoofHeight, plateRings, wallTopCover, withDrops} from '../src/cover.ts';
 import {
-  COVERED_STOREY_FIXTURES, TOWER_STOREY_COUNTS, ShellFixture, fixtureByName, named, storeyRings, towerThroughPlate,
+  COVERED_STOREY_FIXTURES, TOWER_STOREY_COUNTS, ShellFixture, SideForm, fixtureByName, named, storeyRings, towerThroughPlate,
 } from '../src/fixture.ts';
 import {Wasm, getManifold} from '../src/manifold.ts';
 import {RISE_CAP_NAMES} from '../src/rise.ts';
@@ -82,6 +82,14 @@ describe('decision 1 and 5: a storey\'s plate Rings', () => {
     const f = towerThroughPlate(3);
     expect(plateRings(f, 2).map(r => r.index)).toEqual([0, 2]);
     expect(planStorey(f, 2).building.comps).toHaveLength(1);
+  });
+
+  it('a Ring the storey above wholly holds is no plate Ring, and its authored sides are checked all the same', () => {
+    const f = covered('StackedGableThreeRings');
+    const cut = {form: 'cut'} as unknown as SideForm;
+    const bad: ShellFixture = {...f, rings: [{...f.rings[0], sides: {W: cut}}, ...f.rings.slice(1)]};
+    expect(plateRings(bad, 0)).toEqual([]);
+    expect(() => planStorey(bad, 0)).toThrow(/StackedGableThreeRings storey 0: Ring 0 side W is authored cut/);
   });
 
   it('a top storey is solved over every Ring standing on it (decision 8)', () => {

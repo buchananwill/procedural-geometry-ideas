@@ -2,10 +2,10 @@
 // (spec decisions 2 to 11). Parts are never pre-unioned: the one union is `union.ts`'s.
 import type {Mesh, Vec2} from 'manifold-3d';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {RoofDrop, coverClip, keptDrops, planOutline, plateRings} from './cover.ts';
+import {RoofDrop, coverClip, heldRings, keptDrops, planOutline, plateRings} from './cover.ts';
 import {ShellFixture, StoreyRing, storeyRings} from './fixture.ts';
 import {Wasm} from './manifold.ts';
-import {UnionWall, ringLoops, unionWallForms, wallSel} from './ring-forms.ts';
+import {UnionWall, checkedRings, ringLoops, unionWallForms, wallSel} from './ring-forms.ts';
 import {BandClip, CoveredRise, RisePiece, claimedWalls, keepWhole, risePieces, storeyPieces} from './rise.ts';
 import {Piece, RoofParts, solveRoofParts} from './roof/algoB.ts';
 import {Building, Comp, Plane, Pt, Wall, buildFromLoops, ccwLoop, compLoops, dot, planeAt} from './roof/model.ts';
@@ -132,7 +132,8 @@ export function planChecked(label: string, storey: number, floor: number, plate:
 /**
  * Covered-storey roofs decisions 2 and 3: storey `n`'s plan. Its roof is solved over its plate Rings alone, its walls'
  * forms derived from theirs (`roofForms`, then `planChecked`); its wall prisms stand over every Ring on the storey. A Ring
- * side authored with a form other than hip or gable is a hard error naming the fixture and storey.
+ * side authored with a form other than hip or gable is a hard error naming the fixture and storey, a side of a Ring the
+ * storey above wholly holds included (`heldRings`).
  */
 export function planStorey(f: ShellFixture, n: number): StoreyPlan {
   const rings = storeyRings(f, n);
@@ -140,6 +141,7 @@ export function planStorey(f: ShellFixture, n: number): StoreyPlan {
   let forms: StoreyForms;
   let wallBuilding: Building;
   try {
+    checkedRings(heldRings(f, n));
     forms = roofForms(f, n);
     wallBuilding = planOutline(f, n);
   } catch (e) {

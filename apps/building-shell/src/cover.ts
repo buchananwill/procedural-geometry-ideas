@@ -28,14 +28,21 @@ export const planIslands = (plan: StoreyPlan): PlanIsland[] =>
  */
 export const planOutline = (f: ShellFixture, n: number): Building => buildFromLoops(ringLoops(storeyRings(f, n)), []);
 
-/**
- * Storey n's plate Rings: those whose top storey is n, less any whose rectangle storey n + 1's plan wholly holds. A Ring is
- * held by `rectWithinUnion` of the rectangles on storey n + 1, the test `internalRings` applies to a Ring on one storey.
- */
-export function plateRings(f: ShellFixture, n: number): StoreyRing[] {
+/** The Rings whose top storey is n, split by whether storey n + 1's plan wholly holds each Ring's rectangle (`rectWithinUnion`, the test `internalRings` applies to a Ring on one storey). */
+function endingOn(f: ShellFixture, n: number): {plate: StoreyRing[]; held: StoreyRing[]} {
   const above = storeyRects(f, n + 1);
-  return storeyRings(f, n).filter(({ring}) => topStorey(ring) === n && !rectWithinUnion(ring.rect, above));
+  const ending = storeyRings(f, n).filter(({ring}) => topStorey(ring) === n);
+  return {plate: ending.filter(({ring}) => !rectWithinUnion(ring.rect, above)), held: ending.filter(({ring}) => rectWithinUnion(ring.rect, above))};
 }
+
+/** Storey n's plate Rings: those whose top storey is n, less any whose rectangle storey n + 1's plan wholly holds. */
+export const plateRings = (f: ShellFixture, n: number): StoreyRing[] => endingOn(f, n).plate;
+
+/**
+ * The Rings whose top storey is n that storey n + 1's plan wholly holds: no plate Ring of any storey, so no roof reads their
+ * authored sides, which are checked all the same (`checkedRings`) so a refusal does not vanish because a Ring is covered.
+ */
+export const heldRings = (f: ShellFixture, n: number): StoreyRing[] => endingOn(f, n).held;
 
 // ---- Where a wedge starts (decisions 13 and 14) --------------------------------------------------------------------
 
