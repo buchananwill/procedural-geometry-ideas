@@ -309,5 +309,21 @@ session 3's own.
     a wedge that stands out nowhere between its wall and its reach builds no part.
   - `buryDepth`'s precision property in BSA.D388 stands: never short of the true depth by more than
     `SHELL_TOLERANCE_CM`.
+- **392. U2's first review is ruled: 34 findings (26 shape, 8 safety), every confirmed one accepted as reported, both
+  unconfirmed declined.**
+  - **The cut condition's `SHELL_TOLERANCE_CM` stands.** BSA.D388's "exact" forbids a peak missed between read points;
+    it does not forbid comparing within the project's equality tolerance, which the clip of decision 14 (`stretchFits`)
+    applies to the same comparison.
+  - **The stranded check's reading stands:** a piece touches the plate where its lowest point is at plate height within
+    `SHELL_TOLERANCE_CM`, since a roof part of storey n reaches plate height only over storey n's own footprint; and a
+    piece no thicker than `SHELL_TOLERANCE_CM` is boolean round-off, no piece, as `negligible` treats an area.
+  - Accepted and worth stating here: `buryDepth`'s probe grid cannot meet BSA.D388's precision property, since a buried
+    interval narrower than the probe spacing goes unseen; the revision must find the first burial after standing out
+    without such a blind spot. The host reads every storey above the point, not only an unbroken stack (decision 18).
+  - The shape review's chief finding is accepted: the cutter is built two ways and spread over three modules; it is
+    built one way, in one place.
+  - The project has no `Scripts/review.py` and `journal.py` has no `cite-check`, so both reviewers wrote their reports
+    by hand in the review-format layout. A gap in the tooling the review-format skill expects, recorded, not fixed in
+    this arc.
 
 ## Findings
