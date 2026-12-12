@@ -23,10 +23,9 @@ const robustnessCases = (h: number): ShellFixture[] => [...sweepFixtures(h), ...
  * rise decision 3 (WP-G2, journal decision 206) made its contested wall a hip with a rise: it needs no cut now, and its
  * test below holds that.
  */
-const IMPRINTED: Record<number, string[]> = {
-  300: ['P30.380u', 'P31.937u', 'P36.089u', 'P39.376u', 'P49.583u', 'P55.984u'],
-  250: ['P45.085u'],
-};
+// Covered-storey roofs prediction 54 (decisions 13 and 14): no Gable stands on a stretch of wall top the storey above covers, so the
+// coplanar Wall over Gable that every one of these cases had is gone, and the imprint cuts none of them (it cut 6 and 1 before).
+const IMPRINTED: Record<number, string[]> = {300: [], 250: []};
 
 /** The 300 cm cases the corner probe found mislabelled (journal decision 111), Fuzz47 apart since WP-G2. */
 const REGRESSIONS = ['P36.089u', 'P39.376u', 'P49.583u', 'P55.984u'];
@@ -54,21 +53,22 @@ describe('the imprint on the fixtures (spec decision 15 as amended)', () => {
     expect(winningRegionViolations(get(name))).toEqual([]);
   });
 
-  it('cuts NarrowUpperStoreyGabled alone, and leaves it closed', () => {
-    expect(SHELL_FIXTURES.filter(f => get(f.name).imprint.added > 0).map(f => f.name)).toEqual(['NarrowUpperStoreyGabled']);
+  // Covered-storey roofs predictions 54 and 58 (amended): NarrowUpperStoreyGabled, the one fixture the imprint cut (F41), has no
+  // Wall over Gable on y = 0 now, since the lower gable is clipped off the covered stretch.
+  it('cuts no fixture, and leaves NarrowUpperStoreyGabled closed', () => {
+    expect(SHELL_FIXTURES.filter(f => get(f.name).imprint.added > 0).map(f => f.name)).toEqual([]);
     const u = get('NarrowUpperStoreyGabled');
-    expect(u.imprint.split).toBeGreaterThan(0);
     expect({status: u.status, closed: u.closed, genus: u.genus}).toEqual({status: 'NoError', closed: true, genus: 0});
   });
 
-  it("gives NarrowUpperStoreyGabled storey 1's Wall 50000 and storey 0's Gable 105884.6 (F41)", () => {
+  it("gives NarrowUpperStoreyGabled storey 1's Wall 50000 on y = 0 and storey 0's Gable 34641 (F41, as prediction 58 changes it)", () => {
     const u = get('NarrowUpperStoreyGabled');
-    expect(Math.abs(taggedArea(u, kindOf('Wall', 1)) - 200 * STOREY_HEIGHT_CM)).toBeLessThan(AREA_TOL);
-    expect(Math.abs(taggedArea(u, kindOf('Gable', 0)) - (90000 * Math.sqrt(3) - 200 * STOREY_HEIGHT_CM))).toBeLessThan(AREA_TOL);
+    expect(Math.abs(taggedArea(u, kindOf('Wall', 1)) - (200 * STOREY_HEIGHT_CM + 2 * 18042.2))).toBeLessThan(AREA_TOL);
+    expect(Math.abs(taggedArea(u, kindOf('Gable', 0)) - 2 * 17320.51)).toBeLessThan(AREA_TOL);
   });
 
-  it('is what the invariant needs: without it, NarrowUpperStoreyGabled straddles (positive control)', async () => {
-    expect((await withoutImprint(get('NarrowUpperStoreyGabled'))).some(v => v.includes('straddles'))).toBe(true);
+  it('needs no imprint: NarrowUpperStoreyGabled does not straddle without it (prediction 54)', async () => {
+    expect((await withoutImprint(get('NarrowUpperStoreyGabled'))).some(v => v.includes('straddles'))).toBe(false);
   });
 });
 
@@ -97,12 +97,12 @@ describe.each([REVIEWER_STOREY_HEIGHT_CM, STOREY_HEIGHT_CM])('the imprint on the
 
 describe('the corner probe\'s mislabelled cases (journal decision 111): named regressions at 300 cm', () => {
   const all = robustnessCases(REVIEWER_STOREY_HEIGHT_CM);
-  it.each(REGRESSIONS)('%s: straddles without the imprint; with it, is cut and every triangle lies within one region', async name => {
+  it.each(REGRESSIONS)('%s: no longer straddles without the imprint (prediction 54), is cut by none, and every triangle lies within one region', async name => {
     const f = all.find(c => c.name === name);
     if (!f) throw new Error(`no robustness case ${name}`);
     const u = await unionShell(f);
-    expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(true);
-    expect(u.imprint.split).toBeGreaterThan(0);
+    expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(false);
+    expect(u.imprint.added).toBe(0);
     expect(u.closed).toBe(true);
     expect(winningRegionViolations(u)).toEqual([]);
   });
@@ -135,10 +135,10 @@ const offCentre = (name: string, upper: [number, number, number, number]): Shell
 describe.each([
   ['OffE60', [150, 0, 250, 200]], ['OffF60', [160, 0, 290, 200]], ['OffG60', [350, 0, 450, 200]],
 ] as const)("F-A's reproducer %s", (name, upper) => {
-  it('straddles without the imprint, by the exact test; with it, every triangle lies within one region', async () => {
+  it('no longer straddles without the imprint (prediction 54: no Gable stands on the covered stretch); every triangle lies within one region', async () => {
     const u = await unionShell(offCentre(name, [...upper]));
-    expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(true);
-    expect(u.imprint.split).toBeGreaterThan(0);
+    expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(false);
+    expect(u.imprint.added).toBe(0);
     expect(winningRegionViolations(u)).toEqual([]);
   });
 });

@@ -60,9 +60,13 @@ describe('the input files the selector reads', () => {
       'FlushOverReflex300', 'FlushOverReflex250', 'UpperUJoinedByEdgeContact', 'FullWingsProbe',
       // Holed roof decision 48: a defect case until the holed roof cured its cut-piece overshoot.
       'OffCentreCourtyard',
+      // Covered-storey roofs prediction 54: its rise is clipped away, so it is C++-replayable now (gable rise decision 17).
+      'Court5Seed1h300',
       'SplitBandMixedPitch', 'SplitBand45',
       'GablePitchL', 'AsymmetricLScrambled', 'SB400-600B100S500g60r024', 'PitchRingConflictFileReversed', 'StoreyRingConflictFileReversed',
       'BandPitchConflictFileReversed', 'HoleRingConflictFileReversed',
+      // Covered-storey roofs prediction 54: as Court5Seed1h300.
+      'Court14Seed7h250',
       // Holed roof decision 48: a defect case until the holed roof cured its cut-piece overshoot.
       'CourtyardAt22.5-45s',
       // Journal decisions 260 to 262 (WP-C2): a defect case until the solve dropped its fully internal Ring.

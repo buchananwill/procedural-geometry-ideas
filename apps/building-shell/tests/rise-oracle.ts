@@ -71,7 +71,9 @@ export interface OracleMeasure { worst: number; at: string; samples: number }
 
 /**
  * Decision 19's test: every rise's band, to its far reach, on a 10 cm grid offset off the lattice, the mesh's top
- * against the oracle. A point under a higher storey whose floor the oracle reaches is skipped: the solid runs on up.
+ * against the oracle. A point under a higher storey whose floor the oracle reaches is skipped: the solid runs on up. The
+ * higher storey is read by its plan (`wallBuilding`), since a Ring passing through it stands there without a roof of its own
+ * (covered-storey roofs decision 3).
  *
  * What it proves (journal decision 209, M1): the union built the rise as the solid its own planes define, under the hip
  * roof and every other piece, with nothing lost or added. What it does not: that those planes were the right ones. It
@@ -89,7 +91,7 @@ export function riseOracle(u: ShellUnion): OracleMeasure {
           const p = atAlong(piece, s, d);
           const e = oracleHeight(plan, p);
           if (e === null || e < 1) continue;
-          if (u.plans.some(q => q.storey > plan.storey && q.floor <= plan.plate + e + 0.05 && q.building.inside(p))) continue;
+          if (u.plans.some(q => q.storey > plan.storey && q.floor <= plan.plate + e + 0.05 && q.wallBuilding.inside(p))) continue;
           const top = intervalTop(u, p.x, p.y, plan.plate + 0.5);
           const dev = top === null ? Infinity : Math.abs(top - plan.plate - e);
           out.samples++;

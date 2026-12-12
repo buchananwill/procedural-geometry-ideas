@@ -63,11 +63,12 @@ describe('NetEdge pairing along a rake, before any vertex is ordered (journal de
     reduceFaceLoops(asm, u.mesh.positions, v => ea.endpoints.has(v));
     const {cells, netEdges} = layCells(wasm, u, asm, ea, reg, f.cellSize, asm.faces.map(makeSourceSpans(f)));
     const verges = ea.edges.filter(e => e.kind === 'Verge');
-    expect(verges).toHaveLength(2);
+    // Covered-storey roofs prediction 58 (amended): the S gable is two rises now, each with two rakes, so four Verges.
+    expect(verges).toHaveLength(4);
     for (const e of verges) {
       const on = netEdges.filter(n => n.shellEdge === e.id);
-      // The rake crosses Gable lattice lines in x and z, and Roof lattice lines in x: more NetEdges than x-crossings.
-      expect(on.length).toBeGreaterThan(6);
+      // Each 100 cm rake crosses Gable lattice lines in x and z, and Roof lattice lines in x: more NetEdges than x-crossings.
+      expect(on.length).toBeGreaterThan(2);
       for (const n of on) {
         expect(n.cells, `NetEdge ${n.id}`).toHaveLength(2);
         expect(n.cells.map(c => asm.faces[cells[c].face].tag.kind).sort()).toEqual(['Gable', 'Roof']);

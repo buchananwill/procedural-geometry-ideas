@@ -3,6 +3,7 @@ import {beforeAll, describe, expect, it} from 'vitest';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {RingSides, SHELL_FIXTURES, ShellFixture, SideForm, fixtureByName, ring, storeysOf} from '../src/fixture.ts';
 import {Wasm, getManifold} from '../src/manifold.ts';
+import {storeyPieces} from '../src/rise.ts';
 import {tanDeg} from '../src/ring-forms.ts';
 import {Piece, solveRoofParts} from '../src/roof/algoB.ts';
 import {Building, Rect, Sel, Wall, buildFromRects} from '../src/roof/model.ts';
@@ -294,10 +295,11 @@ describe('raw parts', () => {
     for (const n of storeysOf(f)) {
       const plan = planStorey(f, n);
       const parts = buildStoreyParts(ctx, plan);
-      // Decision 5: one wall prism and one hip solid per island, one solid per gable piece.
-      expect(parts.filter(p => p.kind === 'wallPrism').length).toBe(plan.building.comps.length);
+      // Decision 5 as covered-storey roofs decisions 3 and 5 change it: one wall prism per island of the wall outline, one hip
+      // solid per island of the roof outline (none on a storey with no plate Ring), one solid per gable piece or rise.
+      expect(parts.filter(p => p.kind === 'wallPrism').length).toBe(plan.wallBuilding.comps.length);
       expect(parts.filter(p => p.kind === 'hip').length).toBe(plan.building.comps.length);
-      expect(parts.filter(p => p.kind === 'gable').length).toBe(plan.roof.pieces.length);
+      expect(parts.filter(p => p.kind === 'gable').length).toBe(storeyPieces(plan).length);
     }
     for (const part of ctx.parts) {
       const m = partManifold(wasm, part);
@@ -313,11 +315,14 @@ describe('raw parts', () => {
     }
   });
 
-  it('tags NarrowUpperStorey storey 0 by kind: wall prism, hip solid and the y = 0 gable piece', () => {
+  // Covered-storey roofs prediction 58 (amended) and decisions 14 and 15: the S gable is clipped off the covered stretch, so its
+  // bands are two rises, and each is its own gable part (the first over x 0 to 200).
+  it('tags NarrowUpperStorey storey 0 by kind: wall prism, hip solid and the y = 0 rise over x 0 to 200', () => {
     const f = fixtureByName('NarrowUpperStorey');
     const tags = makeShellTags();
     const ctx = makePartContext(wasm, tags);
-    const [prism, hip, gable] = buildStoreyParts(ctx, planStorey(f, 0));
+    const [prism, hip, gable, ...otherRises] = buildStoreyParts(ctx, planStorey(f, 0));
+    expect(otherRises.map(p => p.kind)).toEqual(['gable']);
     const kinds = (p: RawPart): string[] => [...new Set(p.soup.faceIDs.map(id => tags.table[id].kind))].sort();
     expect(kinds(prism)).toEqual(['Ground', 'Internal', 'Wall']);
     expect(kinds(hip)).toEqual(['Internal', 'Roof']);
@@ -327,7 +332,7 @@ describe('raw parts', () => {
     const gableTags = gable.soup.faceIDs.map(id => tags.table[id]);
     expect(new Set(gableTags.filter(t => t.kind === 'Roof').map(t => t.plane)).size).toBe(3);
     expect(gableTags.filter(t => t.kind === 'Gable').every(t => t.wall === 0)).toBe(true);
-    // Gable area on y = 0: half of 600 by 300 tan 60.
+    // Gable area on y = 0: half of 200 by 100 tan 60.
     let gableArea = 0;
     const P = gable.soup.positions;
     gable.soup.faceIDs.forEach((id, t) => {
@@ -335,7 +340,7 @@ describe('raw parts', () => {
       const [a, b, c] = [0, 1, 2].map(j => 3 * gable.soup.tris[3 * t + j]);
       gableArea += Math.abs((P[b] - P[a]) * (P[c + 2] - P[a + 2]) - (P[c] - P[a]) * (P[b + 2] - P[a + 2])) / 2;
     });
-    expect(Math.abs(gableArea - 90000 * Math.sqrt(3))).toBeLessThan(SHELL_TOLERANCE_CM);
+    expect(Math.abs(gableArea - 10000 * Math.sqrt(3))).toBeLessThan(SHELL_TOLERANCE_CM);
   });
 
   // Journal decision 132, restored for the holed roof (ISSUE-building-shell-all-gable-courtyard-tuck.md): with its

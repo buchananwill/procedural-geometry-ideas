@@ -43,21 +43,12 @@ const genusOf = (name: string): number => (name.startsWith('Courtyard') ? 1 : 0)
  * before journal decision 220), RiseFacingRiseWall two (one on each long side), RiseBeforeTStemBarRisen three (one on
  * the bar's S wall, one on each of its N walls), the five OppositeGablesT fixtures two each (one on the crossbar's S
  * side, one on its N side; in OppositeGablesTCovered the N one is a covered rise, journal decision 243, rule 3), every
- * other one.
+ * other one. BuriedRise builds none: the storey above covers its wall top, so its band is clipped away (covered-storey roofs
+ * prediction 54).
  */
 const RISES: Record<string, number> = {
-  FlushT: 0, AdjacentRises: 2, GableBesideHipSouthWing: 2, RiseFacingRiseWall: 2, RiseBeforeTStemBarRisen: 3,
+  FlushT: 0, BuriedRise: 0, AdjacentRises: 2, GableBesideHipSouthWing: 2, RiseFacingRiseWall: 2, RiseBeforeTStemBarRisen: 3,
   OppositeGablesT65: 2, OppositeGablesT75: 2, OppositeGablesTCovered: 2, OppositeGablesTUnequal: 2, OppositeGablesTPartFacing: 2,
-};
-
-/**
- * F69 (journal decision 203, WP-G2's brief): the re-tag pass reports a coplanar Wall over a Gable only where an output
- * triangle's centroid lands in the overlap. A rise's front under a flush upper wall gives one. Pinned as it is today,
- * text for text; it is a property of the re-tag pass, not of rises, and is not fixed here.
- */
-const F69_CONFLICTS: Record<string, string[]> = {
-  BuriedRise: ['BuriedRise: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)'],
-  StoreyRingConflictSwapped: ['StoreyRingConflictSwapped: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)'],
 };
 
 /**
@@ -78,12 +69,19 @@ function signature(b: ShellBuild): string {
 const southGables = (b: ShellBuild) => b.shell.faces.filter(f => f.tag.kind === 'Gable' && Math.abs(f.normal[1] + 1) < 1e-9)
   .map(f => ({apex: Math.max(...f.loops[0].map(p => p[2])), lo: Math.min(...f.loops[0].map(p => p[0])), hi: Math.max(...f.loops[0].map(p => p[0])), sources: f.sources}));
 
+/**
+ * Covered-storey roofs decision 20 deletes the wall-top cap and prediction 56 says each rise it capped now rides over the
+ * roof above it: SetBackCappedRise's 75 degree rise, no longer capped at the set-back storey's wall top, stands this far
+ * through that storey's eave. A later unit's cut (decisions 21 to 25) is what holds it back.
+ */
+const BREAKTHROUGH_CM: Record<string, number> = {SetBackCappedRise: 149.66};
+
 describe.each(RISE_FIXTURES.map(f => [f.name] as const))('%s', name => {
   it("keeps spec decision 32's invariants, with its pinned Cheeks and conflicts only (decision 20)", async () => {
     const b = await build(rise(name));
     expect(invariantViolations(b, {genus: genusOf(name), cheeks: CHEEKS[name] ?? 0})).toEqual([]);
     expect(b.shell.report.unclassifiedEdges).toBe(0);
-    expect(b.shell.report.conflicts).toEqual(F69_CONFLICTS[name] ?? []);
+    expect(b.shell.report.conflicts).toEqual([]);
   });
 
   it('builds its rises, and every rise stands on decision 19\'s height function', async () => {
@@ -93,8 +91,10 @@ describe.each(RISE_FIXTURES.map(f => [f.name] as const))('%s', name => {
     expect(o.worst, o.at).toBeLessThanOrEqual(RISE_ORACLE_TOL_CM);
   });
 
-  it('stays beneath the top of every storey over it (journal F68)', async () => {
-    expect(riseBreakthrough((await build(rise(name))).union)).toBeLessThanOrEqual(RISE_ORACLE_TOL_CM);
+  it('stays beneath the top of every storey over it (journal F68), but where the wall-top cap was (decision 20)', async () => {
+    const worst = riseBreakthrough((await build(rise(name))).union);
+    if (name in BREAKTHROUGH_CM) expect(worst).toBeCloseTo(BREAKTHROUGH_CM[name], 1);
+    else expect(worst).toBeLessThanOrEqual(RISE_ORACLE_TOL_CM);
   });
 });
 
@@ -149,9 +149,10 @@ const INDEPENDENT: Record<string, IndependentRow> = {
   FlatTopRise: {limit: ['y', 500, -1], at: [500, 20], z: 250 + 200},
   // The floor cap, 1 cm under storey 2's floor at 500, under the far slope's t(30) × 480 = 277.1.
   OverhangCappedRise: {limit: ['y', 500, -1], at: [500, 20], z: 500 - 1},
-  // The wall-top cap at storey 1's plate, 500, outside storey 1's plan (y < 100).
-  SetBackCappedRise: {limit: ['y', 500, -1], at: [500, 50], z: 500},
-  // Buried whole: the top is storey 1's own S hip, 50 above its plate at 500.
+  // No wall-top cap (covered-storey roofs decision 20, prediction 56): the rise rides to its limit, the far 45 degree slope's
+  // 450 over the plate at y = 50.
+  SetBackCappedRise: {limit: ['y', 500, -1], at: [500, 50], z: 250 + 450},
+  // No rise, its band clipped away under the flush storey above (prediction 54): the top is storey 1's own S hip, 50 above its plate at 500.
   BuriedRise: {limit: ['y', 500, -1], at: [500, 50], z: 500 + 50},
   // Journal F75's drafts: Ring 1's far slope (y = 800) limits; at x = 900 the two 22.5° rakes, from x = 600 and from
   // the x = 1200 corner, meet 300 cm in from each end, above the S hip's 20 cm and under the limit's 780 cm.
@@ -229,10 +230,10 @@ describe('journal decision 209, M1: each rise fixture against hand-named planes 
   });
 });
 
-describe("F69's conflict, pinned as the re-tag pass reports it (journal decision 206)", () => {
-  it('StoreyRingConflictSwapped: its rise under the flush storey above reports Wall over Gable once', async () => {
+describe("F69's conflict, which covered-storey roofs prediction 54 removes (journal decision 206)", () => {
+  it('StoreyRingConflictSwapped: its rise under the flush storey above is clipped away, so no Wall over Gable is reported (prediction 54)', async () => {
     const b = await build(fixtureByName('StoreyRingConflictSwapped'));
-    expect(b.shell.report.conflicts).toEqual(F69_CONFLICTS.StoreyRingConflictSwapped);
+    expect(b.shell.report.conflicts).toEqual([]);
     expect(invariantViolations(b, {genus: 0, cheeks: 0})).toEqual([]);
   });
 });
@@ -347,12 +348,12 @@ describe('decision 21 and journal decision 204: the gates', () => {
     expect(componentGenera(b.union.mesh)).toEqual([0]);
   });
 
-  // Journal decision 204, F72: a rise is capped at the wall top of the storey directly above. Mutation: no wall-top cap;
-  // the 75° rise stands 149.7 cm through the set-back storey's eave.
-  it('the wall-top cap holds a rise under the set-back storey directly above beneath that storey', async () => {
+  // Journal decision 204, F72, as covered-storey roofs decision 20 and prediction 56 change it: no wall-top cap holds the 75 degree
+  // rise under the set-back storey, so it stands 149.7 cm through that storey's eave, and it names no cap.
+  it('with the wall-top cap deleted, the rise under the set-back storey directly above stands through its eave (prediction 56)', async () => {
     const b = await build(rise('SetBackCappedRise'));
-    expect(b.union.plans[0].rises?.[0].capCm).toBe(250);
-    expect(riseBreakthrough(b.union)).toBeLessThanOrEqual(RISE_ORACLE_TOL_CM);
+    expect(b.union.plans[0].rises?.[0].capCm).toBeUndefined();
+    expect(riseBreakthrough(b.union)).toBeCloseTo(149.66, 1);
   });
 
   // Decision 16: a fixture with no authored runs writes what it always has, one run per side its whole length.
@@ -590,6 +591,8 @@ describe('decisions 12, 14 and 17', () => {
     for (const f of RISE_FIXTURES) {
       const r = cppReplayability(f);
       if (f.name === 'FlushT') { expect(r).toEqual({cppReplayable: true}); continue; }
+      // BuriedRise builds no rise now (prediction 54), and is not replayable for its run alone.
+      if (f.name === 'BuriedRise') { expect(!r.cppReplayable && r.reasons).toEqual([NOT_ONE_WHOLE_RUN]); continue; }
       expect(r.cppReplayable, f.name).toBe(false);
       if (!r.cppReplayable) expect(r.reasons, f.name).toContain(BUILDS_A_RISE);
     }

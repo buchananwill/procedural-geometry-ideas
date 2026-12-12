@@ -25,10 +25,11 @@ describe('fixture roster', () => {
     }
   });
 
-  it('plans every storey: Bridge storeys 0 and 1 have two islands, storey 2 one', () => {
+  it('plans every storey: Bridge storeys 0 and 1 have two wall islands and no roof island (no plate Ring), storey 2 one of each', () => {
     for (const f of SHELL_FIXTURES) for (const n of storeysOf(f)) expect(() => planStorey(f, n)).not.toThrow();
     const bridge = fixtureByName('Bridge');
-    expect(storeysOf(bridge).map(n => planStorey(bridge, n).building.comps.length)).toEqual([2, 2, 1]);
+    expect(storeysOf(bridge).map(n => planStorey(bridge, n).wallBuilding.comps.length)).toEqual([2, 2, 1]);
+    expect(storeysOf(bridge).map(n => planStorey(bridge, n).building.comps.length)).toEqual([0, 0, 1]);
   });
 
   it('places storey N between N and N + 1 storey heights', () => {

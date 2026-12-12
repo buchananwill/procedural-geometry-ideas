@@ -294,9 +294,11 @@ const NONE: KindsPin = {newEdgeKinds: [], newConventions: []};
 // Re-measured at 250 cm storeys (journal decision 102): OverhangApexOnEave 84 -> 70 (redesigned footprints) and
 // ValleyWingsPierced 116 -> 124; every other count is unchanged.
 const REPORTS: Record<string, ReportPin> = {
-  NarrowUpperStorey: {conflicts: 1, partialCells: 56, ...PLAIN},
-  NarrowUpperStoreyGabled: {conflicts: 2, partialCells: 56, ...PLAIN},
-  TallerUpper: {conflicts: 1, partialCells: 66, ...PLAIN},
+  // Covered-storey roofs predictions 54 and 58 (amended): the lower gable on the stretch the upper storey covers is clipped, so no
+  // Wall over Gable conflict stands, and the shell has more partial Cells (56 to 108, 56 to 104, 66 to 92).
+  NarrowUpperStorey: {conflicts: 0, partialCells: 108, ...PLAIN},
+  NarrowUpperStoreyGabled: {conflicts: 0, partialCells: 104, ...PLAIN},
+  TallerUpper: {conflicts: 0, partialCells: 92, ...PLAIN},
   Overhang: {conflicts: 0, partialCells: 90, ...SOFFIT},
   OverhangApexOnEave: {conflicts: 0, partialCells: 70, ...SOFFIT},
   Bridge: {conflicts: 0, partialCells: 48, ...SOFFIT},
@@ -375,90 +377,75 @@ describe('a surviving Cheek reads as a Gable (UProbe)', () => {
 
 /** Every fixture's storey height (journal decision 102): plates at 250, 500 and 750. */
 const H = STOREY_HEIGHT_CM;
-const APEX_60 = H + 300 * TAN60; // 769.6
-const RAKE_SEAT_Z = H + 50 * TAN60; // 336.6
 
-describe.each(['NarrowUpperStorey', 'NarrowUpperStoreyGabled'])('%s (decisions 34 and 35)', name => {
-  it('has no Roof face of storey 1', () => {
-    expect(facesWhere(get(name), is('Roof', 1))).toEqual([]);
+// Covered-storey roofs predictions 54 and 58 (amended 2026-12-12, BSA.D372) and decisions 14 and 15 change decisions 34 to 36: the
+// lower S gable is clipped off the stretch of wall top the upper storey covers (x 200 to 400), so the lower roof there is a hip slope,
+// the S wall's two outer bands are rises, and the upper storey emerges instead of being swallowed. The values below are the
+// golden set's (`golden/NarrowUpperStorey.json`, re-exported in 9b57d58).
+describe.each(['NarrowUpperStorey', 'NarrowUpperStoreyGabled'])('%s (decisions 34 and 35, as predictions 54 and 58 change them)', name => {
+  it("has storey 1's Roof faces over a surface of 45570.7, where it had none", () => {
+    expect(Math.abs(sumArea(facesWhere(get(name), is('Roof', 1))) - 45570.66)).toBeLessThan(AREA_TOL);
   });
 
-  it("has storey 1's Wall faces only on y = 0, totalling 50000", () => {
-    const walls = facesWhere(get(name), is('Wall', 1));
-    for (const f of walls) {
-      expect(near(f.normal, [0, -1, 0])).toBe(true);
-      expect(Math.abs(f.offset)).toBeLessThanOrEqual(SHELL_TOLERANCE_CM);
-    }
-    expect(Math.abs(sumArea(walls) - 200 * H)).toBeLessThan(AREA_TOL);
+  it("has storey 1's Wall faces on y = 0 (50000) and on x = 200 and x = 400 (18042.2 each, prediction 58)", () => {
+    const walls = facesWhere(get(name), is('Wall', 1)).map(f => [...f.normal.map(Math.round), Math.round(f.offset), Math.round(f.area * 10) / 10]);
+    expect(walls).toEqual(expect.arrayContaining([[0, -1, 0, 0, 50000], [-1, 0, 0, -200, 18042.2], [1, 0, 0, 400, 18042.2]]));
+    expect(walls).toHaveLength(3);
   });
 
-  it("has storey 0's Gable area 155884.6 - 50000 = 105884.6", () => {
-    expect(Math.abs(sumArea(facesWhere(get(name), is('Gable', 0))) - (90000 * TAN60 - 200 * H))).toBeLessThan(AREA_TOL);
+  it("has storey 0's two Gable faces on y = 0, the rises' fronts over x 0 to 200 and 400 to 600, 34641 in all (predictions 54 and 58)", () => {
+    expect(Math.abs(sumArea(facesWhere(get(name), is('Gable', 0))) - 2 * 17320.51)).toBeLessThan(AREA_TOL);
   });
 
-  it('has one Ridge, from (300, 0, 769.6) to (300, 300, 769.6)', () => {
+  it('has the rises\' Ridges at x = 100 and x = 500, 100 cm long at z = 423.2, and no GableVertical or GableHorizontal', () => {
     const b = get(name);
-    expect(b.shell.edges.filter(e => e.kind === 'Ridge')).toHaveLength(1);
-    expectEdge(b, 'Ridge', [300, 0, APEX_60], [300, 300, APEX_60]);
+    expectEdge(b, 'Ridge', [100, 0, H + 100 * TAN60], [100, 100, H + 100 * TAN60]);
+    expectEdge(b, 'Ridge', [500, 0, H + 100 * TAN60], [500, 100, H + 100 * TAN60]);
+    expect(b.shell.edges.filter(e => e.kind === 'GableVertical' || e.kind === 'GableHorizontal')).toEqual([]);
   });
 
-  it('has GableVertical on x = 200 and x = 400 over z 250 to 500, GableHorizontal at z = 500 over x 200 to 400', () => {
-    const b = get(name);
-    expectEdge(b, 'GableVertical', [200, 0, H], [200, 0, 2 * H]);
-    expectEdge(b, 'GableVertical', [400, 0, H], [400, 0, 2 * H]);
-    expectEdge(b, 'GableHorizontal', [200, 0, 2 * H], [400, 0, 2 * H]);
-  });
-
-  it('has FloorLine at z = 250 over x 200 to 400, WallPlate at z = 250 over x 0 to 200 and x 400 to 600', () => {
+  it('has FloorLine at z = 250 over x 200 to 400, WallPlate at z = 250 over x 0 to 200 and x 400 to 600 on the upper storey\'s own wall bases', () => {
     const b = get(name);
     expectEdge(b, 'FloorLine', [200, 0, H], [400, 0, H]);
     expectEdge(b, 'WallPlate', [0, 0, H], [200, 0, H]);
     expectEdge(b, 'WallPlate', [400, 0, H], [600, 0, H]);
   });
+});
 
-  it("lists a Verge and a GableVertical NetEdge at the rake seat (50, 0, 336.6), C28's bracket seat", () => {
-    const b = get(name);
-    const v = vertexNear(b, [50, 0, RAKE_SEAT_Z]);
-    const kinds = v.edges.map(e => b.shell.netEdges[e].kind);
-    expect(kinds).toContain('Verge');
-    expect(kinds).toContain('GableVertical');
+describe('NarrowUpperStoreyGabled (decision 35, as prediction 58 changes it)', () => {
+  it("differs from NarrowUpperStorey by storey 1's Gable on y = 0 (10000), where NarrowUpperStorey has a fourth Roof face", () => {
+    const kinds = (n: string): string[] => facesWhere(get(n), t => t.storey === 1).map(f => f.tag.kind).sort();
+    expect(kinds('NarrowUpperStorey')).toEqual(['Roof', 'Roof', 'Roof', 'Roof', 'Wall', 'Wall', 'Wall']);
+    expect(kinds('NarrowUpperStoreyGabled')).toEqual(['Gable', 'Roof', 'Roof', 'Roof', 'Wall', 'Wall', 'Wall']);
+    const gable = facesWhere(get('NarrowUpperStoreyGabled'), is('Gable', 1));
+    expect(Math.abs(sumArea(gable) - 10000)).toBeLessThan(AREA_TOL);
   });
 });
 
-describe('NarrowUpperStoreyGabled (decision 35)', () => {
-  it("equals NarrowUpperStorey's faces, tags and areas, and no storey-1 Gable survives", () => {
-    const sig = (b: ShellBuild): string[] => b.shell.faces.map(f =>
-      `${b.faces.identities[f.id]} n=${f.normal.map(x => x.toFixed(6)).join(',')} d=${f.offset.toFixed(3)} a=${(Math.round(f.area * 10) / 10).toFixed(1)}`).sort();
-    expect(sig(get('NarrowUpperStoreyGabled'))).toEqual(sig(get('NarrowUpperStorey')));
-    expect(facesWhere(get('NarrowUpperStoreyGabled'), is('Gable', 1))).toEqual([]);
-  });
-});
-
-describe('TallerUpper (decision 36)', () => {
+describe('TallerUpper (decision 36, as predictions 54 and 58 change it)', () => {
   const low = H + 200 * TAN30; // 365.5
-  const apex = H + 300 * TAN30; // 423.2
+  const rise = H + 100 * TAN30; // 307.7
 
   it("has storey 1's Roof faces over plan area 40000", () => {
     expect(Math.abs(planArea(facesWhere(get('TallerUpper'), is('Roof', 1))) - 40000)).toBeLessThan(AREA_TOL);
   });
 
-  it('has its lower Ridge only from y = 200 to y = 300 at x = 300', () => {
+  it("has storey 0's Ridges at x = 100 and x = 500, the rises' (the lower roof has no ridge at x = 300)", () => {
     const b = get('TallerUpper');
     const lower = b.shell.edges.filter(e => e.kind === 'Ridge' && e.faces.every(f => is('Roof', 0)(tagOf(b, f))));
-    expect(lower).toHaveLength(1);
-    expectEdge(b, 'Ridge', [300, 200, apex], [300, 300, apex]);
+    expect(lower).toHaveLength(2);
+    expectEdge(b, 'Ridge', [100, 0, rise], [100, 100, rise]);
+    expectEdge(b, 'Ridge', [500, 100, rise], [500, 0, rise]);
   });
 
-  it('has RingJunctions along x = 200 and x = 400 at z = 365.5 over y 0 to 200', () => {
+  it('has RingJunctions rising along x = 200 and x = 400 from z = 250 at y = 0 to z = 365.5 at y = 200', () => {
     const b = get('TallerUpper');
-    expectEdge(b, 'RingJunction', [200, 0, low], [200, 200, low]);
-    expectEdge(b, 'RingJunction', [400, 0, low], [400, 200, low]);
+    expectEdge(b, 'RingJunction', [200, 0, H], [200, 200, low]);
+    expectEdge(b, 'RingJunction', [400, 0, H], [400, 200, low]);
   });
 
-  it('has two sloped RingJunctions on y = 200 meeting at (300, 200, 423.2)', () => {
-    const b = get('TallerUpper');
-    expectEdge(b, 'RingJunction', [200, 200, low], [300, 200, apex]);
-    expectEdge(b, 'RingJunction', [300, 200, apex], [400, 200, low]);
+  it('has one level RingJunction on y = 200 at z = 365.5 over x 200 to 400', () => {
+    expectEdge(get('TallerUpper'), 'RingJunction', [200, 200, low], [400, 200, low]);
   });
 });
 

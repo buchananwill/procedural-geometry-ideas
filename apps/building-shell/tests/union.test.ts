@@ -76,48 +76,40 @@ describe('decision 32 invariants (WP2 part)', () => {
   });
 });
 
-describe.each(['NarrowUpperStorey', 'NarrowUpperStoreyGabled'])('%s (decisions 34 and 35)', name => {
-  it('has no Roof face of storey 1', () => {
-    expect(taggedArea(get(name), kindOf('Roof', 1))).toBeLessThan(SHELL_TOLERANCE_CM ** 2);
+// Covered-storey roofs predictions 54 and 58 (amended 2026-12-12, BSA.D372) change decisions 34 and 35: the lower S gable is clipped
+// off the stretch the upper storey covers, so the upper storey emerges. The values are the golden set's.
+describe.each(['NarrowUpperStorey', 'NarrowUpperStoreyGabled'])('%s (decisions 34 and 35, as predictions 54 and 58 change them)', name => {
+  it("has storey 1's Roof area 45570.7", () => {
+    expect(Math.abs(taggedArea(get(name), kindOf('Roof', 1)) - 45570.66)).toBeLessThan(AREA_TOL);
   });
 
-  it("has storey 1's Wall area only on y = 0, totalling 50000", () => {
+  it("has storey 1's Wall area 50000 on y = 0 and 36084.4 off it, on x = 200 and x = 400", () => {
     const {on, off} = splitByY0(get(name), kindOf('Wall', 1));
     expect(Math.abs(on - 50000)).toBeLessThan(AREA_TOL);
-    expect(off).toBeLessThan(SHELL_TOLERANCE_CM ** 2);
+    expect(Math.abs(off - 2 * 18042.2)).toBeLessThan(AREA_TOL);
   });
 
-  it("has storey 0's Gable area 155884.6 - 50000 = 105884.6", () => {
-    expect(Math.abs(taggedArea(get(name), kindOf('Gable', 0)) - (90000 * Math.sqrt(3) - 50000))).toBeLessThan(AREA_TOL);
-  });
-
-  it('has no surviving storey-1 Gable', () => {
-    expect(taggedArea(get(name), kindOf('Gable', 1))).toBeLessThan(SHELL_TOLERANCE_CM ** 2);
+  it("has storey 0's Gable area 34641.0, the two rises' fronts", () => {
+    expect(Math.abs(taggedArea(get(name), kindOf('Gable', 0)) - 2 * 17320.51)).toBeLessThan(AREA_TOL);
   });
 });
 
-describe('NarrowUpperStoreyGabled equals NarrowUpperStorey', () => {
-  it('in every tagged area, by identity', () => {
+describe('NarrowUpperStoreyGabled and NarrowUpperStorey', () => {
+  it("agree on every storey-0 identity, and differ on storey 1's roof: the gabled S side's Gable 10000, its Roof faces re-cut", () => {
     const ka = areaByIdentity(get('NarrowUpperStorey'), () => true);
     const kb = areaByIdentity(get('NarrowUpperStoreyGabled'), () => true);
-    expect([...kb.keys()].sort()).toEqual([...ka.keys()].sort());
-    for (const [k, area] of ka) {
-      const other = kb.get(k);
-      if (other === undefined) throw new Error(`NarrowUpperStoreyGabled has no ${k}`);
-      expect(Math.abs(other - area)).toBeLessThan(AREA_TOL);
-    }
+    const lower = (k: Map<string, number>): [string, number][] => [...k].filter(([id]) => id.split('|')[1] === '0').sort(([x], [y]) => x.localeCompare(y));
+    expect(lower(kb).map(([id]) => id)).toEqual(lower(ka).map(([id]) => id));
+    lower(ka).forEach(([id, area], i) => expect(Math.abs(lower(kb)[i][1] - area), id).toBeLessThan(AREA_TOL));
+    expect(taggedArea(get('NarrowUpperStorey'), kindOf('Gable', 1))).toBeLessThan(SHELL_TOLERANCE_CM ** 2);
+    expect(Math.abs(taggedArea(get('NarrowUpperStoreyGabled'), kindOf('Gable', 1)) - 10000)).toBeLessThan(AREA_TOL);
   });
 });
 
 describe('conflicts (decision 15)', () => {
-  it('lists the flush wall over the lower Gable, and the lower Gable over the upper one', () => {
-    expect(get('NarrowUpperStorey').conflicts).toEqual([
-      'NarrowUpperStorey: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)',
-    ]);
-    expect(get('NarrowUpperStoreyGabled').conflicts).toEqual([
-      'NarrowUpperStoreyGabled: n=(0.000000, -1.000000, 0.000000) d=0.000: Gable storey 0 wall 0 (part 2) over Gable storey 1 wall 0 (part 5)',
-      'NarrowUpperStoreyGabled: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)',
-    ]);
+  it('lists none on the NarrowUpperStorey pair: no Gable stands on the covered stretch (prediction 54)', () => {
+    expect(get('NarrowUpperStorey').conflicts).toEqual([]);
+    expect(get('NarrowUpperStoreyGabled').conflicts).toEqual([]);
   });
 
   it('carries every conflict with its fixture name and plane', () => {
@@ -164,7 +156,7 @@ describe('raw parts stay addressable after the union (decision 29)', () => {
   it('keeps every part with its soup, storey and name', () => {
     const u = get('NarrowUpperStoreyGabled');
     expect(u.parts.map(p => [p.id, p.kind, p.storey])).toEqual([
-      [0, 'wallPrism', 0], [1, 'hip', 0], [2, 'gable', 0], [3, 'wallPrism', 1], [4, 'hip', 1], [5, 'gable', 1],
+      [0, 'wallPrism', 0], [1, 'hip', 0], [2, 'gable', 0], [3, 'gable', 0], [4, 'wallPrism', 1], [5, 'hip', 1], [6, 'gable', 1],
     ]);
     for (const p of u.parts) expect(p.soup.tris.length).toBeGreaterThan(0);
     expect(fixtureByName(u.label).name).toBe('NarrowUpperStoreyGabled');
