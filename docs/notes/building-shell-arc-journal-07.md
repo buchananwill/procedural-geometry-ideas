@@ -355,6 +355,11 @@ session 3's own.
     before this spec measured.
   - BSA.D377's narrowing is built into the robustness twin test now.
   - The revision since the review (`d6e6e9c` to `157b8ea`) goes back to both reviewers before verification.
+- **379. This arc messages the MCF session before changing a face kind, a ShellEdge kind, or face provenance beyond
+  "gable provenance reads the Rings ending on the storey"**, the boundary MCF ruled from this arc's answer (MCF.D3,
+  Piste Perfect, 2026-12-12). MCF owns the Cell cut and everything downstream in C++; the shell's document, raw parts,
+  union, cleaning, imprint, re-tag and classification stay this arc's. Crickets' Roof and Cheek faces, and the two new
+  report warnings, are within the boundary MCF accepted.
 
 ## Findings
 
