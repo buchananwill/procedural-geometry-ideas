@@ -18,6 +18,7 @@ import {errorMessage} from '../errors.ts';
 import {RING_SIDES, STOREY_HEIGHT_CM, ring, storeyRings} from '../fixture.ts';
 import type {FixtureRing, RingForm, RingSide, RingSides, ShellFixture, SideForm, SideRun} from '../fixture.ts';
 import {edgeLine, ringLoops, ringSideLines, tanDeg, unionWallForms} from '../ring-forms.ts';
+import {sortedUnique} from '../numbers.ts';
 import type {UnionWall, WallLine} from '../ring-forms.ts';
 
 /** The research model's default wall pitch: `buildFromRects` and `buildCourtyard` default every wall to tan 1. */
@@ -290,7 +291,7 @@ export function researchMismatches(b: Building, f: ShellFixture): string[] {
     const holder = walls.find(u => sameLine(u, line) && u.lo <= line.lo && line.hi <= u.hi);
     if (!holder) { out.push(`${label}: no union wall of the shell holds it`); continue; }
     const cuts = [line.lo, line.hi, ...(holder.rises ?? []).flatMap(r => [r.lo, r.hi])].filter(s => s >= line.lo && s <= line.hi);
-    const at = [...new Set(cuts)].sort((p, q) => p - q);
+    const at = sortedUnique(cuts);
     for (let k = 0; k + 1 < at.length; k++) {
       const got = pipelineFormAt(holder, (at[k] + at[k + 1]) / 2);
       const pitchOk = Math.abs(tanDeg(got.deg) - w.tan) <= 1e-9 * Math.max(1, w.tan);

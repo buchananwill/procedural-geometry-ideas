@@ -73,27 +73,31 @@ export const CONVENTION_ROOF_LINES_CUT = 'Roof lines cut exactly (C++: staircase
 /** The ShellEdge kinds whose exact cut the C++ staircases. */
 export const ROOF_LINE_KINDS: readonly EdgeKind[] = ['Hip', 'Valley', 'Ridge'];
 
+/** `one` where `count` is 1, `many` otherwise: the grammatical number of a warning's subject. */
+export const byCount = (count: number, one: string, many: string): string => (count === 1 ? one : many);
+
+/** Names as the warnings list them: `a`, `a and b`, `a, b and c`. */
+const joinNames = (names: readonly string[]): string => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
 /**
  * Journal decisions 261 and 262: the report's warning in words, naming each dropped Ring by the index `droppedRings`
  * gives it; null when no Ring was dropped.
  */
 export function droppedRingsWarning(droppedRings: readonly number[]): string | null {
-  if (!droppedRings.length) return null;
-  const names = droppedRings.length === 1 ? `Ring ${droppedRings[0]} is` : `Rings ${joinNames(droppedRings.map(String))} are`;
-  return `${names} fully internal and dropped from the solve: ${droppedRings.length === 1 ? 'it builds' : 'they build'} nothing`;
+  const n = droppedRings.length;
+  if (!n) return null;
+  return `${byCount(n, 'Ring', 'Rings')} ${joinNames(droppedRings.map(String))} ${byCount(n, 'is', 'are')} fully internal and dropped from the solve: ${byCount(n, 'it builds', 'they build')} nothing`;
 }
-
-/** Names as the warnings list them: `a`, `a and b`, `a, b and c`. */
-const joinNames = (names: readonly string[]): string => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 /**
  * Covered-storey roofs decision 11: the report's warning in words, naming each swallowed plate island by its storey and
  * index; null when none was swallowed.
  */
 export function swallowedWarning(swallowed: readonly PlateIslandRef[]): string | null {
-  if (!swallowed.length) return null;
+  const n = swallowed.length;
+  if (!n) return null;
   const list = joinNames(swallowed.map(({storey, island}) => `island ${island} of storey ${storey}`));
-  return `${list} lie${swallowed.length === 1 ? 's' : ''} under a lower storey's roof: ${swallowed.length === 1 ? 'it builds' : 'they build'} no roof`;
+  return `${list} ${byCount(n, 'lies', 'lie')} under a lower storey's roof: ${byCount(n, 'it builds', 'they build')} no roof`;
 }
 
 /** A BuildingShell with the intermediate records it was read from, for tests and the viewer. */

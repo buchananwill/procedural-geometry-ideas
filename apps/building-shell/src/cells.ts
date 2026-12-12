@@ -10,6 +10,7 @@ import {ontoPlane} from './regions.ts';
 import {Wasm} from './manifold.ts';
 import {CellSource, SourceSpan, reachesOut, sourceAt, sourceBoundaries} from './provenance.ts';
 import {snapCm} from './weld.ts';
+import {sortedUnique} from './numbers.ts';
 import {Vec3, tagLabel} from './tags.ts';
 import {add3, cross2, cross3, dist3, dot3, lineDistance, lineOffset, lineParam, scale3, sub3, unit3} from './vec3.ts';
 
@@ -314,8 +315,7 @@ export function splitAtHoles(region: CrossSection, lo: Vec2, hi: Vec2, out: Spli
  * whose crossings with ShellEdges become vertices of both faces' Cells, as G3's do. Returns the parts' corners.
  */
 function provenanceCuts(boundaries: readonly number[], lo: Vec2, hi: Vec2, out: SplitLine[]): LatticeRect[] {
-  const inner = [...new Set(boundaries.map(snapCm))]
-    .filter(c => c > lo[0] + SHELL_TOLERANCE_CM && c < hi[0] - SHELL_TOLERANCE_CM).sort((a, b) => a - b);
+  const inner = sortedUnique(boundaries.map(snapCm)).filter(c => c > lo[0] + SHELL_TOLERANCE_CM && c < hi[0] - SHELL_TOLERANCE_CM);
   for (const at of inner) out.push({axis: 0, at, lo: lo[1], hi: hi[1]});
   const xs = [lo[0], ...inner, hi[0]];
   return xs.slice(1).map((x, k): LatticeRect => [[xs[k], lo[1]], [x, hi[1]]]);

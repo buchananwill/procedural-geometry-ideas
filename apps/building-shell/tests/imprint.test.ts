@@ -2,12 +2,13 @@
 // before any tag is decided, so every output triangle lies wholly within one winning region. The invariant runs on
 // every fixture and on the robustness sets; the 300 cm cases a corner probe found mislabelled are named regressions.
 import {beforeAll, describe, expect, it} from 'vitest';
-import {SHELL_FIXTURES, STOREY_HEIGHT_CM, ShellFixture, ring} from '../src/fixture.ts';
+import {SHELL_FIXTURES, STOREY_HEIGHT_CM, ShellFixture, named, ring} from '../src/fixture.ts';
 import {getManifold} from '../src/manifold.ts';
 import {makeRegionModel} from '../src/regions.ts';
 import {FaceTag} from '../src/tags.ts';
 import {ShellUnion, retagPass, taggedArea, unionParts, unionShell} from '../src/union.ts';
 import {REVIEWER_STOREY_HEIGHT_CM, randomFixtures, sweepFixtures} from './robustness-fixtures.ts';
+import {RISE_FRONTS_CM2, UPPER_WALL_ON_SIDE_CM2, UPPER_WALL_ON_Y0_CM2} from './narrow-upper.ts';
 import {AREA_TOL} from './shell-invariants.ts';
 import {winningRegionViolations} from './winning-regions.ts';
 
@@ -16,26 +17,17 @@ const kindOf = (kind: FaceTag['kind'], storey: number) => (t: FaceTag): boolean 
 /** Every robustness case, as the robustness gate runs them: the pitch sweep and seed 1's 80 random fixtures. */
 const robustnessCases = (h: number): ShellFixture[] => [...sweepFixtures(h), ...randomFixtures(1, 80, h)];
 
-/**
- * The cases the imprint cuts, as measured. At 300 cm: the four a corner probe found mislabelled (P36.089u, P39.376u,
- * P49.583u, P55.984u), and P30.380u and P31.937u, whose straddling triangles the centroid happened to tag right. At
- * 250: P45.085u. Among the fixtures, NarrowUpperStoreyGabled alone (F41). Fuzz47 was cut at both heights until gable
- * rise decision 3 (WP-G2, journal decision 206) made its contested wall a hip with a rise: it needs no cut now, and its
- * test below holds that.
- */
-// Covered-storey roofs decision 14 as BSA.D375 amends it: a gable that would stand through the storey above no longer stands on
-// the covered stretch, so the coplanar Wall over Gable that some of these cases had is gone: the imprint cuts four cases at 300
-// cm now (it cut six) and none at 250 (it cut P45.085u). A gable that stays under the storey above is kept, and its cases still need it.
+/** The cases the imprint cuts, as measured: four at 300 cm, none at 250 cm and none among the fixtures. */
 const IMPRINTED: Record<number, string[]> = {
   300: ['P30.380u', 'P31.937u', 'P36.089u', 'P39.376u'],
   250: [],
 };
 
-/** The 300 cm cases the corner probe found mislabelled (journal decision 111), Fuzz47 apart since WP-G2, which still need the imprint. */
+/** The 300 cm cases the corner probe found mislabelled (journal decision 111) that still need the imprint. */
 const REGRESSIONS = ['P36.089u', 'P39.376u'];
 
-/** The two of those the clip of decision 14 cures: their gable would stand through the storey above. */
-const CURED_REGRESSIONS = ['P49.583u', 'P55.984u'];
+/** The cases that are cut by no imprint and straddle nothing without it: the corner probe's two that decision 14's clip cures, and Fuzz47, whose contested gable is a hip with a rise (journal decision 206). */
+const CURED_REGRESSIONS = ['P49.583u', 'P55.984u', 'Fuzz47'];
 
 /** The region invariant's verdict on the same union with the imprint left out: cleaned, then re-tagged as it stands. */
 async function withoutImprint(u: ShellUnion): Promise<string[]> {
@@ -70,8 +62,8 @@ describe('the imprint on the fixtures (spec decision 15 as amended)', () => {
 
   it("gives NarrowUpperStoreyGabled storey 1's Wall 50000 on y = 0 and storey 0's Gable 34641 (F41, as prediction 58 changes it)", () => {
     const u = get('NarrowUpperStoreyGabled');
-    expect(Math.abs(taggedArea(u, kindOf('Wall', 1)) - (200 * STOREY_HEIGHT_CM + 2 * 18042.2))).toBeLessThan(AREA_TOL);
-    expect(Math.abs(taggedArea(u, kindOf('Gable', 0)) - 2 * 17320.51)).toBeLessThan(AREA_TOL);
+    expect(Math.abs(taggedArea(u, kindOf('Wall', 1)) - (UPPER_WALL_ON_Y0_CM2 + 2 * UPPER_WALL_ON_SIDE_CM2))).toBeLessThan(AREA_TOL);
+    expect(Math.abs(taggedArea(u, kindOf('Gable', 0)) - RISE_FRONTS_CM2)).toBeLessThan(AREA_TOL);
   });
 
   it('needs no imprint: NarrowUpperStoreyGabled does not straddle without it (prediction 54)', async () => {
@@ -105,37 +97,23 @@ describe.each([REVIEWER_STOREY_HEIGHT_CM, STOREY_HEIGHT_CM])('the imprint on the
 describe('the corner probe\'s mislabelled cases (journal decision 111): named regressions at 300 cm', () => {
   const all = robustnessCases(REVIEWER_STOREY_HEIGHT_CM);
   it.each(REGRESSIONS)('%s: straddles without the imprint; with it, is cut and every triangle lies within one region', async name => {
-    const f = all.find(c => c.name === name);
-    if (!f) throw new Error(`no robustness case ${name}`);
-    const u = await unionShell(f);
+    const u = await unionShell(named(all, name, 'the robustness cases'));
     expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(true);
     expect(u.imprint.split).toBeGreaterThan(0);
     expect(u.closed).toBe(true);
     expect(winningRegionViolations(u)).toEqual([]);
   });
 
-  it.each(CURED_REGRESSIONS)('%s: no longer straddles without the imprint (decision 14), is cut by none, and every triangle lies within one region', async name => {
-    const f = all.find(c => c.name === name);
-    if (!f) throw new Error(`no robustness case ${name}`);
-    const u = await unionShell(f);
+  it.each(CURED_REGRESSIONS)('%s: does not straddle without the imprint, is cut by none, and every triangle lies within one region', async name => {
+    const u = await unionShell(named(all, name, 'the robustness cases'));
     expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(false);
     expect(u.imprint.added).toBe(0);
     expect(u.closed).toBe(true);
     expect(winningRegionViolations(u)).toEqual([]);
   });
 
-  // WP-G2 (gable rise decision 3, journal decision 206): Fuzz47's contested wall, a whole-wall gable until then, is a hip
-  // with a rise. The straddle the imprint cut was on that gable; the rise leaves none, so nothing is cut, and every
-  // triangle still lies within one region.
-  it('Fuzz47: builds a rise where its contested gable stood, needs no imprint cut, and every triangle lies within one region', async () => {
-    const f = all.find(c => c.name === 'Fuzz47');
-    if (!f) throw new Error('no robustness case Fuzz47');
-    const u = await unionShell(f);
-    expect(u.plans.some(p => p.rises?.length)).toBe(true);
-    expect(u.imprint.added).toBe(0);
-    expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(false);
-    expect(u.closed).toBe(true);
-    expect(winningRegionViolations(u)).toEqual([]);
+  it('Fuzz47 builds a rise where its contested gable stood', async () => {
+    expect((await unionShell(named(all, 'Fuzz47', 'the robustness cases'))).plans.some(p => p.rises?.length)).toBe(true);
   });
 });
 

@@ -48,17 +48,34 @@ export function extentOf(b: Building, comp: Comp, w: Wall): [number, number] {
   return [lo, hi];
 }
 
-/** The wall standing across the line's end at coordinate `s`, its inward normal pointing back along the line. */
-export function endWall(comp: Comp, w: Wall, s: number, intoLine: number): Wall | undefined {
-  const point = atAlong(w, s, WALL_LINE_EPS);
-  const axis: Pt = alongX(w) ? {x: 1, y: 0} : {x: 0, y: 1};
-  return comp.walls.find(o => {
+/**
+ * The wall of `walls` standing across the end at coordinate `s` of a line that runs along x (`runsAlongX`) or along y, its
+ * inward normal pointing back along the line (`intoLine` 1 at the low end, -1 at the high). `inside` is the point at `s`
+ * just inside the line.
+ */
+export function endWallAt(walls: readonly Wall[], runsAlongX: boolean, s: number, inside: Pt, intoLine: number): Wall | undefined {
+  const axis: Pt = runsAlongX ? {x: 1, y: 0} : {x: 0, y: 1};
+  return walls.find(o => {
     if (Math.abs(dot(o.n, axis)) < 0.5) return false;
     if (dot(o.n, axis) * intoLine < 0) return false;
-    if (Math.abs(along(w, o.a) - s) > 1e-6) return false;
-    const t = dot(sub(point, o.a), o.dir);
+    if (Math.abs((runsAlongX ? o.a.x : o.a.y) - s) > 1e-6) return false;
+    const t = dot(sub(inside, o.a), o.dir);
     return t >= -1e-6 && t <= o.len + 1e-6;
   });
+}
+
+/** The wall standing across the line's end at coordinate `s`, its inward normal pointing back along the line. */
+export const endWall = (comp: Comp, w: Wall, s: number, intoLine: number): Wall | undefined =>
+  endWallAt(comp.walls, alongX(w), s, atAlong(w, s, WALL_LINE_EPS), intoLine);
+
+/**
+ * Whether the stretch `[from, to]` of `holder`'s line, which `holder` faces its way, holds the whole span of `w` and `w`
+ * stands on that line facing the same way, every comparison within `eps`.
+ */
+export function holdsSpan(holder: Wall, [from, to]: readonly [number, number], w: Wall, eps: number): boolean {
+  if (alongX(holder) !== alongX(w) || dot(holder.n, w.n) < 0.5 || Math.abs(fixedOf(holder) - fixedOf(w)) > eps) return false;
+  const [lo, hi] = spanOf(w);
+  return from <= lo + eps && to >= hi - eps;
 }
 
 /**

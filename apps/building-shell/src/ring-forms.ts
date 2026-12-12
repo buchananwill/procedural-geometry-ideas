@@ -7,6 +7,7 @@
 // forms.
 import {RING_SIDES, RISE_FACINGS, RISE_LIMITS, RiseFacing, RiseLimit, RingForm, RingSide, SideForm, SideRun, StoreyRing} from './fixture.ts';
 import {PlanRefusal} from './errors.ts';
+import {sortedUnique} from './numbers.ts';
 import {PinchError, Pt, Rect, Sel, unionLoops} from './roof/model.ts';
 
 /** A wall's inward normal, as roof-gable's `Sel.n` names it. */
@@ -237,7 +238,7 @@ function extentsOf(rings: StoreyRing[], run: WallLine): WallExtent[] {
       }
     }
   }
-  const stops = [...cuts].sort((a, b) => a - b);
+  const stops = sortedUnique(cuts);
   const out: WallExtent[] = [];
   // The piece before, as claimed: a merged extent keeps the lowest index, so the stretch `joins` reads is this one's.
   let prev: Claim | undefined;
@@ -287,7 +288,7 @@ export function claimedBands(rings: StoreyRing[], line: LineId): GableRise[] {
       for (const s of [lines[side].lo, lines[side].hi, ...(ring.sides?.[side]?.runs ?? []).flatMap(r => runSpan(ring.rect, side, r))]) stops.add(s);
     }
   }
-  const st = [...stops].sort((a, b) => a - b);
+  const st = sortedUnique(stops);
   const out: GableRise[] = [];
   let cur: GableRise | undefined;
   // The claim `cur` last grew by, for `joins`.

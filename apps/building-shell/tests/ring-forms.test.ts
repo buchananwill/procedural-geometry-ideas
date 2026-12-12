@@ -7,7 +7,7 @@ import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {plateRings} from '../src/cover.ts';
 import {RING_CONFLICT_FIXTURES, ShellFixture, fixtureByName, ring, storeyRings} from '../src/fixture.ts';
 import {PlanRefusal} from '../src/errors.ts';
-import {edgeLine, loopRuns, ringSideLines, storeyLoops, tanDeg, unionWallForms, wallSel} from '../src/ring-forms.ts';
+import {edgeLine, loopRuns, ringLoops, ringSideLines, storeyLoops, tanDeg, unionWallForms, wallSel} from '../src/ring-forms.ts';
 import {Wall, pt, unionLoops} from '../src/roof/model.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
 import {planStorey} from '../src/storey.ts';
@@ -130,7 +130,7 @@ const expectWall = (ws: Wall[], form: Wall['form'], deg: number, count = 2): voi
 /** Storey `n`'s rises on the union wall `axis = at`, as `[lo, hi]` stretches, from gable rise decision 3's derivation over its plate Rings. */
 const risesOn = (f: ShellFixture, axis: 'x' | 'y', at: number, n = 0): number[][] => {
   const rings = plateRings(f, n);
-  const w = unionWallForms(rings, storeyLoops(rings.map(r => r.ring.rect))).filter(x => x.axis === axis && x.at === at);
+  const w = unionWallForms(rings, ringLoops(rings)).filter(x => x.axis === axis && x.at === at);
   return w.flatMap(x => (x.rises ?? []).map(r => [r.lo, r.hi]));
 };
 

@@ -10,6 +10,7 @@ import {
   RETAG_SLACK_CM, ShellUnion, areaByIdentity, prepareRawTri, rawTriHolds, taggedArea, triArea, unionRawParts, unionShell,
 } from '../src/union.ts';
 import {AREA_TOL} from './shell-invariants.ts';
+import {RISE_FRONTS_CM2, UPPER_GABLE_CM2, UPPER_ROOF_CM2, UPPER_WALL_ON_SIDE_CM2, UPPER_WALL_ON_Y0_CM2} from './narrow-upper.ts';
 
 // Tagged areas are asserted to `AREA_TOL`, 0.05 cm², half the last digit the spec quotes (95884.6). Every corner here
 // is on the 1/1024 cm grid; the Gable apex's snap moves its area by 0.0024 cm².
@@ -76,21 +77,21 @@ describe('decision 32 invariants (WP2 part)', () => {
   });
 });
 
-// Covered-storey roofs predictions 54 and 58 (amended 2026-12-12, BSA.D372) change decisions 34 and 35: the lower S gable is clipped
-// off the stretch the upper storey covers, so the upper storey emerges. The values are the golden set's.
+// Decision 14 clips the lower S gable off the stretch the upper storey covers, so the upper storey emerges. The values are the
+// golden set's.
 describe.each(['NarrowUpperStorey', 'NarrowUpperStoreyGabled'])('%s (decisions 34 and 35, as predictions 54 and 58 change them)', name => {
   it("has storey 1's Roof area 45570.7", () => {
-    expect(Math.abs(taggedArea(get(name), kindOf('Roof', 1)) - 45570.66)).toBeLessThan(AREA_TOL);
+    expect(Math.abs(taggedArea(get(name), kindOf('Roof', 1)) - UPPER_ROOF_CM2)).toBeLessThan(AREA_TOL);
   });
 
   it("has storey 1's Wall area 50000 on y = 0 and 36084.4 off it, on x = 200 and x = 400", () => {
     const {on, off} = splitByY0(get(name), kindOf('Wall', 1));
-    expect(Math.abs(on - 50000)).toBeLessThan(AREA_TOL);
-    expect(Math.abs(off - 2 * 18042.2)).toBeLessThan(AREA_TOL);
+    expect(Math.abs(on - UPPER_WALL_ON_Y0_CM2)).toBeLessThan(AREA_TOL);
+    expect(Math.abs(off - 2 * UPPER_WALL_ON_SIDE_CM2)).toBeLessThan(AREA_TOL);
   });
 
   it("has storey 0's Gable area 34641.0, the two rises' fronts", () => {
-    expect(Math.abs(taggedArea(get(name), kindOf('Gable', 0)) - 2 * 17320.51)).toBeLessThan(AREA_TOL);
+    expect(Math.abs(taggedArea(get(name), kindOf('Gable', 0)) - RISE_FRONTS_CM2)).toBeLessThan(AREA_TOL);
   });
 });
 
@@ -102,7 +103,7 @@ describe('NarrowUpperStoreyGabled and NarrowUpperStorey', () => {
     expect(lower(kb).map(([id]) => id)).toEqual(lower(ka).map(([id]) => id));
     lower(ka).forEach(([id, area], i) => expect(Math.abs(lower(kb)[i][1] - area), id).toBeLessThan(AREA_TOL));
     expect(taggedArea(get('NarrowUpperStorey'), kindOf('Gable', 1))).toBeLessThan(SHELL_TOLERANCE_CM ** 2);
-    expect(Math.abs(taggedArea(get('NarrowUpperStoreyGabled'), kindOf('Gable', 1)) - 10000)).toBeLessThan(AREA_TOL);
+    expect(Math.abs(taggedArea(get('NarrowUpperStoreyGabled'), kindOf('Gable', 1)) - UPPER_GABLE_CM2)).toBeLessThan(AREA_TOL);
   });
 });
 

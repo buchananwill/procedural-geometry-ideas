@@ -25,9 +25,9 @@ import {withFileModelIndices} from '../src/wire/dump.ts';
 import {AdaptedInput, readInput, writeInput} from '../src/wire/input-adapter.ts';
 import type {BuildingShellInputV1} from '../src/wire/input-types.ts';
 import {
-  CAP_CHAIN_SEED, OFF_CENTRE_COURTYARD, F2_COURTYARDS, FULL_WINGS_PROBE, PINCH_SEEDS, RosterPitchName, UPPER_U_EDGE_CONTACT,
+  CAP_CHAIN_SEED, DRAWS_PER_SEED, OFF_CENTRE_COURTYARD, F2_COURTYARDS, FULL_WINGS_PROBE, PINCH_SEEDS, RosterPitchName, UPPER_U_EDGE_CONTACT,
   courtyardJutFixtures, flushOverReflexFixture, gapFixture, nudgeFixtures, pitchEndFixtures, randomCourtyardFixtures, randomSplitCourtyardFixtures,
-  randomUFixtures, rosterPitchCases, seededFixture, splitBandFixture,
+  rosterPitchCases, seededFixture, splitBandFixture, U8_SEED_6_H300,
 } from './robustness-fixtures.ts';
 import {rosterGenus} from './roster-genus.ts';
 import {PinOutcome, PinRecord, ResiduePin, pinClass, throwsOutcome} from './pin-table.ts';
@@ -96,9 +96,6 @@ const named = (f: ShellFixture, name: string): ShellFixture => ({...f, name});
 
 /** A seeded case's golden name, `<name>Seed<seed>h<height>`: a file name, where its pin key holds `/`. */
 const seededName = (name: string, seed: number | string, h: number | string): string => `${name}Seed${seed}h${h}`;
-
-/** The draws per seed the robustness tests measure the seeded generators' pins over. */
-const DRAWS_PER_SEED = 40;
 
 /** A seeded generator: `count` draws of `seed` at storey height `h`, named by the name type `N`. */
 type SeededGenerator<N extends string> = (seed: number, count: number, h: number) => NamedFixture<N>[];
@@ -299,11 +296,7 @@ export const HOLED_ROOF_PROMOTIONS: readonly CleanGolden[] = [
  * Journal decision 272 (WP-C3): the tuck oracle. s6h300 U8, once the U8 class's representative, builds clean with its
  * union's tuck labelled Tuck on both layers, so the port can check its own tuck pass against it.
  */
-export const TUCK_ORACLES: readonly CleanGolden[] = (() => {
-  const f = randomUFixtures(6, DRAWS_PER_SEED, 300).find(x => x.name === 'U8');
-  if (!f) throw new Error('no case s6h300/U8');
-  return [cleanGolden(named(f, seededName('U8', 6, 300)), [0])];
-})();
+export const TUCK_ORACLES: readonly CleanGolden[] = [cleanGolden(named(U8_SEED_6_H300, seededName('U8', 6, 300)), [0])];
 
 /**
  * Journal decisions 237 and 243: the rise fixtures that build a Cheek, left out of the golden set. A Cheek there is a fact,

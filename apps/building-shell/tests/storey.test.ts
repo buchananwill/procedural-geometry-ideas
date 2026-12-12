@@ -14,6 +14,7 @@ import {
 import {FaceTag, ShellTags, Vec3, makeShellTags} from '../src/tags.ts';
 import {ShellUnion, partManifold, triArea, unionPlans} from '../src/union.ts';
 import {TriSoup, snapCm} from '../src/weld.ts';
+import {RISE_FRONT_CM2} from './narrow-upper.ts';
 
 let wasm: Wasm;
 beforeAll(async () => { wasm = await getManifold(); });
@@ -340,7 +341,7 @@ describe('raw parts', () => {
       const [a, b, c] = [0, 1, 2].map(j => 3 * gable.soup.tris[3 * t + j]);
       gableArea += Math.abs((P[b] - P[a]) * (P[c + 2] - P[a + 2]) - (P[c] - P[a]) * (P[b + 2] - P[a + 2])) / 2;
     });
-    expect(Math.abs(gableArea - 10000 * Math.sqrt(3))).toBeLessThan(SHELL_TOLERANCE_CM);
+    expect(Math.abs(gableArea - RISE_FRONT_CM2)).toBeLessThan(SHELL_TOLERANCE_CM);
   });
 
   // Journal decision 132, restored for the holed roof (ISSUE-building-shell-all-gable-courtyard-tuck.md): with its

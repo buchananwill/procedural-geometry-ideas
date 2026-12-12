@@ -5,7 +5,7 @@
 import {describe, expect, it} from 'vitest';
 import {PlanRefusal} from '../src/errors.ts';
 import {
-  GABLE_SETTING_FIXTURES, RING_SIDES, RISE_FACINGS, RISE_FIXTURES, RiseFacing, ShellFixture, SideForm, SideRun, ring, storeyRings,
+  GABLE_SETTING_FIXTURES, RING_SIDES, RISE_FACINGS, RISE_FIXTURES, RiseFacing, ShellFixture, SideForm, SideRun, named, ring, storeyRings,
 } from '../src/fixture.ts';
 import {BUILDS_A_RISE, cppReplayability} from '../src/golden.ts';
 import {GableRise, storeyLoops, unionWallForms} from '../src/ring-forms.ts';
@@ -369,7 +369,7 @@ describe('decision 12 (WP-S1.1, H1): a rise capped within RISE_MIN_CAP_CM of its
 
   // The rule reads the lowest cap whatever its source: SetBackCappedRise's wall-top cap is the storey height.
   it('applies to the wall-top cap too: a storey 4 cm tall caps the rise below the threshold, one 6 cm tall does not', () => {
-    const f = RISE_FIXTURES.find(x => x.name === 'SetBackCappedRise') as ShellFixture;
+    const f = named(RISE_FIXTURES, 'SetBackCappedRise', 'RISE_FIXTURES');
     expect(planStorey({...f, storeyHeight: 4}, 0).rises ?? []).toEqual([]);
     expect(planStorey({...f, storeyHeight: 6}, 0).rises?.map(r => [r.cap, r.capCm])).toEqual([['wallTop', 6]]);
   });

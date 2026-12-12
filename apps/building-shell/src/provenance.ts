@@ -6,6 +6,7 @@ import {RING_SIDES, ShellFixture, StoreyRing, storeyRings} from './fixture.ts';
 import type {ShellFace} from './faces.ts';
 import {WallLine, loopRuns, ringLoops, ringSideLines} from './ring-forms.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
+import {sortedUnique} from './numbers.ts';
 import {plateRings} from './cover.ts';
 import {roofForms} from './storey.ts';
 import type {ShellKind} from './tags.ts';
@@ -98,7 +99,7 @@ export function makeSourceSpans(fixture: ShellFixture): (face: ShellFace) => Sou
         });
       });
     });
-    const stops = [...new Set(candidates.flatMap(c => [c.lo, c.hi]))].sort((a, b) => a - b);
+    const stops = sortedUnique(candidates.flatMap(c => [c.lo, c.hi]));
     const spans: SourceSpan[] = [];
     for (let i = 0; i + 1 < stops.length; i++) {
       const mid = (stops[i] + stops[i + 1]) / 2;

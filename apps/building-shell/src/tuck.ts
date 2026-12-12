@@ -14,6 +14,7 @@
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {Boundary, IMPRINT_SIDE_CM, IMPRINT_TOLERANCE_CM, CutResult, cutAlongBoundaries} from './imprint.ts';
 import type {ShellMesh} from './mesh.ts';
+import {sortedUnique} from './numbers.ts';
 import {RawTri, ontoPlane, prepareRawTri, rawTriHolds} from './regions.ts';
 import {FaceTag, Plane3, ShellTags, Vec3, samePlane} from './tags.ts';
 import {makeUnionFind} from './halfedge.ts';
@@ -106,7 +107,7 @@ function outlineOf(tp: TuckPlane, edges: [Vec3, Vec3][]): Boundary[] {
       if (Math.abs(ds) <= tol) ts.push(tsv);
       if ((dr > tol && ds < -tol) || (dr < -tol && ds > tol)) ts.push(tr + (dr / (dr - ds)) * (tsv - tr));
     }
-    const cuts = [...new Set(ts.filter(t => t >= 0 && t <= 1))].sort((x, y) => x - y);
+    const cuts = sortedUnique(ts.filter(t => t >= 0 && t <= 1));
     let open: number | null = null;
     let close = 0;
     for (let i = 0; i + 1 < cuts.length; i++) {

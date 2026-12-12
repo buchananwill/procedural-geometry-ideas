@@ -41,10 +41,10 @@ const PORT_NAMES = ['PortNarrowUpper300', 'PortNarrowUpperGabled300', 'PortPokeO
 type PortName = typeof PORT_NAMES[number];
 
 /**
- * Measured at WP3.6, and re-measured under covered-storey roofs predictions 54 and 58 (amended 2026-12-12, BSA.D372): the lower
- * S gable is clipped off the stretch of wall top the upper storey covers, so the lower S wall's bands are rises, the upper
- * storey emerges instead of being swallowed, and no Wall over Gable conflict stands (54). The four fixtures build rises, so none
- * is C++-replayable any more (gable rise decision 17), and these counts are no longer the port's reference data.
+ * The four port fixtures' counts as built: the lower S gable is clipped off the stretch of wall top the upper storey covers,
+ * so the lower S wall's bands are rises, the upper storey emerges instead of being swallowed, and no Wall over Gable conflict
+ * stands. The four build rises, so none is C++-replayable (gable rise decision 17), and these counts are not the port's
+ * reference data.
  */
 const PINS: Record<PortName, PortPin> = {
   PortNarrowUpper300: {genus: 0, faces: 20, edges: 40, netEdges: 1095, cells: 546, vertices: 550, report: report({conflicts: [], partialCells: 108})},

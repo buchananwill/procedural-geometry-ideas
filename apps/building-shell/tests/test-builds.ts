@@ -27,3 +27,9 @@ export function memoBuilds(): MemoBuild {
 
 /** A face's kind, plane and area (0.1 cm²): what two builds of one shape share, whatever their triangulation, ids or sources. */
 export const faceSignature = (f: ShellFace): string => `${f.tag.kind}|${f.normal.map(v => v.toFixed(5)).join(',')}|${f.offset.toFixed(3)}|${f.area.toFixed(1)}`;
+
+/** `item`, or a throw naming what the build should have held. */
+export function found<T>(item: T | undefined, what: string): T {
+  if (item === undefined) throw new Error(`the build has no ${what}`);
+  return item;
+}

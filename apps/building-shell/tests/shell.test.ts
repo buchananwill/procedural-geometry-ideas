@@ -21,6 +21,7 @@ import {unionPlans} from '../src/union.ts';
 import {cross2} from '../src/vec3.ts';
 import {SNAP_STEPS_PER_CM} from '../src/weld.ts';
 import {AREA_TOL, SNAP_MOVE, dist, faceLoopViolations, planHolds, tagPlaneViolations} from './shell-invariants.ts';
+import {RISE_FRONTS_CM2, UPPER_GABLE_CM2, UPPER_ROOF_CM2, UPPER_WALL_ON_SIDE_CM2, UPPER_WALL_ON_Y0_CM2} from './narrow-upper.ts';
 
 const TAN30 = Math.tan(Math.PI / 6);
 const TAN60 = Math.sqrt(3);
@@ -294,9 +295,8 @@ const NONE: KindsPin = {newEdgeKinds: [], newConventions: []};
 // Re-measured at 250 cm storeys (journal decision 102): OverhangApexOnEave 84 -> 70 (redesigned footprints) and
 // ValleyWingsPierced 116 -> 124; every other count is unchanged.
 const REPORTS: Record<string, ReportPin> = {
-  // Covered-storey roofs decision 14 as BSA.D375 amends it: NarrowUpperStorey's 60 degree gable would stand through the storey
-  // above, so its covered stretch is clipped and no Wall over Gable conflict stands (56 to 108 and 56 to 104 partial Cells).
-  // TallerUpper's 30 degree gable stays under it, is kept whole, and is pinned as it was.
+  // NarrowUpperStorey's 60 degree gable would stand through the storey above, so decision 14 clips its covered stretch and no
+  // Wall over Gable conflict stands. TallerUpper's 30 degree gable stays under it and is kept whole.
   NarrowUpperStorey: {conflicts: 0, partialCells: 108, ...PLAIN},
   NarrowUpperStoreyGabled: {conflicts: 0, partialCells: 104, ...PLAIN},
   TallerUpper: {conflicts: 1, partialCells: 66, ...PLAIN},
@@ -379,23 +379,22 @@ describe('a surviving Cheek reads as a Gable (UProbe)', () => {
 /** Every fixture's storey height (journal decision 102): plates at 250, 500 and 750. */
 const H = STOREY_HEIGHT_CM;
 
-// Covered-storey roofs decisions 14 and 15 (as BSA.D375 amends them) change decisions 34 and 35: the
-// lower S gable is clipped off the stretch of wall top the upper storey covers (x 200 to 400), so the lower roof there is a hip slope,
-// the S wall's two outer bands are rises, and the upper storey emerges instead of being swallowed. The values below are the
-// golden set's (`golden/NarrowUpperStorey.json`, re-exported in 9b57d58).
+// Decision 14 clips the lower S gable off the stretch of wall top the upper storey covers (x 200 to 400), so the lower roof
+// there is a hip slope, the S wall's two outer bands are rises, and the upper storey emerges instead of being swallowed. The
+// values below are the golden set's (`golden/NarrowUpperStorey.json`).
 describe.each(['NarrowUpperStorey', 'NarrowUpperStoreyGabled'])('%s (decisions 34 and 35, as predictions 54 and 58 change them)', name => {
   it("has storey 1's Roof faces over a surface of 45570.7, where it had none", () => {
-    expect(Math.abs(sumArea(facesWhere(get(name), is('Roof', 1))) - 45570.66)).toBeLessThan(AREA_TOL);
+    expect(Math.abs(sumArea(facesWhere(get(name), is('Roof', 1))) - UPPER_ROOF_CM2)).toBeLessThan(AREA_TOL);
   });
 
   it("has storey 1's Wall faces on y = 0 (50000) and on x = 200 and x = 400 (18042.2 each, prediction 58)", () => {
     const walls = facesWhere(get(name), is('Wall', 1)).map(f => [...f.normal.map(Math.round), Math.round(f.offset), Math.round(f.area * 10) / 10]);
-    expect(walls).toEqual(expect.arrayContaining([[0, -1, 0, 0, 50000], [-1, 0, 0, -200, 18042.2], [1, 0, 0, 400, 18042.2]]));
+    expect(walls).toEqual(expect.arrayContaining([[0, -1, 0, 0, UPPER_WALL_ON_Y0_CM2], [-1, 0, 0, -200, UPPER_WALL_ON_SIDE_CM2], [1, 0, 0, 400, UPPER_WALL_ON_SIDE_CM2]]));
     expect(walls).toHaveLength(3);
   });
 
   it("has storey 0's two Gable faces on y = 0, the rises' fronts over x 0 to 200 and 400 to 600, 34641 in all (predictions 54 and 58)", () => {
-    expect(Math.abs(sumArea(facesWhere(get(name), is('Gable', 0))) - 2 * 17320.51)).toBeLessThan(AREA_TOL);
+    expect(Math.abs(sumArea(facesWhere(get(name), is('Gable', 0))) - RISE_FRONTS_CM2)).toBeLessThan(AREA_TOL);
   });
 
   it('has the rises\' Ridges at x = 100 and x = 500, 100 cm long at z = 423.2, and no GableVertical or GableHorizontal', () => {
@@ -419,7 +418,7 @@ describe('NarrowUpperStoreyGabled (decision 35, as prediction 58 changes it)', (
     expect(kinds('NarrowUpperStorey')).toEqual(['Roof', 'Roof', 'Roof', 'Roof', 'Wall', 'Wall', 'Wall']);
     expect(kinds('NarrowUpperStoreyGabled')).toEqual(['Gable', 'Roof', 'Roof', 'Roof', 'Wall', 'Wall', 'Wall']);
     const gable = facesWhere(get('NarrowUpperStoreyGabled'), is('Gable', 1));
-    expect(Math.abs(sumArea(gable) - 10000)).toBeLessThan(AREA_TOL);
+    expect(Math.abs(sumArea(gable) - UPPER_GABLE_CM2)).toBeLessThan(AREA_TOL);
   });
 });
 

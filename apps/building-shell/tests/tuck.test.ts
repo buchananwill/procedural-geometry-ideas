@@ -10,7 +10,7 @@
 import type {SimplePolygon} from 'manifold-3d';
 import {describe, expect, it} from 'vitest';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
-import type {ShellFace} from '../src/faces.ts';
+import {type ShellFace, facePlane} from '../src/faces.ts';
 import {getManifold} from '../src/manifold.ts';
 import type {ShellMesh} from '../src/mesh.ts';
 import {RawTri, makeRegionModel, prepareRawTri} from '../src/regions.ts';
@@ -111,15 +111,18 @@ async function overlappingCells(s: BuildingShell): Promise<string[]> {
   return out;
 }
 
-const planeOf = (f: ShellFace): Plane3 => ({n: f.normal, d: f.offset});
+/** No two Cells of a face's plane overlap, and every ShellEdge has a kind. */
+async function expectCellsOnce(b: ShellBuild): Promise<void> {
+  expect(await overlappingCells(b.shell)).toEqual([]);
+  expect(b.shell.edges.filter(e => e.kind === 'Unclassified')).toEqual([]);
+}
 
-/** The two layers of every tuck leave no Cell, and no ShellEdge names one: what the labelling promises of any build. */
+/** The two layers of every tuck leave no Cell, and no ShellEdge names one: what the labelling promises of a build that has a tuck. */
 async function expectTucksLabelled(b: ShellBuild): Promise<void> {
   const tucks = new Set(tuckFaces(b.shell).map(f => f.id));
   expect(b.shell.cells.filter(cell => tucks.has(cell.face))).toEqual([]);
-  expect(await overlappingCells(b.shell)).toEqual([]);
   expect(b.shell.edges.filter(e => e.faces.some(f => tucks.has(f)))).toEqual([]);
-  expect(b.shell.edges.filter(e => e.kind === 'Unclassified')).toEqual([]);
+  await expectCellsOnce(b);
 }
 
 // The covered-storey roofs spec, decision 14 as BSA.D375 amends it, cures every reproducer (BSA.D378): the gable under the
@@ -135,7 +138,7 @@ describe.each(ALL_CASES.map(c => [c.fixture.name, c] as const))('covered-storey 
   });
 
   it('lays its Cells once, and every ShellEdge has a kind', async () => {
-    await expectTucksLabelled(await build(c.fixture));
+    await expectCellsOnce(await build(c.fixture));
   });
 });
 
@@ -151,7 +154,7 @@ describe('journal decision 272 on U8Seed6h300, the labelling control (BSA.D378):
     const faces = tuckFaces(b.shell);
     expect(faces).toHaveLength(2 * b.shell.report.tucks);
     for (const front of faces) {
-      const backs = faces.filter(g => samePlane(planeOf(g), flipPlane(planeOf(front))));
+      const backs = faces.filter(g => samePlane(facePlane(g), flipPlane(facePlane(front))));
       expect(backs).toHaveLength(1);
       expect(front.area).toBeGreaterThan(SHELL_TOLERANCE_CM);
       expect(Math.abs(front.area - backs[0].area)).toBeLessThan(AREA_TOL);
@@ -258,7 +261,6 @@ describe('CoveredRiseCellClash on the holed roof: no tuck, no Cheek', () => {
 const tuckLayers = (s: BuildingShell): string[] => tuckFaces(s).map(f => `storey ${f.tag.storey} n=(${f.normal}) d=${f.offset} area ${f.area.toFixed(3)} loops ${JSON.stringify(f.loops)}`).sort();
 
 describe('journal decision 272 on a holed island (ISSUE-building-shell-all-gable-courtyard-tuck.md)', () => {
-  // `TuckGableEndCourtyard300` once tucked a triangle 100 cm wide and 50 tan 30 degrees deep on y = 50, on storeys 0 and 1.
   it.each(HOLED_TUCK_CASES.map(c => [c.fixture.name, c] as const))('%s tucks what TuckGableEnd at its height tucks, which is nothing: the courtyard adds no tuck', async (_, c) => {
     const plain = THROWING_TUCK_CASES.find(x => x.fixture.name === `TuckGableEnd${c.fixture.storeyHeight}`);
     if (!plain) throw new Error(`no TuckGableEnd at ${c.fixture.storeyHeight}`);

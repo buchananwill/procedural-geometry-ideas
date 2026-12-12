@@ -1,6 +1,7 @@
 // Fixtures (spec decisions 1 to 4) and the roster (spec decisions 34 to 40). Every length is in centimetres.
 import type {SkeletonDiagnosticKind} from '@proc-geo/core';
 import {Rect} from './roof/model.ts';
+import {sortedUnique} from './numbers.ts';
 
 /**
  * Spec decision 3 as amended (journal decision 116): the forms a Ring side may be authored with. Mono is not one of
@@ -557,7 +558,7 @@ export const topStorey = (r: FixtureRing): number => r.baseStorey + r.storeys - 
  */
 export function rectWithinUnion(r: Rect, cover: readonly Rect[]): boolean {
   const stops = (lo: number, hi: number, ends: number[]): number[] => {
-    const at = [...new Set([lo, hi, ...ends.filter(v => v > lo && v < hi)])].sort((a, b) => a - b);
+    const at = sortedUnique([lo, hi, ...ends.filter(v => v > lo && v < hi)]);
     return at.flatMap((v, i) => (i + 1 < at.length ? [v, (v + at[i + 1]) / 2] : [v]));
   };
   const xs = stops(r[0], r[2], cover.flatMap(c => [c[0], c[2]]));
@@ -596,7 +597,7 @@ function keptRings(f: ShellFixture): StoreyRing[] {
 export function storeysOf(f: ShellFixture): number[] {
   const out = new Set<number>();
   for (const {ring: r} of keptRings(f)) for (let s = r.baseStorey; s < r.baseStorey + r.storeys; s++) out.add(s);
-  return [...out].sort((a, b) => a - b);
+  return sortedUnique(out);
 }
 
 /** One Ring of a storey, with its index in the fixture's `rings`. */

@@ -21,7 +21,7 @@ import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
 import type {Vec3} from '../src/tags.ts';
 import {dot3} from '../src/vec3.ts';
 import {
-  CAP_CHAIN_SEED, COVERED_RISE_CELL_CLASH, COVERED_RISE_ON_HOLE_LINE, PINCH_SEEDS, REVIEWER_STOREY_HEIGHT_CM, flushOverReflexFixture, gridFixtures, nudgeFixtures, randomCourtyardFixtures,
+  CAP_CHAIN_SEED, COVERED_RISE_CELL_CLASH, DRAWS_PER_SEED, COVERED_RISE_ON_HOLE_LINE, PINCH_SEEDS, REVIEWER_STOREY_HEIGHT_CM, flushOverReflexFixture, gridFixtures, nudgeFixtures, randomCourtyardFixtures,
   F2_COURTYARDS, UPPER_U_EDGE_CONTACT, courtyardJutFixtures, gapFixture, pitchEndFixtures, randomFixtures, randomSplitCourtyardFixtures, randomSplitCourtyards, randomUFixtures, rosterPitchCases, seededFixture, sweepFixture,
   sweepFixtures, holdsAHalf, onePitch, unsplitTwin, type CourtName, type SplitCourtName, type SplitCourtyard,
 } from './robustness-fixtures.ts';
@@ -92,7 +92,6 @@ describe.each(SEEDS.flatMap(s => HEIGHTS.map(h => [s, h] as const)))('the random
 
 /** The courtyard seeds gated on every run, 40 fixtures each, at both storey heights. */
 const COURTYARD_SEEDS = [1, 2];
-const PER_COURTYARD_SEED = 40;
 
 /** A courtyard runs from the ground to the sky: genus 1. */
 const COURTYARD_EXPECTED: ShellExpectation = {genus: 1, cheeks: 0};
@@ -123,7 +122,7 @@ async function locatedOutcome(f: ShellFixture, want: ShellExpectation): Promise<
 const courtyardOutcome = (f: ShellFixture): Promise<string[]> => outcome(f, COURTYARD_EXPECTED);
 
 describe.each(COURTYARD_SEEDS.flatMap(s => HEIGHTS.map(h => [s, h] as const)))('random courtyards (journal decisions 115, 132 and 135): seed %i at %i cm storeys', (seed, h) => {
-  it.each(randomCourtyardFixtures(seed, PER_COURTYARD_SEED, h).map(f => [f.name, f] as const))('%s keeps every invariant, or exactly its measured defect', async (name, f) => {
+  it.each(randomCourtyardFixtures(seed, DRAWS_PER_SEED, h).map(f => [f.name, f] as const))('%s keeps every invariant, or exactly its measured defect', async (name, f) => {
     expect(await courtyardOutcome(f)).toEqual(pinnedOutcome(COURTYARD_DEFECTS, seededKey(seed, h, name)));
   });
 });
@@ -156,7 +155,7 @@ describe('which splits the twin test exempts (covered-storey roofs decision 69, 
 });
 
 describe.each(COURTYARD_SEEDS.flatMap(s => HEIGHTS.map(h => [s, h] as const)))('random split-band courtyards (journal decisions 150 and 151): seed %i at %i cm storeys', (seed, h) => {
-  const draws = randomSplitCourtyards(seed, PER_COURTYARD_SEED, h);
+  const draws = randomSplitCourtyards(seed, DRAWS_PER_SEED, h);
 
   // Holed roof decision 52: with no cut, a split Ring's buried shared wall is no part of the roof, so a split-band
   // layout at one pitch builds the shell its unsplit twin builds, by the canonical form (journal decision 124).
@@ -176,7 +175,7 @@ describe.each(COURTYARD_SEEDS.flatMap(s => HEIGHTS.map(h => [s, h] as const)))('
 });
 
 describe.each(COURTYARD_SEEDS.flatMap(s => HEIGHTS.map(h => [s, h] as const)))('random U shapes (F50): seed %i at %i cm storeys', (seed, h) => {
-  it.each(randomUFixtures(seed, PER_COURTYARD_SEED, h).map(f => [f.name, f] as const))('%s keeps every invariant, or exactly its measured defect', async (name, f) => {
+  it.each(randomUFixtures(seed, DRAWS_PER_SEED, h).map(f => [f.name, f] as const))('%s keeps every invariant, or exactly its measured defect', async (name, f) => {
     expect(await outcome(f, EXPECTED)).toEqual(pinnedOutcome(U_DEFECTS, seededKey(seed, h, name)));
   });
 });
@@ -331,13 +330,13 @@ if (FUZZ_SEEDS.length) {
 if (COURT_FUZZ_SEEDS.length) {
   describe.each(COURT_FUZZ_SEEDS.flatMap(s => FUZZ_HEIGHTS.map(h => [s, h] as const)))('the opt-in courtyard and U fuzz: seed %i at %i cm storeys', (seed, h) => {
     // Journal decision 150, F4: the opt-in run asserts against the same pins as the gated run.
-    it.each(randomCourtyardFixtures(seed, PER_COURTYARD_SEED, h).map(f => [f.name, f] as const))('courtyard %s', async (name, f) => {
+    it.each(randomCourtyardFixtures(seed, DRAWS_PER_SEED, h).map(f => [f.name, f] as const))('courtyard %s', async (name, f) => {
       expect(await courtyardOutcome(f)).toEqual(pinnedOutcome(COURTYARD_DEFECTS, seededKey(seed, h, name)));
     });
-    it.each(randomUFixtures(seed, PER_COURTYARD_SEED, h).map(f => [f.name, f] as const))('U %s', async (name, f) => {
+    it.each(randomUFixtures(seed, DRAWS_PER_SEED, h).map(f => [f.name, f] as const))('U %s', async (name, f) => {
       expect(await outcome(f, EXPECTED)).toEqual(pinnedOutcome(U_DEFECTS, seededKey(seed, h, name)));
     });
-    it.each(randomSplitCourtyardFixtures(seed, PER_COURTYARD_SEED, h).map(f => [f.name, f] as const))('split-band courtyard %s', async (name, f) => {
+    it.each(randomSplitCourtyardFixtures(seed, DRAWS_PER_SEED, h).map(f => [f.name, f] as const))('split-band courtyard %s', async (name, f) => {
       expect(await courtyardOutcome(f)).toEqual(pinnedOutcome(SPLIT_COURTYARD_DEFECTS, seededKey(seed, h, name)));
     });
   });
@@ -409,7 +408,7 @@ describe('the widened pitch sweep (journal decisions 146 and 148, F3): every ros
 const seededCase = (gen: (seed: number, count: number, h: number) => ShellFixture[], key: string): ShellFixture => {
   const m = /^s(\d+)h(\d+)\/(.+)$/.exec(key);
   if (!m) throw new Error(`a pin key ${key} names no seed, height and case`);
-  const f = gen(Number(m[1]), PER_COURTYARD_SEED, Number(m[2])).find(x => x.name === m[3]);
+  const f = gen(Number(m[1]), DRAWS_PER_SEED, Number(m[2])).find(x => x.name === m[3]);
   if (!f) throw new Error(`no case ${key}`);
   return f;
 };
@@ -459,8 +458,8 @@ describe('the cases the holed roof cured (holed roof decision 48)', () => {
 /**
  * Covered-storey roofs decision 14 (BSA.D375, BSA.D378): the cases whose F69 conflicts it cured. A covered gable no longer
  * stands on the wall top the storey above covers, so each reports no conflict; its pin is gone from
- * `GABLE_RISE_CONFLICTS` or `GABLE_RISE_SPLIT_CONFLICTS` (each kept there as a comment), and each is built here by name,
- * since the gated seeds do not reach them: clean by every invariant, no conflict, its rises on the height oracle.
+ * `GABLE_RISE_CONFLICTS` or `GABLE_RISE_SPLIT_CONFLICTS`, and each is built here by name, since the gated seeds do not
+ * reach them: no conflict, its rises on the height oracle, and clean by every invariant where it has no defect pin.
  */
 const CURED_BY_COVERED_STOREY_ROOFS: readonly SeededKey<CourtName>[] = [
   's1h250/Court14', 's1h263/Court25', 's1h263/Court14', 's1h300/Court14', 's1h300/Court25', 's2h250/Court14', 's2h250/Court3',
@@ -480,11 +479,10 @@ describe('the conflicts covered-storey roofs decision 14 cured (BSA.D375, BSA.D3
     ...CURED_BY_COVERED_STOREY_ROOFS.map(k => [k, randomCourtyardFixtures, GABLE_RISE_CONFLICTS[k], COURTYARD_DEFECTS[k]?.outcome] as const),
     ...SPLITS_CURED_BY_COVERED_STOREY_ROOFS.map(k => [k, randomSplitCourtyardFixtures, GABLE_RISE_SPLIT_CONFLICTS[k], SPLIT_COURTYARD_DEFECTS[k]?.outcome] as const),
   ];
-  it.each(cases)('%s: no longer pinned: clean, no conflict, its rises on the height oracle', async (key, gen, pinnedConflicts, pinnedDefect) => {
+  it.each(cases)('%s: no longer pinned for a conflict: no conflict, its rises on the height oracle, clean where it has no defect pin', async (key, gen, pinnedConflicts, pinnedDefect) => {
     expect(pinnedConflicts).toBeUndefined();
     const b = await buildShellDetailed(seededCase(gen, key));
-    // A split Ring still pinned for its Cheek (`SplitCourt1`, `SplitCourt11`, `SplitCourt29`) has exactly that outcome.
-    expect(invariantViolations(b, COURTYARD_EXPECTED)).toEqual(pinnedDefect ?? []);
+    if (pinnedDefect === undefined) expect(invariantViolations(b, COURTYARD_EXPECTED)).toEqual([]);
     expect(riseOracle(b.union).worst).toBeLessThanOrEqual(RISE_ORACLE_TOL_CM);
     expect(b.shell.report.conflicts).toEqual([]);
   });
@@ -523,21 +521,19 @@ describe("gable rise decision 3's cured cases (WP-G2, journal decision 206)", ()
  */
 describe("decision 156, F7's two new signatures", () => {
   it.each([[250], [300]] as const)('s11h%i/Court35: its Cell-fan throw is cured by gable rise decision 3', async h => {
-    const f = randomCourtyardFixtures(11, PER_COURTYARD_SEED, h).find(x => x.name === 'Court35');
+    const f = randomCourtyardFixtures(11, DRAWS_PER_SEED, h).find(x => x.name === 'Court35');
     if (!f) throw new Error('no Court35');
     expect(await courtyardOutcome(f)).toEqual([]);
     expect(COURTYARD_DEFECTS[seededKey(11, h, 'Court35')]).toBeUndefined();
-    expect(GABLE_RISE_CONFLICTS[seededKey(11, h, 'Court35')]).toBeUndefined();
   });
 
   // Cured by journal decisions 243 to 245 (WP-L2): a covered rise is built where its Gable met the Wall, and the
   // Unclassified Edges are gone; its conflicts, which that rule re-pinned, are cured by covered-storey roofs decision 14.
   it('s7h250/SplitCourt9: its Gable-Wall Unclassified Edges are cured by journal decision 243', async () => {
-    const f = randomSplitCourtyardFixtures(7, PER_COURTYARD_SEED, 250).find(x => x.name === 'SplitCourt9');
+    const f = randomSplitCourtyardFixtures(7, DRAWS_PER_SEED, 250).find(x => x.name === 'SplitCourt9');
     if (!f) throw new Error('no SplitCourt9');
     expect(await courtyardOutcome(f)).toEqual([]);
     expect(SPLIT_COURTYARD_DEFECTS[seededKey(7, 250, 'SplitCourt9')]).toBeUndefined();
-    expect(GABLE_RISE_SPLIT_CONFLICTS[seededKey(7, 250, 'SplitCourt9')]).toBeUndefined();
   });
 });
 

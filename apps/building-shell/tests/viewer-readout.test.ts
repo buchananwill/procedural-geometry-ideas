@@ -7,6 +7,8 @@ import {legendEntries} from '../src/viewer/legend.ts';
 import {AXIS_COLOURS, EDGE_KIND_COLOUR, GHOST_LINE_COLOUR, HOVER_COLOUR, OUTLINE_COLOUR, PIN_COLOUR, RAW_INTERNAL_GREY, SHELL_KIND_COLOUR} from '../src/viewer/palette.ts';
 import {Hit, cellLines, edgeLines, faceLines, fmtPoint, readoutSections, sourceLabel, vertexLines} from '../src/viewer/readout.ts';
 import {ToggleState, makeToggles, setHighlightPartial, setLayer, setNetKindOutlines, setRaw, setStorey} from '../src/viewer/toggles.ts';
+import {found} from './test-builds.ts';
+import {RISE_FRONT_CM2} from './narrow-upper.ts';
 
 const fixture = fixtureByName('NarrowUpperStorey');
 /**
@@ -24,7 +26,7 @@ const round2 = (v: number): number => Math.round(v * 100) / 100;
 
 describe('readout text, whole lines', () => {
   it('a storey-0 Gable face', () => {
-    const f = b.shell.faces.find(x => x.tag.kind === 'Gable')!;
+    const f = found(b.shell.faces.find(x => x.tag.kind === 'Gable'), 'Gable face');
     expect(faceLines(b, f.id)).toEqual([
       `Face ${f.id}: Gable`,
       'storey 0',
@@ -32,11 +34,11 @@ describe('readout text, whole lines', () => {
       `area ${round2(f.area)} cm²`,
       'normal (0, -1, 0)',
     ]);
-    expect(f.area).toBeCloseTo(0.5 * 200 * 100 * Math.tan(Math.PI / 3), 0);
+    expect(f.area).toBeCloseTo(RISE_FRONT_CM2, 0);
   });
 
   it('a storey-1 Wall face on the flush plane y = 0, so a wrong storey fails', () => {
-    const f = b.shell.faces.find(x => x.tag.kind === 'Wall' && x.tag.storey === 1 && x.normal[1] === -1)!;
+    const f = found(b.shell.faces.find(x => x.tag.kind === 'Wall' && x.tag.storey === 1 && x.normal[1] === -1), 'storey-1 Wall face on y = 0');
     expect(faceLines(b, f.id)).toEqual([
       `Face ${f.id}: Wall`,
       'storey 1',
@@ -48,31 +50,34 @@ describe('readout text, whole lines', () => {
   });
 
   it('a Roof face names its plane, a floor face says it has no source wall', () => {
-    for (const roof of b.shell.faces.filter(x => x.tag.kind === 'Roof' && x.tag.storey === 0)) {
-      expect(sourceLabel(b, roof.tag)).toMatch(/^plane \d+ \((x=(0|600) y\[0,600\]|y=(0|600) x\[0,600\]|rake from (200|400) on y=0 x\[0,600\])\)$/);
-    }
-    const ground = b.shell.faces.find(x => x.tag.kind === 'Ground')!;
+    const roofs = b.shell.faces.filter(x => x.tag.kind === 'Roof' && x.tag.storey === 0).map(roof => sourceLabel(b, roof.tag));
+    expect(roofs.every(label => /^plane \d+ \(.+\)$/.test(label))).toBe(true);
+    expect([...new Set(roofs.map(label => label.replace(/^plane \d+ \((.+)\)$/, '$1')))].sort()).toEqual([
+      'rake from 200 on y=0 x[0,600]', 'rake from 400 on y=0 x[0,600]', 'x=0 y[0,600]', 'x=600 y[0,600]', 'y=0 x[0,600]', 'y=600 x[0,600]',
+    ]);
+    const ground = found(b.shell.faces.find(x => x.tag.kind === 'Ground'), 'Ground face');
     expect(faceLines(b, ground.id)[2]).toBe('source no source wall');
     expect(faceLines(b, ground.id)[1]).toBe('storey 0');
   });
 
-  it('a whole Cell on the Gable', () => {
-    const c = b.shell.cells.find(x => x.whole && b.shell.faces[x.face].tag.kind === 'Gable')!;
+  it('a whole Cell on the Gable: every side a gable lattice line or the wall plate, since the 200 cm fronts have no Cell well inside them', () => {
+    const c = found(b.shell.cells.find(x => x.whole && b.shell.faces[x.face].tag.kind === 'Gable'), 'whole Cell on the Gable');
     const sides = c.sides.map(s => b.shell.netEdges[s].kind);
     expect(cellLines(b, c.id)).toEqual([
       `Cell ${c.id}: lattice (${c.lattice[0]}, ${c.lattice[1]}), whole`,
       `on face ${c.face}: Gable, storey 0`,
       `sides ${sides.join(', ')}`,
     ]);
+    expect(sides.every(k => k === 'GableHorizontal' || k === 'GableVertical' || k === 'WallPlate')).toBe(true);
   });
 
   it('a partial Cell reads partial', () => {
-    const c = b.shell.cells.find(x => !x.whole)!;
+    const c = found(b.shell.cells.find(x => !x.whole), 'partial Cell');
     expect(cellLines(b, c.id)[0]).toBe(`Cell ${c.id}: lattice (${c.lattice[0]}, ${c.lattice[1]}), partial`);
   });
 
   it('the Ridge: kind, 100 cm, both ends and both Roof faces', () => {
-    const ridge = b.shell.edges.find(e => e.kind === 'Ridge')!;
+    const ridge = found(b.shell.edges.find(e => e.kind === 'Ridge'), 'Ridge');
     const lines = edgeLines(b, ridge.id);
     expect(lines).toHaveLength(5);
     expect(lines[0]).toBe(`Edge ${ridge.id}: Ridge`);
@@ -82,17 +87,18 @@ describe('readout text, whole lines', () => {
     const [fa, fb] = ridge.faces;
     expect(lines[3]).toMatch(new RegExp(`^face ${fa}: Roof, storey 0, plane \\d+ \\(.+\\)$`));
     expect(lines[4]).toMatch(new RegExp(`^face ${fb}: Roof, storey 0, plane \\d+ \\(.+\\)$`));
+    expect([lines[3], lines[4]].map(line => line.replace(/^.*\((.+)\)$/, '$1')).sort()).toEqual(['rake from 200 on y=0 x[0,600]', 'x=0 y[0,600]']);
   });
 
   it('an Edge between the storey-1 Wall and the storey-0 Gable names both storeys', () => {
-    const e = b.shell.edges.find(x => x.faces.some(f => b.shell.faces[f].tag.storey === 1) && x.faces.some(f => b.shell.faces[f].tag.storey === 0))!;
+    const e = found(b.shell.edges.find(x => x.faces.some(f => b.shell.faces[f].tag.storey === 1) && x.faces.some(f => b.shell.faces[f].tag.storey === 0)), 'Edge between the storeys');
     const faceTexts = edgeLines(b, e.id).filter(l => l.startsWith('face '));
     expect(faceTexts.some(l => l.includes('storey 1'))).toBe(true);
     expect(faceTexts.some(l => l.includes('storey 0'))).toBe(true);
   });
 
   it('the apex vertex: position and the kinds of its four incident Edges', () => {
-    const v = b.shell.vertices.find(x => Math.abs(x.p[0] - 100) < 0.01 && Math.abs(x.p[1]) < 0.01 && Math.abs(x.p[2] - APEX_Z) < 0.01)!;
+    const v = found(b.shell.vertices.find(x => Math.abs(x.p[0] - 100) < 0.01 && Math.abs(x.p[1]) < 0.01 && Math.abs(x.p[2] - APEX_Z) < 0.01), 'apex vertex');
     const lines = vertexLines(b, v.id);
     expect(lines[0]).toBe(`Vertex ${v.id}`);
     expect(lines[1]).toBe(`position (100, 0, ${round2(APEX_Z)}) cm`);
@@ -103,7 +109,7 @@ describe('readout text, whole lines', () => {
 
   it('a hit reads as a vertex, else an Edge, else the face with its Cell', () => {
     const f = b.shell.faces[0];
-    const cell = b.shell.cells.find(c => c.face === f.id)!;
+    const cell = found(b.shell.cells.find(c => c.face === f.id), 'Cell on the first face');
     const vertex: Hit = {kind: 'vertex', id: 0};
     const edge: Hit = {kind: 'edge', id: 0};
     expect(readoutSections(b, vertex)).toEqual([vertexLines(b, 0)]);

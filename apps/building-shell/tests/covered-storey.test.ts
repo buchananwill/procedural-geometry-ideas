@@ -4,16 +4,16 @@
 import {beforeAll, describe, expect, it} from 'vitest';
 import {coverClip, keptRoofHeight, plateRings, stackTopAt, wallTopCover, withDrops} from '../src/cover.ts';
 import {
-  COVERED_STOREY_FIXTURES, TOWER_STOREY_COUNTS, ShellFixture, SideForm, fixtureByName, named, storeyRings, towerThroughPlate,
+  COURTYARD_RECTS, COVERED_STOREY_FIXTURES, TOWER_STOREY_COUNTS, ShellFixture, SideForm, fixtureByName, named, ring, storeyRings, towerThroughPlate,
 } from '../src/fixture.ts';
 import {Wasm, getManifold} from '../src/manifold.ts';
 import {GableRise, claimedBands, tanDeg} from '../src/ring-forms.ts';
-import {Pt, Wall, buildFromRects} from '../src/roof/model.ts';
+import {Pt, Rect, Wall, buildFromRects} from '../src/roof/model.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import {swallowedWarning} from '../src/shell.ts';
 import {StoreyPlan, planBuilding, planStorey} from '../src/storey.ts';
 import {sourceLabel} from '../src/viewer/readout.ts';
-import {faceSignature, memoBuilds} from './test-builds.ts';
+import {faceSignature, memoBuilds, shellFixture} from './test-builds.ts';
 import {topHeight} from './top-surface.ts';
 
 const build = memoBuilds();
@@ -40,6 +40,13 @@ const edgeList = (b: ShellBuild): string[] => b.shell.edges.map(e => {
   const ends = [e.a, e.b].map(p => p.map(v => v.toFixed(2)).join(',')).sort();
   return `${e.kind}|${ends.join('>')}`;
 }).sort();
+
+/** A build that is closed, shows no Internal face and reports no conflict. */
+const expectCleanBuild = (b: ShellBuild): void => {
+  expect(b.union.closed).toBe(true);
+  expect(b.shell.report.survivingInternal).toBe(0);
+  expect(b.shell.report.conflicts).toEqual([]);
+};
 
 const sameShell = (a: ShellBuild, b: ShellBuild): void => {
   expect(faceList(a)).toEqual(faceList(b));
@@ -105,9 +112,7 @@ describe('decisions 2 to 4: the roof outline and the wall outline differ', () =>
     expect([plan.wallBuilding.comps.length, plan.building.comps.length]).toEqual([2, 1]);
     const b = await build(f);
     expect(b.union.parts.filter(p => p.storey === 0).map(p => p.kind)).toEqual(['wallPrism', 'hip', 'wallPrism']);
-    expect(b.union.closed).toBe(true);
-    expect(b.shell.report.survivingInternal).toBe(0);
-    expect(b.shell.report.conflicts).toEqual([]);
+    expectCleanBuild(b);
   });
 
   it('the readout looks a Wall face up in the wall outline, and a Gable or Cheek face in the roof outline', async () => {
@@ -121,10 +126,7 @@ describe('decisions 2 to 4: the roof outline and the wall outline differ', () =>
   });
 
   it('a hole wall of the roof outline that no wall of the wall outline holds builds, closed, with no Internal face showing', async () => {
-    const b = await build(covered('CourtyardBesideTower'));
-    expect(b.union.closed).toBe(true);
-    expect(b.shell.report.survivingInternal).toBe(0);
-    expect(b.shell.report.conflicts).toEqual([]);
+    expectCleanBuild(await build(covered('CourtyardBesideTower')));
   });
 });
 
@@ -192,6 +194,27 @@ describe('decisions 14 and 15: claimed bands are clipped to the stretches that a
     expect(coverClip(f, 0)(line, wide, planStorey(f, 0).building).map(r => [r.lo, r.hi])).toEqual([[0, 1000]]);
   });
 
+  it('a gable whose end walls are pitched below its own stands as high as its end walls let it: kept where that fits the stack, though its own pitch would not', () => {
+    // The S gable is 45 degrees, its end walls 30: claimed whole, its apex over x 500 is 500 tan 30 = 289 cm, under the 400 cm a 400 cm storey above allows.
+    const f = shellFixture('MixedEnds', [ring([0, 0, 1000, 1000], 0, 1, 30, {S: {form: 'gable', deg: 45}}), ring([200, 0, 800, 1000], 1, 1, 30)], 400);
+    expect(south(f).map(r => [r.lo, r.hi])).toEqual([[0, 1000]]);
+    const steep = shellFixture('SteepEnds', [ring([0, 0, 1000, 1000], 0, 1, 45, {S: {form: 'gable', deg: 45}}), ring([200, 0, 800, 1000], 1, 1, 45)], 400);
+    expect(south(steep).map(r => [r.lo, r.hi])).toEqual([[0, 200], [800, 1000]]);
+  });
+
+  const stacks = (leftStoreys: number, rightStoreys: number, deg: number, height: number): ShellFixture => shellFixture(`Stacks${leftStoreys}${rightStoreys}`, [
+    ring([0, 0, 1000, 1000], 0, 1, deg, {S: {form: 'gable'}}), ring([0, 0, 500, 1000], 1, leftStoreys, deg), ring([500, 0, 1000, 1000], 1, rightStoreys, deg),
+  ], height);
+
+  it('a run of covered stretches under different stacks is kept where every stretch fits under its own, and clipped whole where one does not', () => {
+    // The apex over x 500 stands 500 tan 30 = 289 cm: under both the 300 cm and the 600 cm the two stacks allow.
+    expect(south(stacks(2, 1, 30, 300)).map(r => [r.lo, r.hi])).toEqual([[0, 1000]]);
+    expect(south(stacks(1, 2, 30, 300)).map(r => [r.lo, r.hi])).toEqual([[0, 1000]]);
+    // At 45 degrees the apex stands 500 cm: the 500 cm the taller stack allows holds it, the 250 cm the other allows does not.
+    expect(south(stacks(2, 1, 45, 250))).toEqual([]);
+    expect(south(stacks(1, 2, 45, 250))).toEqual([]);
+  });
+
   it('bands that no longer tile the span are rises, not an algorithm B gable, and a clipped end takes the rise\'s own pitch (decision 15)', () => {
     const plan = planStorey(fixtureByName('NarrowUpperStorey'), 0);
     const rises = plan.rises ?? [];
@@ -215,6 +238,17 @@ describe('decision 14 as the user\'s draft 10 amends it (BSA.D375): a covered st
     expect(stackTopAt(covered('FrontBlock'), 0, {x: 500, y: 200})).toBe(500);
   });
 
+  it('stackTopAt stops at the first storey whose plan does not hold the point, whatever stands above it, and over a hole', () => {
+    const [low, wide, narrow, far] = [[0, 0, 1000, 1000], [0, 0, 1000, 1000], [0, 0, 400, 1000], [600, 0, 1000, 1000]];
+    const broken = shellFixture('BrokenStack', [low, wide, narrow, far].map((r, k) => ring(r as [number, number, number, number], k, 1, 30)));
+    expect(stackTopAt(broken, 0, {x: 700, y: 500})).toBe(500);
+    expect(stackTopAt(broken, 2, {x: 700, y: 500})).toBe(1000);
+    expect(stackTopAt(broken, 0, {x: 200, y: 500})).toBe(750);
+    const holed = shellFixture('HoledStack', [ring([0, 0, 1000, 1000], 0, 1, 30), ...COURTYARD_RECTS.map(r => ring(r, 1, 1, 30))]);
+    expect(stackTopAt(holed, 0, {x: 500, y: 500})).toBe(250);
+    expect(stackTopAt(holed, 0, {x: 150, y: 500})).toBe(500);
+  });
+
   it('GableUnderTowerCorner keeps its N and S gables over x 0 to 2000, though the tower covers the N wall top over x 1600 to 2000', () => {
     expect(bandsOf(draft, 1)).toEqual([[0, 2000], [0, 2000]]);
     expect(planStorey(draft, 1).rises ?? []).toEqual([]);
@@ -223,16 +257,14 @@ describe('decision 14 as the user\'s draft 10 amends it (BSA.D375): a covered st
   it('GableUnderTowerCorner\'s N and S gables share one ridge at x = 1000', async () => {
     const b = await build(draft);
     const ridges = b.shell.edges.filter(e => e.kind === 'Ridge');
-    const z = 500 + 1000 * Math.tan((22.5 * Math.PI) / 180);
+    const z = 500 + 1000 * tanDeg(22.5);
     expect(ridges.filter(e => e.a[0] === e.b[0] && Math.abs(e.a[0] - 1000) < 0.01 && Math.abs(Math.abs(e.a[1] - e.b[1]) - 2000) < 0.01)).toHaveLength(1);
     expect(ridges.some(e => Math.abs(e.a[2] - z) < 0.01)).toBe(true);
   });
 
   it('GableUnderTowerCorner builds closed, with no Internal face and no conflict', async () => {
     const b = await build(draft);
-    expect(b.union.closed).toBe(true);
-    expect(b.shell.report.survivingInternal).toBe(0);
-    expect(b.shell.report.conflicts).toEqual([]);
+    expectCleanBuild(b);
     expect(b.shell.report.cheeks).toBe(0);
   });
 
@@ -297,6 +329,43 @@ describe('decisions 9 to 12: islands that build no roof', () => {
     expect(dropsOf([base, island, frame])).toEqual([['kept'], ['swallowed'], ['kept']]);
   });
 
+  it('a roof raised by a gable piece swallows an island the hip alone would leave standing', () => {
+    // The W and E gables run the S and N slopes to the end walls: over y 300 to 400 the roof stands 300 to 400 cm above the plate, where the hip stands 20 to 100.
+    const gabled = planStorey(shellFixture('GabledBase', [ring([0, 0, 1000, 1000], 0, 1, 45, {W: {form: 'gable'}, E: {form: 'gable'}})]), 0);
+    const hipped = planStorey(shellFixture('HippedBase', [ring([0, 0, 1000, 1000], 0, 1, 45)]), 0);
+    const island = planBuilding('island', 1, 250, 500, buildFromRects([[20, 300, 100, 400]], []));
+    expect(gabled.roof.pieces).not.toEqual([]);
+    expect(dropsOf([gabled, island])).toEqual([['kept'], ['swallowed']]);
+    expect(dropsOf([hipped, island])).toEqual([['kept'], ['kept']]);
+  });
+
+  it('a roof raised by a rise swallows an island the hip alone would leave standing', () => {
+    // NarrowUpperStorey's rise over x 0 to 200 has its ridge at x = 100, 250 + 100 tan 60 = 423 cm up, over y 0 to 100; its hip there is 354 cm or less.
+    const base = planStorey(fixtureByName('NarrowUpperStorey'), 0);
+    const island = planBuilding('island', 1, 150, 400, buildFromRects([[90, 20, 110, 80]], []));
+    expect(base.rises).not.toEqual([]);
+    expect(dropsOf([base, island])).toEqual([['kept'], ['swallowed']]);
+  });
+
+  it('a holed roof swallows an island over its ring, and none over its hole', () => {
+    const base = planStorey(fixtureByName('Courtyard'), 0);
+    const overRidge = planBuilding('over', 1, 250, 300, buildFromRects([[400, 140, 600, 160]], []));
+    const overHole = planBuilding('over', 1, 250, 300, buildFromRects([[400, 400, 600, 600]], []));
+    expect(dropsOf([base, overRidge])).toEqual([['kept'], ['swallowed']]);
+    expect(dropsOf([base, overHole])).toEqual([['kept'], ['kept']]);
+  });
+
+  it('a gable piece is read over its own island only: an island inside another\'s courtyard stands under its own roof', () => {
+    // Island 0 is a ring round a courtyard, with W and E gables whose pieces, given no far wall, reach across the courtyard to island 1 standing in it.
+    const rects = [...COURTYARD_RECTS, [450, 450, 550, 550]] as Rect[];
+    const planned = planBuilding('notch', 0, 0, 250, buildFromRects(rects, [{x: 0, form: 'gable'}, {x: 1000, form: 'gable'}]));
+    const base = {...planned, roof: {...planned.roof, pieces: planned.roof.pieces.map(p => ({...p, farDist: Infinity}))}};
+    const island = planBuilding('notch', 1, 250, 500, buildFromRects([[460, 460, 540, 540]], []));
+    expect(base.roof.pieces).not.toEqual([]);
+    expect(keptRoofHeight(base, {x: 500, y: 500})).toBeLessThan(500);
+    expect(dropsOf([base, island])).toEqual([['kept', 'kept'], ['kept']]);
+  });
+
   it('a storey over a roof that is itself dropped is not swallowed by it (decision 12)', () => {
     // Storey 1's 60 degree roof stands over storey 2's island, and storey 0's roof does not; storey 1 is swallowed by storey 0, so it swallows nothing.
     const base = planBuilding('stack', 0, 0, 250, buildFromRects([[0, 0, 1000, 1000]], [], 1));
@@ -336,7 +405,7 @@ describe('decision 10: the kept roof as solved', () => {
   it('is raised by the gable pieces', () => {
     // DefaultChalet gables its W and E walls: the S slope runs to them, so at (50, 300) it stands 300 tan 22.5 over the plate, where the hip stands 50 tan 22.5.
     const plan = planStorey(fixtureByName('DefaultChalet'), 0);
-    expect(keptRoofHeight(plan, {x: 50, y: 300})).toBeCloseTo(250 + 300 * Math.tan((22.5 * Math.PI) / 180), 6);
+    expect(keptRoofHeight(plan, {x: 50, y: 300})).toBeCloseTo(250 + 300 * tanDeg(22.5), 6);
   });
 
   it('reads no island whose roof is dropped, covered or swallowed', () => {
@@ -361,7 +430,7 @@ describe('test 37: the stack', () => {
     for (const side of [-1, 1]) {
       const gables = b.shell.faces.filter(f => f.tag.kind === 'Gable' && Math.sign(f.normal[0]) === side && Math.abs(f.normal[0]) > 0.99);
       expect([...new Set(gables.map(f => `${f.tag.storey}|${f.tag.wall}`))]).toHaveLength(1);
-      expect(gables.map(f => f.tag.storey)).toEqual(gables.map(() => 2));
+      expect(gables.every(f => f.tag.storey === 2)).toBe(true);
     }
   });
 });
@@ -397,7 +466,6 @@ describe('test 46: the swallowed tower', () => {
     expect(b.shell.report.swallowed).toEqual([{storey: 1, island: 0}]);
     expect(b.union.parts.filter(p => p.storey === 1).map(p => p.kind)).toEqual(['wallPrism']);
     expect(b.shell.faces.filter(face => face.tag.storey === 1)).toEqual([]);
-    expect(b.union.closed).toBe(true);
-    expect(b.shell.report.survivingInternal).toBe(0);
+    expectCleanBuild(b);
   });
 });

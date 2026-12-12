@@ -22,9 +22,10 @@
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {RiseFacing, RiseLimit, ShellFixture, StoreyRing, storeyRings, storeysOf} from './fixture.ts';
 import {GableRise, LineId, UnionWall, WallLine, claimedBands, ringSideLines, tanDeg} from './ring-forms.ts';
+import {sortedUnique} from './numbers.ts';
 import type {Piece} from './roof/algoB.ts';
 import {Building, Comp, Plane, Pt, Wall, compLoops, dot, planeAt, pointInPoly, sub, wallLabel} from './roof/model.ts';
-import {WALL_LINE_EPS, alongX, atAlong, bboxReach, endWall, extentOf, farWall, spanOf} from './roof/wall-line.ts';
+import {WALL_LINE_EPS, alongX, atAlong, bboxReach, endWall, extentOf, farWall, holdsSpan, spanOf} from './roof/wall-line.ts';
 import type {StoreyPlan} from './storey.ts';
 
 /**
@@ -281,15 +282,18 @@ function lineCuts(o: Pt, n: Pt, poly: readonly Pt[]): number[] {
   return out;
 }
 
-/** Whether `p` lies strictly inside an island's true footprint: inside its outer loop and outside every hole, off both. */
-const insideIsland = (comp: Comp, p: Pt): boolean => inPoly(p, comp.outer, false) && !comp.holes.some(h => inPoly(p, h, true));
+/**
+ * Whether `p` lies in an island's true footprint: inside its outer loop and outside every hole. Strictly, off every loop;
+ * `closed`, its outer loop included and its holes' loops not.
+ */
+export const insideIsland = (comp: Comp, p: Pt, closed = false): boolean => inPoly(p, comp.outer, closed) && !comp.holes.some(h => inPoly(p, h, !closed));
 
 /**
  * The skeleton's faces of one island: their planes and polygons, the walk's hip roof, whether each face's slope is in
  * the finished building (`built`, `SlopeInBuilding`, journal decision 231), and whether a gable of its wall stands over
  * the walk line in its place (`replaced`, `GableOverWalk`, journal decision 243, rule 1).
  */
-interface FacePoly { plane: number; poly: Pt[]; built: boolean; replaced: boolean }
+export interface FacePoly { plane: number; poly: Pt[]; built: boolean; replaced: boolean }
 
 /** A face whose slope is on the walk: built (journal decision 231), and not replaced over the walk line (decision 243). */
 const onWalk = (f: FacePoly): boolean => f.built && !f.replaced;
@@ -301,13 +305,7 @@ const onWalk = (f: FacePoly): boolean => f.built && !f.replaced;
 export type SlopeInBuilding = (plan: StoreyPlan, wall: Wall) => boolean;
 
 /** Whether one of algorithm B's gable pieces stands on `wall`'s line, facing its way, over the wall's whole span. */
-function pieceCovers(piece: Piece, wall: Wall): boolean {
-  const p = piece.wall;
-  if (p.form !== 'gable' || dot(p.n, wall.n) < 0.5 || alongX(p) !== alongX(wall)) return false;
-  if (Math.abs((alongX(wall) ? p.a.y - wall.a.y : p.a.x - wall.a.x)) > ALONG_EPS) return false;
-  const [lo, hi] = spanOf(wall);
-  return piece.bandLo <= lo + ALONG_EPS && piece.bandHi >= hi - ALONG_EPS;
-}
+const pieceCovers = (piece: Piece, wall: Wall): boolean => piece.wall.form === 'gable' && holdsSpan(piece.wall, [piece.bandLo, piece.bandHi], wall, ALONG_EPS);
 
 /**
  * Journal decision 231, the one predicate: **a wall the roof solve takes as a gable, and one of algorithm B's pieces
@@ -344,9 +342,12 @@ function hipSurface(faces: readonly FacePoly[]): Surface {
   };
 }
 
-/** A piece's region in plan: its band from its wall to its far reach (as `gablePiece` builds it), within its outline. */
+/** How far a piece reaches in from its wall's line (as `gablePiece` builds it): its far distance, within the storey's bounding box. */
+export const pieceFar = (b: Building, piece: Piece): number => Math.min(piece.farDist, bboxReach(b, piece.wall));
+
+/** A piece's region in plan: its band from its wall to its far reach, within its outline. */
 export function pieceRect(b: Building, piece: Piece): Pt[] {
-  const far = Math.min(piece.farDist, bboxReach(b, piece.wall));
+  const far = pieceFar(b, piece);
   const w = piece.wall;
   return [atAlong(w, piece.bandLo, 0), atAlong(w, piece.bandHi, 0), atAlong(w, piece.bandHi, far), atAlong(w, piece.bandLo, far)];
 }
@@ -360,7 +361,7 @@ export function pieceRect(b: Building, piece: Piece): Pt[] {
  * decision 243, rule 1: a face a gable replaces over the walk line (`replaced`) gives no plane where no piece wins; the
  * gable over it is a rise, which is no piece of the roof before rises, and its slope is not on the walk.
  */
-function builtSurface(b: Building, comp: Comp, faces: readonly FacePoly[], pieces: readonly Piece[]): Surface {
+export function builtSurface(b: Building, comp: Comp, faces: readonly FacePoly[], pieces: readonly Piece[]): Surface {
   const hip = hipFace(faces);
   return p => {
     const base = hip(p);
@@ -399,7 +400,7 @@ function walk(b: Building, comp: Comp, o: Pt, n: Pt, polys: readonly (readonly P
       if (Math.abs(ds) > 1e-12) { const t = (lines[j][0] - lines[i][0]) / ds; if (t > 0) cuts.add(t); }
     }
   }
-  const ts = [...cuts].sort((p, q) => p - q);
+  const ts = sortedUnique(cuts);
   for (let k = 0; k + 1 < ts.length; k++) {
     if (ts[k + 1] - ts[k] <= WALK_EPS) continue;
     const m = (ts[k] + ts[k + 1]) / 2;
@@ -459,7 +460,7 @@ const islandCuts = (comp: Comp, o: Pt, n: Pt): number[] => compLoops(comp).flatM
 
 /** Whether the walk from `o` along `n` stays strictly inside the island over `(0, d)`. */
 function staysInside(comp: Comp, o: Pt, n: Pt, d: number): boolean {
-  const ts = [...new Set([0, d, ...islandCuts(comp, o, n).filter(t => t > 0 && t < d)])].sort((p, q) => p - q);
+  const ts = sortedUnique([0, d, ...islandCuts(comp, o, n).filter(t => t > 0 && t < d)]);
   for (let k = 0; k + 1 < ts.length; k++) {
     if (ts[k + 1] - ts[k] <= WALK_EPS) continue;
     const m = (ts[k] + ts[k + 1]) / 2;
@@ -713,6 +714,9 @@ export const RISE_CAPS: Readonly<Record<RiseCapName, CapPolicy>> = {maxHeight: m
 // ---- The piece (decisions 8 to 10) ---------------------------------------------------------------------------------
 
 export const inwardOf = (n: WallLine['n']): Pt => ({'+x': {x: 1, y: 0}, '-x': {x: -1, y: 0}, '+y': {x: 0, y: 1}, '-y': {x: 0, y: -1}}[n]);
+
+/** `p`'s coordinate along `line`: x on a line at constant y, y on one at constant x. */
+export const alongLine = (line: LineId, p: Pt): number => (line.axis === 'y' ? p.x : p.y);
 
 /** The plan point at `s` along `line`, `d` in from it (toward the side the line's walls face). */
 export const onLineAt = (line: LineId, s: number, d: number): Pt => {

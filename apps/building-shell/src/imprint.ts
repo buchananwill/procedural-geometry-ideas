@@ -9,6 +9,7 @@
 // - Each piece is triangulated and keeps its triangle's faceID; the re-tag pass then tags it.
 import {CLEAN_TOLERANCE_CM} from './clean.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
+import {sortedUnique} from './numbers.ts';
 import {RETAG_SLACK_CM, RegionModel} from './regions.ts';
 import {Vec3, identityKey} from './tags.ts';
 import type {ShellMesh} from './mesh.ts';
@@ -102,7 +103,7 @@ function boundariesOf(model: RegionModel, f: number): Boundary[] {
       if (Math.abs(ds) <= tol) ts.push(tsv);
       if ((dr > tol && ds < -tol) || (dr < -tol && ds > tol)) ts.push(tr + (dr / (dr - ds)) * (tsv - tr));
     }
-    const cuts = [...new Set(ts.filter(t => t >= 0 && t <= 1))].sort((x, y) => x - y);
+    const cuts = sortedUnique(ts.filter(t => t >= 0 && t <= 1));
     let open: number | null = null;
     let close = 0;
     for (let i = 0; i + 1 < cuts.length; i++) {

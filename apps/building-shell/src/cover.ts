@@ -1,17 +1,15 @@
-// Covered-storey roofs decisions 1, 9 to 14 (`building-shell-covered-storey-roofs-decisions.md`): what stands over a
-// storey's plate. The plate Rings a storey's roof is solved over, how a wall top stands against the storey above, which
-// islands of a roof Building build no roof part (covered by the storey above, or swallowed by a lower roof), and the
-// kept roof's height, the surface a lower roof is read as.
-import type {CrossSection, Vec2} from 'manifold-3d';
+import type {CrossSection, FillRule} from 'manifold-3d';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {ShellFixture, StoreyRing, rectWithinUnion, storeyRects, storeyRings, storeysOf, topStorey} from './fixture.ts';
-import type {Wasm} from './manifold.ts';
-import {BandClip, inPoly, inwardOf, onLineAt, pieceRect, storeyPieces} from './rise.ts';
+import {Keep, Wasm, toVec2, withSections} from './manifold.ts';
+import {runsOf, sortedUnique} from './numbers.ts';
+import {BandClip, FacePoly, alongLine, builtSurface, inwardOf, insideIsland, onLineAt, pieceRect, storeyPieces} from './rise.ts';
 import {GableRise, LineId, ringLoops, tanDeg} from './ring-forms.ts';
-import {Building, Plane, Pt, Wall, add, buildFromLoops, ccwLoop, compLoops, dot, mul, planeAt, sub} from './roof/model.ts';
-import {WALL_LINE_EPS} from './roof/wall-line.ts';
+import type {Piece} from './roof/algoB.ts';
+import {Building, Plane, Pt, Wall, add, buildFromLoops, ccwLoop, compLoops, mul, planeAt, sub} from './roof/model.ts';
+import {WALL_LINE_EPS, endWallAt} from './roof/wall-line.ts';
 import type {PlateIslandRef} from './shell.ts';
-import type {Deletable, StoreyPlan} from './storey.ts';
+import type {StoreyPlan} from './storey.ts';
 
 /** One island of a storey's plan. */
 export interface PlanIsland extends PlateIslandRef {
@@ -28,11 +26,15 @@ export const planIslands = (plan: StoreyPlan): PlanIsland[] =>
  */
 export const planOutline = (f: ShellFixture, n: number): Building => buildFromLoops(ringLoops(storeyRings(f, n)), []);
 
+/** Storey n's Rings that end on it, split by whether storey n + 1's plan wholly holds each one's rectangle. */
+export interface EndingRings { plate: StoreyRing[]; held: StoreyRing[] }
+
 /** The Rings whose top storey is n, split by whether storey n + 1's plan wholly holds each Ring's rectangle (`rectWithinUnion`, the test `internalRings` applies to a Ring on one storey). */
-function endingOn(f: ShellFixture, n: number): {plate: StoreyRing[]; held: StoreyRing[]} {
+function endingOn(f: ShellFixture, n: number): EndingRings {
   const above = storeyRects(f, n + 1);
-  const ending = storeyRings(f, n).filter(({ring}) => topStorey(ring) === n);
-  return {plate: ending.filter(({ring}) => !rectWithinUnion(ring.rect, above)), held: ending.filter(({ring}) => rectWithinUnion(ring.rect, above))};
+  const split: EndingRings = {plate: [], held: []};
+  for (const ring of storeyRings(f, n).filter(({ring: r}) => topStorey(r) === n)) split[rectWithinUnion(ring.ring.rect, above) ? 'held' : 'plate'].push(ring);
+  return split;
 }
 
 /** Storey n's plate Rings: those whose top storey is n, less any whose rectangle storey n + 1's plan wholly holds. */
@@ -63,49 +65,55 @@ export function wallTopCover(f: ShellFixture, n: number, w: Wall, p: Pt): WallTo
   return coverAt(planOutline(f, n + 1), p, w.n);
 }
 
-/** Whether the closed plan `b` holds `p`: its outline included, its holes' interiors not. */
-const planHolds = (b: Building, p: Pt): boolean => b.comps.some(c => inPoly(p, c.outer, true) && !c.holes.some(h => inPoly(p, h, false)));
+/** The plans of storeys n + 1 and every storey above it, lowest first, each read once. */
+const plansAbove = (f: ShellFixture, n: number): Building[] =>
+  Array.from({length: Math.max(n + 1, ...storeysOf(f)) - n}, (_, k) => planOutline(f, n + 1 + k));
 
 /**
- * Decision 21: the world height at which the stack of storeys above storey `n` stops standing at plan point `p`, read from
- * the storey plans: the plate of the highest storey m above n such that the plans of storeys n + 1 to m each hold `p`
- * (outline included); storey n's own plate where storey n + 1's plan does not hold it.
+ * Decision 21 over `plans` (`plansAbove`): the world height at which the stack of storeys above storey `n` stops standing at
+ * plan point `p`: the plate of the highest storey m above n such that the plans of storeys n + 1 to m each hold `p` (outline
+ * included, holes' interiors not); storey n's own plate where storey n + 1's plan does not hold it.
  */
-export function stackTopAt(f: ShellFixture, n: number, p: Pt): number {
-  let m = n;
-  while (planHolds(planOutline(f, m + 1), p)) m++;
-  return (m + 1) * f.storeyHeight;
+function stackTopOver(plans: readonly Building[], n: number, storeyHeight: number, p: Pt): number {
+  const stood = plans.findIndex(plan => !plan.comps.some(comp => insideIsland(comp, p, true)));
+  return (n + 1 + (stood < 0 ? plans.length : stood)) * storeyHeight;
 }
 
-/**
- * The tan of the pitch of the wall standing across `line` at `s`, where a convex corner of the plan `b` ends the line there
- * (`intoLine` is 1 at the low end, -1 at the high); undefined where none does, as at a reflex corner.
- */
-function endTan(b: Building, line: LineId, s: number, intoLine: 1 | -1): number | undefined {
-  const along = (p: Pt): number => (line.axis === 'y' ? p.x : p.y);
-  const probe = onLineAt(line, s, WALL_LINE_EPS);
-  const axis: Pt = line.axis === 'y' ? {x: 1, y: 0} : {x: 0, y: 1};
-  return b.walls.find(o => {
-    const across = dot(o.n, axis);
-    if (Math.abs(across) < 0.5 || across * intoLine < 0 || Math.abs(along(o.a) - s) > SHELL_TOLERANCE_CM) return false;
-    const t = dot(sub(probe, o.a), o.dir);
-    return t >= -SHELL_TOLERANCE_CM && t <= o.len + SHELL_TOLERANCE_CM;
-  })?.tan;
-}
+/** Decision 21: the world height at which the stack of storeys above storey `n` stops standing at plan point `p`, read from the storey plans (`stackTopOver`). */
+export const stackTopAt = (f: ShellFixture, n: number, p: Pt): number => stackTopOver(plansAbove(f, n), n, f.storeyHeight, p);
+
+/** A claimed band's gable, claimed whole: its ends and the tan of the rake that rises from each (decision 14). */
+interface BandProfile { lo: number; hi: number; tanLo: number; tanHi: number }
 
 /**
- * Decision 14, the stretch `[a, c]` of the band `band` on `line`: whether the band's gable, claimed whole, stands no higher
- * above the plate of storey n than `stackTopAt` allows at every point of it. The gable's profile is the lower of its two
- * rakes, each from an end of the whole band at that end's pitch (the end wall's at a convex corner, the band's own
- * elsewhere), so over the stretch it is highest at an end of the stretch or at the apex where the rakes meet.
+ * The profile of `band` on `line` over the plan `b`: each rake rises at the pitch of the end wall at a convex corner of
+ * `b`, and at the band's own pitch elsewhere (as at a reflex corner).
  */
-function stretchFits(f: ShellFixture, n: number, line: LineId, band: GableRise, b: Building, a: number, c: number): boolean {
-  const tanLo = endTan(b, line, band.lo, 1) ?? tanDeg(band.deg), tanHi = endTan(b, line, band.hi, -1) ?? tanDeg(band.deg);
-  const profile = (s: number): number => Math.min(tanLo * (s - band.lo), tanHi * (band.hi - s));
-  const apex = (tanHi * band.hi + tanLo * band.lo) / (tanLo + tanHi);
-  const highest = Math.max(profile(a), profile(c), apex > a && apex < c ? profile(apex) : 0);
-  const stack = stackTopAt(f, n, onLineAt(line, (a + c) / 2, 0));
-  return (n + 1) * f.storeyHeight + highest <= stack + SHELL_TOLERANCE_CM;
+function profileOf(b: Building, line: LineId, band: GableRise): BandProfile {
+  const tanAt = (s: number, intoLine: 1 | -1): number => endWallAt(b.walls, line.axis === 'y', s, onLineAt(line, s, WALL_LINE_EPS), intoLine)?.tan ?? tanDeg(band.deg);
+  return {lo: band.lo, hi: band.hi, tanLo: tanAt(band.lo, 1), tanHi: tanAt(band.hi, -1)};
+}
+
+/** How high the gable stands over the plate at its highest over `[a, c]`: at an end of the stretch or at the apex where the rakes meet. */
+function highestOver({lo, hi, tanLo, tanHi}: BandProfile, a: number, c: number): number {
+  const height = (s: number): number => Math.min(tanLo * (s - lo), tanHi * (hi - s));
+  const apex = (tanHi * hi + tanLo * lo) / (tanLo + tanHi);
+  return Math.max(height(a), height(c), apex > a && apex < c ? height(apex) : 0);
+}
+
+/** A stretch of a claimed band between two corners of the plans above, and whether storey n + 1's plan stands over its wall top. */
+interface Stretch { lo: number; hi: number; covered: boolean }
+
+/** What clipping the claimed bands of one line reads: the plans above storey n, the Building the storey's walls make, and the corners of every plan above along the line. */
+interface LineClip { n: number; storeyHeight: number; plans: readonly Building[]; line: LineId; b: Building; corners: number[] }
+
+/**
+ * Decision 14, the stretch `s` of a band whose gable is `profile`, claimed whole: whether it stands no higher above the
+ * plate of storey n than `stackTopAt` allows at every point of the stretch.
+ */
+function stretchFits(c: LineClip, profile: BandProfile, s: Stretch): boolean {
+  const stack = stackTopOver(c.plans, c.n, c.storeyHeight, onLineAt(c.line, (s.lo + s.hi) / 2, 0));
+  return (c.n + 1) * c.storeyHeight + highestOver(profile, s.lo, s.hi) <= stack + SHELL_TOLERANCE_CM;
 }
 
 /**
@@ -115,27 +123,17 @@ function stretchFits(f: ShellFixture, n: number, line: LineId, band: GableRise, 
  * clipped whole otherwise, all or nothing per covered stretch. Stretches that touch are one band, so a band nothing covers
  * comes back whole.
  */
-function clippedBands(f: ShellFixture, n: number, above: Building, line: LineId, band: GableRise, b: Building): GableRise[] {
-  const inward = inwardOf(line.n);
-  const plans = storeysOf(f).filter(m => m > n).map(m => planOutline(f, m));
-  const corners = plans.flatMap(p => p.comps.flatMap(compLoops).flat()).map(p => (line.axis === 'y' ? p.x : p.y));
-  const cuts = [...new Set(corners.filter(s => s > band.lo && s < band.hi))].sort((x, y) => x - y);
-  const stops = [band.lo, ...cuts, band.hi];
-  const stretches = stops.slice(1).map((hi, k) => ({lo: stops[k], hi}));
-  const covered = stretches.map(({lo, hi}) => coverAt(above, onLineAt(line, (lo + hi) / 2, 0), inward) === 'covered');
-  const kept = stretches.map((_, k) => !covered[k]);
-  for (let i = 0; i < stretches.length; i++) {
-    if (!covered[i]) continue;
-    let j = i;
-    while (j + 1 < stretches.length && covered[j + 1]) j++;
-    const fits = stretches.slice(i, j + 1).every(({lo, hi}) => stretchFits(f, n, line, band, b, lo, hi));
-    for (let k = i; k <= j; k++) kept[k] = fits;
-    i = j;
-  }
-  return stretches.filter((_, k) => kept[k]).reduce<GableRise[]>((out, {lo, hi}) => {
-    const last = out[out.length - 1];
-    return last && last.hi === lo ? [...out.slice(0, -1), {...last, hi}] : [...out, {...band, lo, hi}];
-  }, []);
+function clippedBand(c: LineClip, band: GableRise): GableRise[] {
+  const inward = inwardOf(c.line.n);
+  const profile = profileOf(c.b, c.line, band);
+  const stops = sortedUnique([band.lo, band.hi, ...c.corners.filter(s => s > band.lo && s < band.hi)]);
+  const stretches = stops.slice(1).map((hi, k): Stretch => {
+    const lo = stops[k];
+    return {lo, hi, covered: coverAt(c.plans[0], onLineAt(c.line, (lo + hi) / 2, 0), inward) === 'covered'};
+  });
+  const kept = runsOf(stretches, (p, q) => p.covered === q.covered)
+    .filter(run => !run[0].covered || run.every(s => stretchFits(c, profile, s))).flat();
+  return runsOf(kept, (p, q) => p.hi === q.lo).map(run => ({...band, lo: run[0].lo, hi: run[run.length - 1].hi}));
 }
 
 /**
@@ -143,11 +141,24 @@ function clippedBands(f: ShellFixture, n: number, above: Building, line: LineId,
  * through the storey covering it. A storey with no storey above clips nothing.
  */
 export function coverClip(f: ShellFixture, n: number): BandClip {
-  const above = planOutline(f, n + 1);
-  return (line, bands, b) => bands.flatMap(band => clippedBands(f, n, above, line, band, b));
+  const plans = plansAbove(f, n);
+  const cornerPoints = plans.flatMap(plan => plan.comps.flatMap(compLoops).flat());
+  return (line, bands, b) => {
+    const clip: LineClip = {n, storeyHeight: f.storeyHeight, plans, line, b, corners: cornerPoints.map(p => alongLine(line, p))};
+    return bands.flatMap(band => clippedBand(clip, band));
+  };
 }
 
 // ---- The kept roof ---------------------------------------------------------------------------------------------------
+
+/** What the roof solve and the rises built over one island of a storey, as decision 10 reads it: its skeleton faces and its gable pieces, a rise's included. */
+export interface IslandRoof { faces: FacePoly[]; pieces: Piece[] }
+
+/** Island `island` of `plan`'s roof, before any cut or ending: every face built and none replaced. */
+const islandRoof = (plan: StoreyPlan, island: number): IslandRoof => ({
+  faces: plan.roof.faces.filter(f => f.wall.comp === island).map((f): FacePoly => ({plane: f.wall.plane, poly: f.poly, built: true, replaced: false})),
+  pieces: storeyPieces(plan).filter(p => p.wall.comp === island),
+});
 
 /**
  * One planar stretch of a storey's roof as solved (decision 10): over the convex plan polygon `poly` of island `comp` the
@@ -155,26 +166,32 @@ export function coverClip(f: ShellFixture, n: number): BandClip {
  * is the lowest of its planes over its band's rectangle, and the roof stands at the higher of the hip face and the pieces
  * over it.
  */
-interface RoofPatch { comp: number; poly: Pt[]; planes: number[]; hip: boolean }
+export interface RoofPatch { comp: number; poly: Pt[]; planes: number[] }
 
-/** The patches of `plan`'s kept islands: its hip faces and its gable pieces and rises, before any cut or ending. */
-function roofPatches(plan: StoreyPlan): RoofPatch[] {
-  const hips = plan.roof.faces.map((f): RoofPatch => ({comp: f.wall.comp, poly: ccwLoop(f.poly), planes: [f.wall.plane], hip: true}));
-  const pieces = storeyPieces(plan).map((p): RoofPatch => ({comp: p.wall.comp, poly: ccwLoop(pieceRect(plan.building, p)), planes: p.planes, hip: false}));
-  return [...hips, ...pieces].filter(x => plan.drops[x.comp] === 'kept');
-}
+/** The patches of `plan`'s kept islands, from `islandRoof`, the lists `keptRoofHeight` reads. */
+const roofPatches = (plan: StoreyPlan): RoofPatch[] => plan.building.comps.flatMap((_, island) => {
+  if (plan.drops[island] !== 'kept') return [];
+  const {faces, pieces} = islandRoof(plan, island);
+  return [
+    ...faces.map((f): RoofPatch => ({comp: island, poly: ccwLoop(f.poly), planes: [f.plane]})),
+    ...pieces.map((p): RoofPatch => ({comp: island, poly: ccwLoop(pieceRect(plan.building, p)), planes: p.planes})),
+  ];
+});
 
 /**
  * The world height of storey `plan`'s kept roof as solved at plan point `p`: the hip roof raised by its algorithm B gable
- * pieces and rises, before any cut or ending (decision 10). Only the islands whose roof is kept (`plan.drops`) stand.
- * Undefined where `p` is off every kept island's hip roof. The surface U2's cut condition reads too.
+ * pieces and rises, before any cut or ending (decision 10), read by `builtSurface` over `islandRoof`. Only the islands whose
+ * roof is kept (`plan.drops`) stand. Undefined where `p` is off every kept island's hip roof. The surface U2's cut
+ * condition reads too, and the surface `roofAbove` reads as regions.
  */
 export function keptRoofHeight(plan: StoreyPlan, p: Pt): number | undefined {
-  const held = roofPatches(plan).filter(x => inPoly(p, x.poly, true));
-  const comp = held.find(x => x.hip)?.comp;
-  if (comp === undefined) return undefined;
-  const heights = held.filter(x => x.comp === comp).map(x => Math.min(...x.planes.map(id => planeAt(plan.building.planes[id], p))));
-  return plan.plate + Math.max(...heights);
+  for (const [island, comp] of plan.building.comps.entries()) {
+    if (plan.drops[island] !== 'kept') continue;
+    const {faces, pieces} = islandRoof(plan, island);
+    const id = builtSurface(plan.building, comp, faces, pieces)(p);
+    if (id !== undefined) return plan.plate + planeAt(plan.building.planes[id], p);
+  }
+  return undefined;
 }
 
 /** `poly`, convex, cut to the points where `plane` stands at least `least` above the plate. */
@@ -196,43 +213,31 @@ export type RoofDrop = 'kept' | 'covered' | 'swallowed';
 /** The roof Building's no-drop default: every island kept. */
 export const keptDrops = (b: Building): RoofDrop[] => b.comps.map((): RoofDrop => 'kept');
 
-/** Registers a Manifold object `body` makes for deletion when it returns or throws, and hands the object back. */
-type Keep = <S extends Deletable>(section: S) => S;
-
-function withSections<T>(body: (keep: Keep) => T): T {
-  const live: Deletable[] = [];
-  try {
-    return body(section => { live.push(section); return section; });
-  } finally {
-    live.forEach(section => section.delete());
-  }
-}
-
-const toVec2 = (p: Pt): Vec2 => [p.x, p.y];
-
-/** The region the loops hold, outer loops and holes by parity. */
-const regionOf = (wasm: Wasm, keep: Keep, loops: readonly (readonly Pt[])[]): CrossSection => keep(new wasm.CrossSection(loops.map(l => l.map(toVec2)), 'EvenOdd'));
+/** The region the loops hold, by `fill`: outer loops and holes by parity (`EvenOdd`), or overlapping counter-clockwise polygons united (`Positive`). */
+const regionOf = (wasm: Wasm, keep: Keep, loops: readonly (readonly Pt[])[], fill: FillRule): CrossSection => keep(new wasm.CrossSection(loops.map(l => l.map(toVec2)), fill));
 
 /** Whether a region is no larger than `SHELL_TOLERANCE_CM` squared: what boundary round-off leaves of an empty one. */
 const negligible = (region: CrossSection): boolean => region.area() <= SHELL_TOLERANCE_CM ** 2;
 
 /** A lower storey's plan and its kept roof's patches, read once for every island above it. */
-interface LowerRoof { plan: StoreyPlan; patches: RoofPatch[] }
+export interface LowerRoof { plan: StoreyPlan; patches: RoofPatch[] }
 
 /**
  * Decision 10, exactly: the part of the plan over which a lower storey's kept roof stands at least `SHELL_TOLERANCE_CM`
  * above world height `level`. Each patch is a convex polygon, and the roof stands at least that high over it where every
- * one of its planes does: the polygon cut by each plane's half-plane. The union of the cut patches, within the kept
- * islands' footprints (a piece's rectangle may reach past its island), is the region. Undefined where it is empty, which
- * Manifold's `CrossSection` takes no polygons to make.
+ * one of its planes does: the polygon cut by each plane's half-plane. Per island, the union of its cut patches, within that
+ * island's own footprint (a piece's rectangle may reach past its island, into another's notch or courtyard, where the
+ * piece is never built: `gablePiece` trims it to its island), is the island's region; the regions are united. Undefined
+ * where there is none, which Manifold's `CrossSection` takes no polygons to make.
  */
 function roofAbove(wasm: Wasm, keep: Keep, {plan, patches}: LowerRoof, level: number): CrossSection | undefined {
   const least = level + SHELL_TOLERANCE_CM - plan.plate;
-  const cut = patches.map(x => x.planes.reduce((poly, id) => clipAtLeast(poly, plan.building.planes[id], least), x.poly)).filter(poly => poly.length >= 3);
-  if (!cut.length) return undefined;
-  const patched = keep(new wasm.CrossSection(cut.map(poly => poly.map(toVec2)), 'Positive'));
-  const footprint = regionOf(wasm, keep, plan.building.comps.filter((_, i) => plan.drops[i] === 'kept').flatMap(compLoops));
-  return keep(patched.intersect(footprint));
+  const regions = plan.building.comps.flatMap((comp, island) => {
+    const cut = patches.filter(x => x.comp === island)
+      .map(x => x.planes.reduce((poly, id) => clipAtLeast(poly, plan.building.planes[id], least), x.poly)).filter(poly => poly.length >= 3);
+    return cut.length ? [keep(regionOf(wasm, keep, cut, 'Positive').intersect(regionOf(wasm, keep, compLoops(comp), 'EvenOdd')))] : [];
+  });
+  return regions.length ? regions.reduce((all, one) => keep(all.add(one))) : undefined;
 }
 
 /**
@@ -243,8 +248,8 @@ function roofAbove(wasm: Wasm, keep: Keep, {plan, patches}: LowerRoof, level: nu
  */
 function islandDrop(wasm: Wasm, plate: number, island: PlanIsland, above: StoreyPlan | undefined, lower: readonly LowerRoof[]): RoofDrop {
   return withSections((keep): RoofDrop => {
-    const area = regionOf(wasm, keep, island.loops);
-    const outside = above ? keep(area.subtract(regionOf(wasm, keep, above.wallBuilding.comps.flatMap(compLoops)))) : area;
+    const area = regionOf(wasm, keep, island.loops, 'EvenOdd');
+    const outside = above ? keep(area.subtract(regionOf(wasm, keep, above.wallBuilding.comps.flatMap(compLoops), 'EvenOdd'))) : area;
     if (negligible(outside)) return 'covered';
     const exposed = lower.reduce((rest, roof) => {
       const roofed = roofAbove(wasm, keep, roof, plate);

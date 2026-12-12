@@ -8,7 +8,7 @@ import {errorMessage} from '../errors.ts';
 import {RING_FORMS, RING_SIDES, RISE_FACINGS, topStorey} from '../fixture.ts';
 import type {FixtureRing, RingForm, RingSide, RiseFacing} from '../fixture.ts';
 import {DEFAULT_RISE_FACING} from '../ring-forms.ts';
-import {ShellReport, droppedRingsWarning, swallowedWarning} from '../shell.ts';
+import {ShellReport, byCount, droppedRingsWarning, swallowedWarning} from '../shell.ts';
 import type {Draft, DraftAction, FieldName, Refusal} from './draft.ts';
 import {canRedo, canUndo, resolveSides} from './draft.ts';
 import {CAP_TOO_LOW_NOTE, PITCH_STEP_DEG, canHalveStretch, canSplitStretch, capTooLowToBuild, sideLengthCm} from './edit.ts';
@@ -491,16 +491,15 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
     pipeline.replaceChildren();
     if (v.pipelineMessage !== null) pipeline.append(el('div', `The pipeline refuses this draft; the last good build is shown dimmed: ${v.pipelineMessage}`, 'bad'));
     // Patched on every render, since the build that names the dropped Rings ends after the draft is shown.
-    const warned = v.draft ? v.report : null;
-    const dropped = warned?.droppedRings ?? [];
+    const dropped = v.report?.droppedRings ?? [];
     ringRows.forEach((rr, i) => {
       rr.flag.hidden = !dropped.includes(i);
       rr.row.classList.toggle('dropped', dropped.includes(i));
     });
     const warning = droppedRingsWarning(dropped);
-    droppedNote.textContent = warning === null ? '' : `${warning}. Move, resize or remove ${dropped.length === 1 ? 'it' : 'them'} to change the building.`;
+    droppedNote.textContent = warning === null ? '' : `${warning}. Move, resize or remove ${byCount(dropped.length, 'it', 'them')} to change the building.`;
     droppedNote.hidden = warning === null;
-    const swallowedText = swallowedWarning(warned?.swallowed ?? []);
+    const swallowedText = swallowedWarning(v.report?.swallowed ?? []);
     swallowedNote.textContent = swallowedText ?? '';
     swallowedNote.hidden = swallowedText === null;
     notice.textContent = v.notice?.text ?? '';

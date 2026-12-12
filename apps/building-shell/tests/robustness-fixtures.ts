@@ -560,8 +560,8 @@ const tuckCourtyard = (h: number): TuckCase => ({span: 350, fixture: shellFixtur
 /** The tuck inputs on a holed island, and their storey heights. */
 export const HOLED_TUCK_CASES: readonly TuckCase[] = [tuckCourtyard(250), tuckCourtyard(263), tuckCourtyard(300)];
 
-/** The seeded draws the golden set takes `U8Seed6h300` from, as `PER_COURTYARD_SEED` draws every seeded generator's cases. */
-const U_SHAPE_DRAWS = 40;
+/** The draws per seed the robustness tests measure the seeded generators' pins over, and the golden set takes its seeded cases from. */
+export const DRAWS_PER_SEED = 40;
 
 /**
  * `U8Seed6h300`, the golden fixture whose union still leaves a tuck after the covered-storey roofs spec (BSA.F126,
@@ -569,7 +569,7 @@ const U_SHAPE_DRAWS = 40;
  * test that is green because it asserts a defect, so its tests assert only what the labelling does with whatever tuck it
  * leaves.
  */
-export const U8_SEED_6_H300: ShellFixture = named(randomUFixtures(6, U_SHAPE_DRAWS, 300), 'U8', 'randomUFixtures(6, 40, 300)');
+export const U8_SEED_6_H300: ShellFixture = named(randomUFixtures(6, DRAWS_PER_SEED, 300), 'U8', `randomUFixtures(6, ${DRAWS_PER_SEED}, 300)`);
 
 /**
  * BSA.F87's silent variants of `TuckRiseGable`: each builds with overlapping Cells and Unclassified Edges when the tuck

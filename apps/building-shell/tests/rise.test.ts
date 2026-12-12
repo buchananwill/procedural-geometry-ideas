@@ -582,10 +582,9 @@ describe('decisions 12, 14 and 17', () => {
     for (const f of RISE_FIXTURES) {
       const r = cppReplayability(f);
       if (f.name === 'FlushT') { expect(r).toEqual({cppReplayable: true}); continue; }
-      // BuriedRise builds no rise now (prediction 54), and is not replayable for its run alone.
-      if (f.name === 'BuriedRise') { expect(!r.cppReplayable && r.reasons).toEqual([NOT_ONE_WHOLE_RUN]); continue; }
       expect(r.cppReplayable, f.name).toBe(false);
-      if (!r.cppReplayable) expect(r.reasons, f.name).toContain(BUILDS_A_RISE);
+      // BuriedRise builds no rise now (prediction 54), and is not replayable for its run alone.
+      if (!r.cppReplayable) expect(r.reasons, f.name).toEqual(f.name === 'BuriedRise' ? [NOT_ONE_WHOLE_RUN] : expect.arrayContaining([BUILDS_A_RISE]));
     }
     const runs = cppReplayability(rise('MidWallRise'));
     expect(!runs.cppReplayable && runs.reasons).toEqual([NOT_ONE_WHOLE_RUN, BUILDS_A_RISE]);
