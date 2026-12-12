@@ -344,5 +344,32 @@ session 3's own.
     clause says.
   - **After revision 2, U2 goes to verification with no third review cycle.** Its `fixed` answers are accepted as
     reported, and the Opus audit of BSA.D370's item 4 checks them; this is how U1 closed (BSA.D386).
+- **395. U2's verification failure (BSA.F131) goes to an Opus diagnosis before any further revision, and decision 19's
+  grazing measurement moves from U3 into it.** U2 cannot be verified without the inside rule, and the spec says that
+  rule is measured before it is fixed.
+  - The diagnosis attributes the failures by toggling the ends, the cut, the stranded check and the wall-top cap's
+    deletion one at a time. It tests the lead's grazing hypothesis on the hand-derived cases and the sampled robustness
+    failure. It measures candidate inside rules: today's +`SHELL_TOLERANCE_CM`, a clearance, and burial only over a run
+    of positive width.
+  - It works read-only on the main tree, in a copy of its own, and runs no full suite. MCF was warned of its test runs.
+  - BSA.D394's rule that U2 goes to verification without a third review cycle stands for the revision this diagnosis
+    leads to. That revision is verified again, in full.
+  - Brief: `Saved/u2/brief-diagnosis-r2.md`.
 
 ## Findings
+
+- **F131. U2 at `55361db` (revision 2) is far off the baseline: building-shell 3,451 passed, 5,085 failed and 502
+  skipped of 9,038, across 29 of 52 files; the typecheck is clean.** (the Haiku verifier's record at 55361db,
+  2026-12-12, Saved/u2/verify-r2/; totals and a sample checked by the lead in its test.log) BSA.F130's baseline at
+  `5cbd4b9` was 12 failed of 9,813.
+  - Seven files fail to collect, so their tests are not counted: `golden`, `port`, `wire-canonical`, `wire-round-trip`
+    and three viewer files. Each throws in `cells.ts` (`contourLobes`, `layCells`, `assembleNetEdges`) through
+    `buildShellFromUnion`.
+  - The largest counts are robustness (4,447 of 5,569), courtyard 135, shell 100, viewer-facts 94, rise 80 and tuck 69.
+    No test timed out; `uniform-1-129` is among the failures, as in the baseline.
+  - The failures are visible defects, not moved pins. The first robustness sample, the 300 cm pitch sweep at 20°, gains
+    a Cheek and two Unclassified Edges at x = 199.986 and 400.014, about 0.014 cm off the true corner. Thrown errors
+    include `cleanMesh` caps that can neither flip nor merge, Cell lobes of no area, and a Cell side 0.024 cm long.
+  - The lead's hypothesis, untested: a wedge ended where it only grazes or coincides with its host, within
+    `SHELL_TOLERANCE_CM` (decision 19), leaves an end face a hair proud of the host. Revision 1 derived such endings by
+    hand on every gable whose far wall is a hip or gable at the same pitch.
