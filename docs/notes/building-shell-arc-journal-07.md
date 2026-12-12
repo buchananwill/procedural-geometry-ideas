@@ -298,6 +298,12 @@ session 3's own.
     wall-prism wall that contains it on the same line, facing the same way. A side no wall-prism wall contains lies
     inside the storey's walls, and is tagged Internal, so `survivingInternal` counts any that shows.
   - Safety F9, ruled out: the viewer's display of `swallowed` is BSA.D371's decision, not the implementer's addition.
+- **374. The existing tests that pin values the spec changes are rewritten to assert the new values, each citing the
+  prediction that changes it**, under the project's rule that a pin going red on a cure is rewritten to the correct
+  result. They are `shell.test.ts` decisions 34 and 35 (the `NarrowUpperStorey` family), the `port.test.ts` pins of the
+  four Port fixtures, `rise.test.ts`'s `RISES` and F69 entries for `BuriedRise` and `StoreyRingConflictSwapped`, and the
+  `rise-oracle` runs over `SetBackCappedRise` and `BuriedRise`. The seven fixtures whose `input.json` leaves the golden
+  set because they now build rises leave the port replay list, as every rise fixture has since BSA.F74.
 
 ## Findings
 
