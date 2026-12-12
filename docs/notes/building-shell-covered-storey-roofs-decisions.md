@@ -175,11 +175,20 @@ export interface ShellReport {
     - `'covered'` where it holds the point just inside the wall;
     - `'abutted'` where it holds only the point just outside;
     - `'exposed'` where it holds neither.
-14. **A covered stretch of wall top starts no gable.** Every claimed band is clipped to its exposed and abutted
-    stretches before `claimedWalls` reads it, for algorithm B's gables, rises and covered rises alike.
+14. **A covered stretch of wall top starts no gable that would rise through the storey covering it** (AMENDED
+    2026-12-12, BSA.D375).
+    - A claimed band keeps a covered stretch where its profile over that stretch, as claimed whole, stands no higher
+      than `stackTopAt` anywhere over it. Its corner then lies hidden inside the storey above, and the gable runs its
+      wall's full length.
+    - Otherwise the whole covered stretch is clipped, before `claimedWalls` reads the band, for algorithm B's gables,
+      rises and covered rises alike.
+    - The test is all or nothing per covered stretch, as the cut is per island.
 15. **A clipped band follows the existing rules.** Algorithm B keeps an extent only where the bands tile its span;
     otherwise each band is a rise. A rise's rake at a clipped end takes the rise's own pitch, and the end wall's
     plane only at a convex corner (gable rise decision 10).
+    - Test: `GableUnderTowerCorner`, adopted from `examples/NarrowUpperStorey-draft.input (10).json`, keeps its N
+      gable over x 0 to 2000, so its N and S gables share one ridge at x = 1000.
+    - Test: `NarrowUpperStorey` at 60° is clipped. `TallerUpper` at 30° keeps its whole gable.
 16. **Opposite gables are unchanged** (BSA.D231, BSA.D243 rules 1 and 2): a slope a gable replaces over the walk line
     does not limit, and the rises are matched by band, never by height.
 
@@ -325,8 +334,10 @@ export interface ShellReport {
     fixture.
 58. **`ShellReport.swallowed` names an upper storey only where its plate lies wholly under a lower roof that builds no
     gable on a wall top the upper storey covers** (AMENDED 2026-12-12, BSA.D372).
-    - The `NarrowUpperStorey` family, swallowed today, now emerges: its lower S gable is clipped off the wall top the
-      upper storey covers, so the lower roof there is a hip slope.
+    - The `NarrowUpperStorey` family at 60° (`NarrowUpperStorey`, `NarrowUpperStoreyGabled` and the four `Port`
+      fixtures), swallowed today, now emerges. Its lower S gable would rise through the upper storey, so it is clipped
+      off the wall top the upper storey covers, and the lower roof there is a hip slope.
+    - `TallerUpper`, at 30°, keeps its whole gable below the upper storey's walls (AMENDED 2026-12-12, BSA.D375).
     - `swallowed` is empty on the golden set; test 46 is its case.
 59. **`ShellReport.stranded` is empty on every fixture.** Any piece it names is a case the all-or-nothing cut misses,
     recorded as a finding.
@@ -371,8 +382,6 @@ export interface ShellReport {
   findings stays wrong (800 cm over the nave against 550). That needs the user's authored sections.
 - **A cut for an island its roof meets partly above and partly below the stack's top.** The connectivity rule is
   exact there. The stranded warning reports what all-or-nothing misses.
-- **A half-gable left whole where an upper storey covers part of a gable wall.** Clipping is chosen instead, so the
-  remainder takes a new rake at the cover's edge.
 - **Unequal cricket pitches.** The piece machinery already builds unequal rakes; the input carries one pitch.
 - **In the C++ port:**
   - every rule of this spec is grammar data;

@@ -304,6 +304,20 @@ session 3's own.
   four Port fixtures, `rise.test.ts`'s `RISES` and F69 entries for `BuriedRise` and `StoreyRingConflictSwapped`, and the
   `rise-oracle` runs over `SetBackCappedRise` and `BuriedRise`. The seven fixtures whose `input.json` leaves the golden
   set because they now build rises leave the port replay list, as every rise fixture has since BSA.F74.
+- **375. The user, 2026-12-12: A gable runs its wall's full length where a higher storey covers part of the wall top,
+  unless it would then rise through that storey** (the user, on `NarrowUpperStorey-draft.input (10)`: two offset ridges
+  "is what an architect might choose to reach by pulling the N-facing gable out from inside the ring 2 tower"). The
+  lead's reading, amending spec decisions 14 and 15:
+  - A covered stretch of a claimed band is kept where the band's profile over it, as claimed whole, stands no higher
+    than `stackTopAt` anywhere over the stretch; otherwise the whole covered stretch is clipped, and the remainder takes
+    its own-pitch rake at the clip, as before. All or nothing per covered stretch, as the cutter is per island.
+  - Draft 10: the tower covers ring 0's N wall top over x 1600 to 2000, where the whole gable stands at most 400 × tan
+    22.5° = 166 cm against the tower's 250 cm; the stretch is kept, the gable's corner lies inside the tower, and the N
+    and S gables share one ridge at x = 1000.
+  - `NarrowUpperStorey` (60°) reaches 520 cm over the tower's stretch, against 250: clipped, and the upper storey
+    emerges as BSA.D372 records. `TallerUpper` (30°) reaches 173 cm: kept whole, as today.
+  - It is built in U2 beside `stackTopAt` and the cutter, whose condition is the same comparison; draft 10 becomes the
+    fixture `GableUnderTowerCorner`, and U2 re-attributes the golden fixtures it moves back.
 
 ## Findings
 
