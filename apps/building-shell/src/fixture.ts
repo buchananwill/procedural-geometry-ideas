@@ -226,10 +226,10 @@ export const PORT_FIXTURES: ShellFixture[] = (() => {
  * - `FlatTopRise`: a rise with its own `maxHeight` below the main ridge: a flat `Roof` top.
  * - `OverhangCappedRise`: a rise under an overhang two storeys up, which projects past the rise's wall: the floor cap
  *   stands `FLOOR_CAP_GAP_CM` below its floor.
- * - `SetBackCappedRise`: a 75 degree rise under a set-back storey directly above. No wall-top cap stands (covered-storey
- *   roofs decision 20), so the rise rides over the roof.
- * - `BuriedRise`: a rise under a flush upper wall. The wall top it stands on is covered, so it starts no gable (covered-storey
- *   roofs decision 14) and the rise is clipped away.
+ * - `SetBackCappedRise`: a 75 degree rise under a set-back storey directly above, capped at that storey's wall top.
+ * - `BuriedRise`: a rise under a flush upper wall, whose wall top it stands on. Its band is covered and its 75 degree
+ *   apex would rise through that storey, so covered-storey roofs decision 14 clips it away; it was capped at the wall top
+ *   and so buried whole.
  * - `GableBesideHip` and `GableBesideHipSouthWing`: the user's two drafts of journal F75. Ring 1's S side is gabled
  *   on the line y = 0, whose stretch [0, 600] is Ring 0's hipped S side. Without the wing the wall is mixed and the
  *   gable is a rise over [600, 1200]. The wing buries [0, 600], so the wall is all gable, and algorithm B's piece would
@@ -381,6 +381,11 @@ export const TOWER_STOREY_COUNTS: readonly number[] = [1, 2, 3, 4, 5, 6];
  *   wall outline over the tower's stretch (decision 4).
  * - `OneStoreyBesideTwo`: a one-storey 1000 cm Ring and a two-storey one beside it. Storey 0's wall outline holds two
  *   islands and its roof outline one (decisions 2 and 3).
+ * - `GableUnderTowerCorner` (test of decision 15, adopted from `examples/NarrowUpperStorey-draft.input (10).json`): a 2000 cm
+ *   two-storey Ring 0 at 22.5 gabled S and N, with a 2000 cm one-storey Ring 1 overlapping its NE corner, a 600 cm tower on
+ *   storeys 0 to 2 at 18.5 over that corner, and a 500 by 1000 cm Ring 3 on storeys 0 to 2 at 45 abutting its N wall. The
+ *   tower covers Ring 0's N wall top over x 1600 to 2000, where the whole gable stands 400 tan 22.5 = 166 cm against the
+ *   tower's 250, so the N gable keeps its length and shares one ridge with the S gable at x = 1000.
  */
 export const COVERED_STOREY_FIXTURES: readonly ShellFixture[] = (() => {
   const square: Rect = [0, 0, 1000, 1000];
@@ -396,6 +401,10 @@ export const COVERED_STOREY_FIXTURES: readonly ShellFixture[] = (() => {
     fixture('SwallowedTower', [ring(square, 0, 1, 45), ring([350, 350, 650, 650], 1, 1, 45)]),
     fixture('CourtyardBesideTower', [...COURTYARD_RECTS.map(r => ring(r, 0, 1, 30)), ring([1000, 300, 1300, 700], 0, 2, 30)]),
     fixture('OneStoreyBesideTwo', [ring(square, 0, 1, 30), ring([2000, 0, 3000, 1000], 0, 2, 30)]),
+    fixture('GableUnderTowerCorner', [
+      ring([0, 0, 2000, 2000], 0, 2, 22.5, {S: gable, N: gable}), ring([1500, 1500, 3500, 3500], 0, 1, 22.5),
+      ring([1600, 1600, 2200, 2200], 0, 3, 18.5), ring([500, 2000, 1000, 3000], 0, 3, 45),
+    ]),
   ];
 })();
 

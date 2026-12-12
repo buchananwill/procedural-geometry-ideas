@@ -2,12 +2,11 @@
 // Decisions 1 to 16 and 20, `ShellReport.swallowed`, and tests 37, 38, 39 (without its cricket clauses), the first clause
 // of 42, and 46.
 import {beforeAll, describe, expect, it} from 'vitest';
-import {coverClip, keptRoofHeight, plateRings, wallTopCover, withDrops} from '../src/cover.ts';
+import {coverClip, keptRoofHeight, plateRings, stackTopAt, wallTopCover, withDrops} from '../src/cover.ts';
 import {
   COVERED_STOREY_FIXTURES, TOWER_STOREY_COUNTS, ShellFixture, SideForm, fixtureByName, named, storeyRings, towerThroughPlate,
 } from '../src/fixture.ts';
 import {Wasm, getManifold} from '../src/manifold.ts';
-import {RISE_CAP_NAMES} from '../src/rise.ts';
 import {GableRise, claimedBands, tanDeg} from '../src/ring-forms.ts';
 import {Pt, Wall, buildFromRects} from '../src/roof/model.ts';
 import type {ShellBuild} from '../src/shell.ts';
@@ -159,7 +158,7 @@ describe('decision 13: how a wall top stands against the storey above', () => {
 
 describe('decisions 14 and 15: claimed bands are clipped to the stretches that are not covered', () => {
   const band = (f: ShellFixture): GableRise[] => claimedBands(storeyRings(f, 0), {axis: 'y', at: 0, n: '+y'});
-  const south = (f: ShellFixture): GableRise[] => coverClip(f, 0)({axis: 'y', at: 0, n: '+y'}, band(f));
+  const south = (f: ShellFixture): GableRise[] => coverClip(f, 0)({axis: 'y', at: 0, n: '+y'}, band(f), planStorey(f, 0).building);
 
   it('a band wholly covered is clipped away', () => {
     const f = covered('FrontBlock');
@@ -175,7 +174,7 @@ describe('decisions 14 and 15: claimed bands are clipped to the stretches that a
   it('a band no storey above covers comes back whole', () => {
     const f = fixtureByName('DefaultChalet');
     const w: GableRise[] = claimedBands(storeyRings(f, 0), {axis: 'x', at: 0, n: '+x'});
-    expect(coverClip(f, 0)({axis: 'x', at: 0, n: '+x'}, w)).toEqual(w);
+    expect(coverClip(f, 0)({axis: 'x', at: 0, n: '+x'}, w, planStorey(f, 0).building)).toEqual(w);
   });
 
   it('a covered stretch starts no gable: no Gable face of storey 0 survives the front block (test 42)', async () => {
@@ -190,7 +189,7 @@ describe('decisions 14 and 15: claimed bands are clipped to the stretches that a
     const line = {axis: 'x', at: 1000, n: '+x'} as const;
     const wide = claimedBands(storeyRings(f, 0), line);
     expect(wide.map(r => [r.lo, r.hi])).toEqual([[0, 1000]]);
-    expect(coverClip(f, 0)(line, wide).map(r => [r.lo, r.hi])).toEqual([[0, 1000]]);
+    expect(coverClip(f, 0)(line, wide, planStorey(f, 0).building).map(r => [r.lo, r.hi])).toEqual([[0, 1000]]);
   });
 
   it('bands that no longer tile the span are rises, not an algorithm B gable, and a clipped end takes the rise\'s own pitch (decision 15)', () => {
@@ -205,9 +204,49 @@ describe('decisions 14 and 15: claimed bands are clipped to the stretches that a
   });
 });
 
-describe('decision 20: the wall-top cap is deleted', () => {
-  it('names the floor cap and the maxHeight cap only', () => {
-    expect([...RISE_CAP_NAMES]).toEqual(['maxHeight', 'floor']);
+describe('decision 14 as the user\'s draft 10 amends it (BSA.D375): a covered stretch keeps its gable under the storey it stays below', () => {
+  const draft = covered('GableUnderTowerCorner');
+  const bandsOf = (f: ShellFixture, n: number): number[][] => planStorey(f, n).roof.pieces.map(p => [p.bandLo, p.bandHi]);
+
+  it('stackTopAt is the plate of the highest storey whose plan, with every plan between, holds the point', () => {
+    expect(stackTopAt(draft, 1, {x: 1800, y: 2000})).toBe(750);
+    expect(stackTopAt(draft, 0, {x: 1800, y: 1800})).toBe(750);
+    expect(stackTopAt(draft, 1, {x: 500, y: 500})).toBe(500);
+    expect(stackTopAt(covered('FrontBlock'), 0, {x: 500, y: 200})).toBe(500);
+  });
+
+  it('GableUnderTowerCorner keeps its N and S gables over x 0 to 2000, though the tower covers the N wall top over x 1600 to 2000', () => {
+    expect(bandsOf(draft, 1)).toEqual([[0, 2000], [0, 2000]]);
+    expect(planStorey(draft, 1).rises ?? []).toEqual([]);
+  });
+
+  it('GableUnderTowerCorner\'s N and S gables share one ridge at x = 1000', async () => {
+    const b = await build(draft);
+    const ridges = b.shell.edges.filter(e => e.kind === 'Ridge');
+    const z = 500 + 1000 * Math.tan((22.5 * Math.PI) / 180);
+    expect(ridges.filter(e => e.a[0] === e.b[0] && Math.abs(e.a[0] - 1000) < 0.01 && Math.abs(Math.abs(e.a[1] - e.b[1]) - 2000) < 0.01)).toHaveLength(1);
+    expect(ridges.some(e => Math.abs(e.a[2] - z) < 0.01)).toBe(true);
+  });
+
+  it('GableUnderTowerCorner builds closed, with no Internal face and no conflict', async () => {
+    const b = await build(draft);
+    expect(b.union.closed).toBe(true);
+    expect(b.shell.report.survivingInternal).toBe(0);
+    expect(b.shell.report.conflicts).toEqual([]);
+    expect(b.shell.report.cheeks).toBe(0);
+  });
+
+  // Prediction 49: no fixture gains a tuck. The fixture measures one (BSA.F87's open defect); this test is red until it is fixed.
+  it('GableUnderTowerCorner builds with no tuck (prediction 49)', async () => {
+    expect((await build(draft)).shell.report.tucks).toBe(0);
+  });
+
+  it('TallerUpper at 30 keeps its whole gable: its apex, 173 cm, stands under the storey above\'s 250', () => {
+    expect(bandsOf(fixtureByName('TallerUpper'), 0)).toEqual([[0, 600]]);
+  });
+
+  it('NarrowUpperStorey at 60 is clipped: its apex, 520 cm, would stand through the storey above', () => {
+    expect(bandsOf(fixtureByName('NarrowUpperStorey'), 0)).toEqual([]);
   });
 });
 

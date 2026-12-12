@@ -294,11 +294,12 @@ const NONE: KindsPin = {newEdgeKinds: [], newConventions: []};
 // Re-measured at 250 cm storeys (journal decision 102): OverhangApexOnEave 84 -> 70 (redesigned footprints) and
 // ValleyWingsPierced 116 -> 124; every other count is unchanged.
 const REPORTS: Record<string, ReportPin> = {
-  // Covered-storey roofs predictions 54 and 58 (amended): the lower gable on the stretch the upper storey covers is clipped, so no
-  // Wall over Gable conflict stands, and the shell has more partial Cells (56 to 108, 56 to 104, 66 to 92).
+  // Covered-storey roofs decision 14 as BSA.D375 amends it: NarrowUpperStorey's 60 degree gable would stand through the storey
+  // above, so its covered stretch is clipped and no Wall over Gable conflict stands (56 to 108 and 56 to 104 partial Cells).
+  // TallerUpper's 30 degree gable stays under it, is kept whole, and is pinned as it was.
   NarrowUpperStorey: {conflicts: 0, partialCells: 108, ...PLAIN},
   NarrowUpperStoreyGabled: {conflicts: 0, partialCells: 104, ...PLAIN},
-  TallerUpper: {conflicts: 0, partialCells: 92, ...PLAIN},
+  TallerUpper: {conflicts: 1, partialCells: 66, ...PLAIN},
   Overhang: {conflicts: 0, partialCells: 90, ...SOFFIT},
   OverhangApexOnEave: {conflicts: 0, partialCells: 70, ...SOFFIT},
   Bridge: {conflicts: 0, partialCells: 48, ...SOFFIT},
@@ -378,7 +379,7 @@ describe('a surviving Cheek reads as a Gable (UProbe)', () => {
 /** Every fixture's storey height (journal decision 102): plates at 250, 500 and 750. */
 const H = STOREY_HEIGHT_CM;
 
-// Covered-storey roofs predictions 54 and 58 (amended 2026-12-12, BSA.D372) and decisions 14 and 15 change decisions 34 to 36: the
+// Covered-storey roofs decisions 14 and 15 (as BSA.D375 amends them) change decisions 34 and 35: the
 // lower S gable is clipped off the stretch of wall top the upper storey covers (x 200 to 400), so the lower roof there is a hip slope,
 // the S wall's two outer bands are rises, and the upper storey emerges instead of being swallowed. The values below are the
 // golden set's (`golden/NarrowUpperStorey.json`, re-exported in 9b57d58).
@@ -422,30 +423,31 @@ describe('NarrowUpperStoreyGabled (decision 35, as prediction 58 changes it)', (
   });
 });
 
-describe('TallerUpper (decision 36, as predictions 54 and 58 change it)', () => {
+describe('TallerUpper (decision 36)', () => {
   const low = H + 200 * TAN30; // 365.5
-  const rise = H + 100 * TAN30; // 307.7
+  const apex = H + 300 * TAN30; // 423.2
 
   it("has storey 1's Roof faces over plan area 40000", () => {
     expect(Math.abs(planArea(facesWhere(get('TallerUpper'), is('Roof', 1))) - 40000)).toBeLessThan(AREA_TOL);
   });
 
-  it("has storey 0's Ridges at x = 100 and x = 500, the rises' (the lower roof has no ridge at x = 300)", () => {
+  it('has its lower Ridge only from y = 200 to y = 300 at x = 300', () => {
     const b = get('TallerUpper');
     const lower = b.shell.edges.filter(e => e.kind === 'Ridge' && e.faces.every(f => is('Roof', 0)(tagOf(b, f))));
-    expect(lower).toHaveLength(2);
-    expectEdge(b, 'Ridge', [100, 0, rise], [100, 100, rise]);
-    expectEdge(b, 'Ridge', [500, 100, rise], [500, 0, rise]);
+    expect(lower).toHaveLength(1);
+    expectEdge(b, 'Ridge', [300, 200, apex], [300, 300, apex]);
   });
 
-  it('has RingJunctions rising along x = 200 and x = 400 from z = 250 at y = 0 to z = 365.5 at y = 200', () => {
+  it('has RingJunctions along x = 200 and x = 400 at z = 365.5 over y 0 to 200', () => {
     const b = get('TallerUpper');
-    expectEdge(b, 'RingJunction', [200, 0, H], [200, 200, low]);
-    expectEdge(b, 'RingJunction', [400, 0, H], [400, 200, low]);
+    expectEdge(b, 'RingJunction', [200, 0, low], [200, 200, low]);
+    expectEdge(b, 'RingJunction', [400, 0, low], [400, 200, low]);
   });
 
-  it('has one level RingJunction on y = 200 at z = 365.5 over x 200 to 400', () => {
-    expectEdge(get('TallerUpper'), 'RingJunction', [200, 200, low], [400, 200, low]);
+  it('has two sloped RingJunctions on y = 200 meeting at (300, 200, 423.2)', () => {
+    const b = get('TallerUpper');
+    expectEdge(b, 'RingJunction', [200, 200, low], [300, 200, apex]);
+    expectEdge(b, 'RingJunction', [300, 200, apex], [400, 200, low]);
   });
 });
 

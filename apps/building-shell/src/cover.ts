@@ -4,11 +4,11 @@
 // kept roof's height, the surface a lower roof is read as.
 import type {CrossSection, Vec2} from 'manifold-3d';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {ShellFixture, StoreyRing, rectWithinUnion, storeyRects, storeyRings, topStorey} from './fixture.ts';
+import {ShellFixture, StoreyRing, rectWithinUnion, storeyRects, storeyRings, storeysOf, topStorey} from './fixture.ts';
 import type {Wasm} from './manifold.ts';
 import {BandClip, inPoly, inwardOf, onLineAt, pieceRect, storeyPieces} from './rise.ts';
-import {GableRise, LineId, ringLoops} from './ring-forms.ts';
-import {Building, Plane, Pt, Wall, add, buildFromLoops, ccwLoop, compLoops, mul, planeAt, sub} from './roof/model.ts';
+import {GableRise, LineId, ringLoops, tanDeg} from './ring-forms.ts';
+import {Building, Plane, Pt, Wall, add, buildFromLoops, ccwLoop, compLoops, dot, mul, planeAt, sub} from './roof/model.ts';
 import {WALL_LINE_EPS} from './roof/wall-line.ts';
 import type {PlateIslandRef} from './shell.ts';
 import type {Deletable, StoreyPlan} from './storey.ts';
@@ -63,31 +63,88 @@ export function wallTopCover(f: ShellFixture, n: number, w: Wall, p: Pt): WallTo
   return coverAt(planOutline(f, n + 1), p, w.n);
 }
 
+/** Whether the closed plan `b` holds `p`: its outline included, its holes' interiors not. */
+const planHolds = (b: Building, p: Pt): boolean => b.comps.some(c => inPoly(p, c.outer, true) && !c.holes.some(h => inPoly(p, h, false)));
+
 /**
- * One claimed band cut to the stretches of its line where the wall top is not covered, each stretch a band with the
- * band's settings. The plan's corners cut the band, each stretch is read at its middle, and stretches that touch are one
- * band, so a band `above` covers nowhere comes back whole.
+ * Decision 21: the world height at which the stack of storeys above storey `n` stops standing at plan point `p`, read from
+ * the storey plans: the plate of the highest storey m above n such that the plans of storeys n + 1 to m each hold `p`
+ * (outline included); storey n's own plate where storey n + 1's plan does not hold it.
  */
-function uncoveredBands(above: Building, line: LineId, band: GableRise): GableRise[] {
+export function stackTopAt(f: ShellFixture, n: number, p: Pt): number {
+  let m = n;
+  while (planHolds(planOutline(f, m + 1), p)) m++;
+  return (m + 1) * f.storeyHeight;
+}
+
+/**
+ * The tan of the pitch of the wall standing across `line` at `s`, where a convex corner of the plan `b` ends the line there
+ * (`intoLine` is 1 at the low end, -1 at the high); undefined where none does, as at a reflex corner.
+ */
+function endTan(b: Building, line: LineId, s: number, intoLine: 1 | -1): number | undefined {
+  const along = (p: Pt): number => (line.axis === 'y' ? p.x : p.y);
+  const probe = onLineAt(line, s, WALL_LINE_EPS);
+  const axis: Pt = line.axis === 'y' ? {x: 1, y: 0} : {x: 0, y: 1};
+  return b.walls.find(o => {
+    const across = dot(o.n, axis);
+    if (Math.abs(across) < 0.5 || across * intoLine < 0 || Math.abs(along(o.a) - s) > SHELL_TOLERANCE_CM) return false;
+    const t = dot(sub(probe, o.a), o.dir);
+    return t >= -SHELL_TOLERANCE_CM && t <= o.len + SHELL_TOLERANCE_CM;
+  })?.tan;
+}
+
+/**
+ * Decision 14, the stretch `[a, c]` of the band `band` on `line`: whether the band's gable, claimed whole, stands no higher
+ * above the plate of storey n than `stackTopAt` allows at every point of it. The gable's profile is the lower of its two
+ * rakes, each from an end of the whole band at that end's pitch (the end wall's at a convex corner, the band's own
+ * elsewhere), so over the stretch it is highest at an end of the stretch or at the apex where the rakes meet.
+ */
+function stretchFits(f: ShellFixture, n: number, line: LineId, band: GableRise, b: Building, a: number, c: number): boolean {
+  const tanLo = endTan(b, line, band.lo, 1) ?? tanDeg(band.deg), tanHi = endTan(b, line, band.hi, -1) ?? tanDeg(band.deg);
+  const profile = (s: number): number => Math.min(tanLo * (s - band.lo), tanHi * (band.hi - s));
+  const apex = (tanHi * band.hi + tanLo * band.lo) / (tanLo + tanHi);
+  const highest = Math.max(profile(a), profile(c), apex > a && apex < c ? profile(apex) : 0);
+  const stack = stackTopAt(f, n, onLineAt(line, (a + c) / 2, 0));
+  return (n + 1) * f.storeyHeight + highest <= stack + SHELL_TOLERANCE_CM;
+}
+
+/**
+ * One claimed band cut to the stretches of its line that start a gable, each stretch a band with the band's settings
+ * (decision 14). The corners of every plan above cut the band; a stretch where storey n + 1's plan is not over the wall top
+ * is kept; a maximal run of covered stretches is kept where each of its pieces fits under the stack (`stretchFits`) and
+ * clipped whole otherwise, all or nothing per covered stretch. Stretches that touch are one band, so a band nothing covers
+ * comes back whole.
+ */
+function clippedBands(f: ShellFixture, n: number, above: Building, line: LineId, band: GableRise, b: Building): GableRise[] {
   const inward = inwardOf(line.n);
-  const corners = above.comps.flatMap(compLoops).flat().map(p => (line.axis === 'y' ? p.x : p.y));
-  const cuts = [...new Set(corners.filter(s => s > band.lo && s < band.hi))].sort((a, b) => a - b);
+  const plans = storeysOf(f).filter(m => m > n).map(m => planOutline(f, m));
+  const corners = plans.flatMap(p => p.comps.flatMap(compLoops).flat()).map(p => (line.axis === 'y' ? p.x : p.y));
+  const cuts = [...new Set(corners.filter(s => s > band.lo && s < band.hi))].sort((x, y) => x - y);
   const stops = [band.lo, ...cuts, band.hi];
-  const open = stops.slice(1).map((hi, k) => ({lo: stops[k], hi}))
-    .filter(({lo, hi}) => coverAt(above, onLineAt(line, (lo + hi) / 2, 0), inward) !== 'covered');
-  return open.reduce<GableRise[]>((out, {lo, hi}) => {
+  const stretches = stops.slice(1).map((hi, k) => ({lo: stops[k], hi}));
+  const covered = stretches.map(({lo, hi}) => coverAt(above, onLineAt(line, (lo + hi) / 2, 0), inward) === 'covered');
+  const kept = stretches.map((_, k) => !covered[k]);
+  for (let i = 0; i < stretches.length; i++) {
+    if (!covered[i]) continue;
+    let j = i;
+    while (j + 1 < stretches.length && covered[j + 1]) j++;
+    const fits = stretches.slice(i, j + 1).every(({lo, hi}) => stretchFits(f, n, line, band, b, lo, hi));
+    for (let k = i; k <= j; k++) kept[k] = fits;
+    i = j;
+  }
+  return stretches.filter((_, k) => kept[k]).reduce<GableRise[]>((out, {lo, hi}) => {
     const last = out[out.length - 1];
     return last && last.hi === lo ? [...out.slice(0, -1), {...last, hi}] : [...out, {...band, lo, hi}];
   }, []);
 }
 
 /**
- * Decision 14: every claimed band of storey n clipped to its exposed and abutted stretches, so a covered stretch of wall
- * top starts no gable. A storey with no storey above clips nothing.
+ * Decision 14: every claimed band of storey n clipped, so a covered stretch of wall top starts no gable that would rise
+ * through the storey covering it. A storey with no storey above clips nothing.
  */
 export function coverClip(f: ShellFixture, n: number): BandClip {
   const above = planOutline(f, n + 1);
-  return (line, bands) => bands.flatMap(band => uncoveredBands(above, line, band));
+  return (line, bands, b) => bands.flatMap(band => clippedBands(f, n, above, line, band, b));
 }
 
 // ---- The kept roof ---------------------------------------------------------------------------------------------------
