@@ -128,6 +128,7 @@ three in `straight-bisector.test.ts`, `uniform-1-129` in `holed-grid-fuzz.test.t
   path, and the dashboard off the legacy entries.
 - Whether the ten refusal kinds of BSA.D363 keep their names before the port takes them as an enum.
 - Session 4's list, items 4 to 9, and session 3's carried items, untouched.
+6. **After this arc merges, its own work unit: the shell drops its Cells or marks them non-normative** (BSA.D381).
 
 ## 5. Open items
 
@@ -360,6 +361,24 @@ session 3's own.
   Piste Perfect, 2026-12-12). MCF owns the Cell cut and everything downstream in C++; the shell's document, raw parts,
   union, cleaning, imprint, re-tag and classification stay this arc's. Crickets' Roof and Cheek faces, and the two new
   report warnings, are within the boundary MCF accepted.
+- **380. The user, 2026-12-12: A cricket against a gable follows that gable, so a column beside a tall gabled wing can
+  rebuild the slab's roof** (the user, 2026-12-12, on `NarrowUpperStorey-draft.input (11)`: "allowing #3 to match #1 is
+  the objective, meaning my original six rules were short-sighted"; "local effects for local problems"). The user
+  weighed and rejected keeping the covered Ring's roof (back almost to the start) and unioning Rings before dropping
+  roofs (it treats a two-storey beside a one-storey differently, a regression).
+  - A junction is also where a storey's roof meets a lower storey's Gable face standing above it, falling toward it. A
+    cricket there takes the gable's rakes as its own planes, adds an end plane at the rakes' pitch (the shallower where
+    they differ) rising from the far wall of the roof it stands on, and ends where it is buried. The cricket rules'
+    pitch bounds against the sinking roof (`sinkPitch`, `sinkRidge`) do not apply to it: the end plane buries it.
+  - On draft 11 this makes case #3's cricket over the column the slab's 45° pyramid of case #1, plane for plane.
+  - A cricket reads the gable it protects as claimed, from that storey's plan, and a wedge's host leaves out the
+    crickets that protect it, so neither waits on the other.
+  - A cricket against a wall standing out of a roof keeps the six rules unchanged.
+  - Spec decisions 71 to 75 state it; draft 11 becomes the fixture `ColumnBesideTallGable`.
+- **381. The user, 2026-12-12: The shell drops its Cells, or marks them non-normative, as a work unit of its own after
+  this arc merges** (the user, 2026-12-12: "Yes, but that will be a follow up WU unless it's very cheap to do here"). It
+  is not cheap here: every golden file, the viewer, `cells.ts` and its tests change. MCF's C++ stops reading Cells
+  either way (BSA.D379).
 
 ## Findings
 

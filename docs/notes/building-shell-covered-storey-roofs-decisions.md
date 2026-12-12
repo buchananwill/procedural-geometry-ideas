@@ -255,6 +255,26 @@ export interface ShellReport {
     `storeyPieces`, so it promotes no line and makes no Gable zone.
 35. **Crickets are not editable in this app.** Each bound is a named entry of `CRICKET_BOUNDS`, as the rise limits
     are of `RISE_LIMIT_POLICIES`, so each maps to one grammar entry in the C++ port.
+71. **A junction is also where a storey's roof meets a lower storey's Gable face standing above it, the roof falling
+    toward the face** (added 2026-12-12, BSA.D380). The cricket that stands there protects a gable, not a wall.
+72. **A cricket against a gable follows that gable.**
+    - Its rakes are the gable's two rake planes.
+    - It has an end plane at the rakes' pitch, the shallower where they differ, rising from the far wall of the roof it
+      stands on (the wall facing back across its band, as `farWall` finds it).
+    - It ends at its `buryDepth`.
+    - `CRICKET_BOUNDS`' `sinkPitch` and `sinkRidge` do not bound it, since its end plane buries it.
+    - The anchors are where the gable face emerges from the roof below it.
+73. **A cricket against a gable reads that gable as claimed, from its storey's plan.** A wedge's host leaves out the
+    crickets that protect it, so neither waits on the other in the build's order.
+74. **A cricket against a wall standing out of a roof keeps the rules of the crickets above unchanged.**
+75. **Test: `ColumnBesideTallGable`**, adopted from `examples/NarrowUpperStorey-draft.input (11).json`. It holds three
+    layouts of one plan at y offsets of 0, 2000 and 4000.
+    - **Case #1:** a 45° slab `[0,0,1000,1000]` with a 22.5° box on its left half.
+    - **Case #2:** a two-storey column beside an 18° wing gabled against it.
+    - **Case #3:** the slab split, its covered half stacked with the box into a column, beside a 45° wing gabled
+      against it.
+
+    Case #3's top surface, moved by −4000 in y, equals case #1's to 0.1 cm everywhere over `[0,0,1000,1000]`.
 
 **Order**
 
