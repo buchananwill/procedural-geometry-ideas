@@ -9,8 +9,10 @@ record_of: ["./building-shell-covered-storey-roofs-decisions.md", "./building-sh
 
 # Building shell arc: session 7 journal
 
-**This is the head of the thread**, continuing [session 6](./building-shell-arc-journal-06.md). Decisions continue at
-369 and findings at F123, cited project-wide as BSA.D369 and BSA.F123.
+**Superseded as head by [session 8](./building-shell-arc-journal-08.md),** closed at a new session after a context
+clear, to lead U2 on 2026-12-12 with decision 386 and finding F130. Continues [session
+6](./building-shell-arc-journal-06.md). Decisions continue at 369 and findings at F123, cited project-wide as BSA.D369
+and BSA.F123.
 
 ## Reading order for a fresh context
 
