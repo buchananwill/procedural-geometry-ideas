@@ -318,6 +318,16 @@ session 3's own.
     emerges as BSA.D372 records. `TallerUpper` (30°) reaches 173 cm: kept whole, as today.
   - It is built in U2 beside `stackTopAt` and the cutter, whose condition is the same comparison; draft 10 becomes the
     fixture `GableUnderTowerCorner`, and U2 re-attributes the golden fixtures it moves back.
+- **376. U1's slicing is corrected: deleting the wall-top cap (spec decision 20) moves to U2, and the gable clip of
+  BSA.D375 moves into U1 with `stackTopAt`.** Both were the lead's errors in BSA.D370.
+  - Deleting the cap before the cut and the wedge ends that replace it left about 45 robustness rises standing 589 to
+    689 cm through the storey above, which is U2's job to prevent; so U1 keeps `wallTopCap` until U2 replaces it.
+  - BSA.D375 decides what U1's clip does; built in U2, it would re-pin the same tests twice. `stackTopAt` is a plan
+    query with no dependency on the cut, so it comes into U1.
+  - The pin tables still red (`robustness`, `viewer-facts`, `tuck`, `clean`) are re-measured only after these two
+    changes and the ruling BSA.F127 needs, so each is re-pinned once.
+  - The reviser ran vitest against its brief, to find the red tests; that is accepted as discovery, not verification,
+    and verification stays the lead's.
 
 ## Findings
 
@@ -348,3 +358,14 @@ session 3's own.
   (the U1 implementer's golden export at e5a732c, 2026-12-12; not re-run by the lead) The tuck is the union's open
   defect (`ISSUE-building-shell-union-tuck.md`, cause unknown, BSA.F87); the outline change moves the faces Manifold
   tucks, and no new tuck appears anywhere.
+- **F127. Spec decision 1's exclusion breaks the split-twin invariant of journal decision 124, and no Ring-based outline
+  can keep both it and the user's stacked equivalence.** (the U1 reviser's full vitest run at 0f34e20, 2026-12-12; the
+  lead read robustness.test.ts and unsplitTwin) `SplitCourt33` and `SplitCourt8` fail "builds its unsplit twin's
+  canonical shell": a split half that the storey above wholly holds leaves the roof outline, while the unsplit Ring,
+  only partly held, stays in it.
+  - The three groupings of one plan show why: R `[0,0,1000,d]` on storey 0 under C `[0,0,500,d]` on storey 1; the same
+    with R split at x = 500; and the split's left half stacked with C into one two-storey Ring X. The stacked rule makes
+    the third equal the second, the twin rule makes the second equal the first, and the per-Ring outline the user asked
+    for on draft 6 gives the first R's roof but the third only R's right half beside X.
+  - They agree only where R's own W hip end lies wholly under C, where an abutment cricket turns the right half's W hip
+    into R's continuing ridge.
