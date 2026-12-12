@@ -3,7 +3,10 @@
  "fixtures": [
   {
    "fixture": "NarrowUpperStorey",
-   "cppReplayable": true,
+   "cppReplayable": false,
+   "reasons": [
+    "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
+   ],
    "expectedGenus": [
     0
    ],
@@ -13,16 +16,13 @@
    "clean": true,
    "shell": "NarrowUpperStorey.json",
    "union": "NarrowUpperStorey.union.json",
-   "input": "NarrowUpperStorey.input.json",
    "report": {
-    "conflicts": [
-     "NarrowUpperStorey: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 56,
+    "partialCells": 108,
     "newEdgeKinds": [],
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
@@ -34,7 +34,10 @@
   },
   {
    "fixture": "NarrowUpperStoreyGabled",
-   "cppReplayable": true,
+   "cppReplayable": false,
+   "reasons": [
+    "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
+   ],
    "expectedGenus": [
     0
    ],
@@ -44,17 +47,13 @@
    "clean": true,
    "shell": "NarrowUpperStoreyGabled.json",
    "union": "NarrowUpperStoreyGabled.union.json",
-   "input": "NarrowUpperStoreyGabled.input.json",
    "report": {
-    "conflicts": [
-     "NarrowUpperStoreyGabled: n=(0.000000, -1.000000, 0.000000) d=0.000: Gable storey 0 wall 0 (part 2) over Gable storey 1 wall 0 (part 5)",
-     "NarrowUpperStoreyGabled: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 56,
+    "partialCells": 104,
     "newEdgeKinds": [],
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
@@ -66,7 +65,10 @@
   },
   {
    "fixture": "TallerUpper",
-   "cppReplayable": true,
+   "cppReplayable": false,
+   "reasons": [
+    "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
+   ],
    "expectedGenus": [
     0
    ],
@@ -76,16 +78,13 @@
    "clean": true,
    "shell": "TallerUpper.json",
    "union": "TallerUpper.union.json",
-   "input": "TallerUpper.input.json",
    "report": {
-    "conflicts": [
-     "TallerUpper: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 66,
+    "partialCells": 92,
     "newEdgeKinds": [],
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
@@ -866,7 +865,10 @@
   },
   {
    "fixture": "PortNarrowUpper300",
-   "cppReplayable": true,
+   "cppReplayable": false,
+   "reasons": [
+    "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
+   ],
    "expectedGenus": [
     0
    ],
@@ -876,16 +878,13 @@
    "clean": true,
    "shell": "PortNarrowUpper300.json",
    "union": "PortNarrowUpper300.union.json",
-   "input": "PortNarrowUpper300.input.json",
    "report": {
-    "conflicts": [
-     "PortNarrowUpper300: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 56,
+    "partialCells": 108,
     "newEdgeKinds": [],
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
@@ -897,7 +896,10 @@
   },
   {
    "fixture": "PortNarrowUpperGabled300",
-   "cppReplayable": true,
+   "cppReplayable": false,
+   "reasons": [
+    "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
+   ],
    "expectedGenus": [
     0
    ],
@@ -907,17 +909,13 @@
    "clean": true,
    "shell": "PortNarrowUpperGabled300.json",
    "union": "PortNarrowUpperGabled300.union.json",
-   "input": "PortNarrowUpperGabled300.input.json",
    "report": {
-    "conflicts": [
-     "PortNarrowUpperGabled300: n=(0.000000, -1.000000, 0.000000) d=0.000: Gable storey 0 wall 0 (part 2) over Gable storey 1 wall 0 (part 5)",
-     "PortNarrowUpperGabled300: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 56,
+    "partialCells": 104,
     "newEdgeKinds": [],
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
@@ -929,7 +927,10 @@
   },
   {
    "fixture": "PortPokeOut300",
-   "cppReplayable": true,
+   "cppReplayable": false,
+   "reasons": [
+    "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
+   ],
    "expectedGenus": [
     0
    ],
@@ -939,16 +940,13 @@
    "clean": true,
    "shell": "PortPokeOut300.json",
    "union": "PortPokeOut300.union.json",
-   "input": "PortPokeOut300.input.json",
    "report": {
-    "conflicts": [
-     "PortPokeOut300: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 96,
+    "partialCells": 110,
     "newEdgeKinds": [],
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
@@ -960,7 +958,10 @@
   },
   {
    "fixture": "PortPokeOut250",
-   "cppReplayable": true,
+   "cppReplayable": false,
+   "reasons": [
+    "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
+   ],
    "expectedGenus": [
     0
    ],
@@ -970,16 +971,13 @@
    "clean": true,
    "shell": "PortPokeOut250.json",
    "union": "PortPokeOut250.union.json",
-   "input": "PortPokeOut250.input.json",
    "report": {
-    "conflicts": [
-     "PortPokeOut250: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 104,
+    "partialCells": 98,
     "newEdgeKinds": [],
     "newConventions": [
      "Roof lines cut exactly (C++: staircase)"
@@ -2162,9 +2160,7 @@
    "shell": "U8Seed6h300.json",
    "union": "U8Seed6h300.union.json",
    "report": {
-    "conflicts": [
-     "U8Seed6h300: n=(0.000000, -1.000000, 0.000000) d=-550.000: Wall storey 1 wall 4 (part 5) over Gable storey 0 wall 4 (part 2)"
-    ],
+    "conflicts": [],
     "survivingInternal": 0,
     "unclassifiedEdges": 0,
     "cheeks": 0,

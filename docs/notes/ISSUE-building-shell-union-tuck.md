@@ -91,3 +91,10 @@ These pins of the same cause were cured:
 
 BSA.F87's reduced inputs, its silent variants and their x-mirrors are held in
 [tuck.test.ts](../../apps/building-shell/tests/tuck.test.ts).
+
+## `U8Seed6h300`'s tuck under the plate outline (BSA.F126)
+
+[U8Seed6h300](../../apps/building-shell/golden/U8Seed6h300.json) is the golden fixture whose tuck the covered-storey roofs
+plate outline (BSA.D370) changed. Its tuck count is unchanged and no tuck is new, but each of its two layers on the plane
+`y = 550` (storey 1 facing -y, storey 2 facing +y) grows from 6,516.1 cm² to 19,548.3 cm². The outline change moves the
+faces Manifold tucks; the cause of a tuck is still unknown (BSA.F87).
