@@ -1,8 +1,12 @@
 // Journal decision 272 (WP-C3), on the cause BSA.F87 found: a tuck Manifold's union leaves is labelled, not removed.
 // Both layers are labelled Tuck, no Cell lies on them, each rim is one ShellEdge between the two real faces that meet
-// there in the true building, and a fold left unlabelled is a hard error. The x-mirror of each input builds with no
-// tuck (BSA.F87), so it is an exact oracle against a false seam: the labelled build, its Tuck faces set aside, is the
-// mirror image of the clean one.
+// there in the true building, and a fold left unlabelled is a hard error.
+//
+// The covered-storey roofs spec cured every `Tuck*` reproducer (BSA.D378): a covered stretch of wall top keeps its gable
+// whole where the gable stands under the storey above (decision 14, as BSA.D375 amends it), so no gable ends at the
+// tower's corner and no fold forms. Each reproducer is held as it now builds, closed with no tuck, and as the x-mirror of
+// its x-mirror, which builds with no tuck (BSA.F87). The labelling is held on `U8Seed6h300`, which still tucks (BSA.F126):
+// its tests assert what the labelling does with the tuck it leaves, never that it leaves one.
 import type {SimplePolygon} from 'manifold-3d';
 import {describe, expect, it} from 'vitest';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
@@ -20,7 +24,7 @@ import {mirrorDifferences, mirrorFixture} from './mirror-oracle.ts';
 import {pinnedOutcome} from './pin-table.ts';
 import {GAP_DEFECTS} from './residue-pins.ts';
 import {
-  COVERED_RISE_CELL_CLASH, HOLED_TUCK_CASES, SILENT_TUCK_CASES, THROWING_TUCK_CASES, TuckCase, gapFixture, splitBandFixture,
+  COVERED_RISE_CELL_CLASH, HOLED_TUCK_CASES, SILENT_TUCK_CASES, THROWING_TUCK_CASES, TuckCase, U8_SEED_6_H300, gapFixture, splitBandFixture,
 } from './robustness-fixtures.ts';
 import {AREA_TOL, invariantViolations, planHolds} from './shell-invariants.ts';
 import {memoBuilds} from './test-builds.ts';
@@ -28,9 +32,9 @@ import {memoBuilds} from './test-builds.ts';
 const build = memoBuilds();
 
 /**
- * Every tuck input: those that threw, the silent ones, and the smallest on a holed island. `CoveredRiseCellClash`, the
- * Cheek reproducer, was one until the holed roof (holed roof decision 48): its tuck and its Cheek stood on the courtyard
- * cut, and it is held below as built with no tuck.
+ * Every tuck reproducer: those that threw, the silent ones, and the smallest on a holed island. None tucks now (BSA.D378).
+ * `CoveredRiseCellClash`, the Cheek reproducer, left them earlier, with the holed roof (holed roof decision 48): its tuck
+ * and its Cheek stood on the courtyard cut, and it is held below as built with no tuck.
  */
 const ALL_CASES: readonly TuckCase[] = [...THROWING_TUCK_CASES, ...SILENT_TUCK_CASES, ...HOLED_TUCK_CASES];
 
@@ -107,36 +111,56 @@ async function overlappingCells(s: BuildingShell): Promise<string[]> {
   return out;
 }
 
-describe.each(ALL_CASES.map(c => [c.fixture.name, c] as const))('journal decision 272: %s builds, its tuck labelled, not removed', (_, c) => {
-  it('builds every invariant, with one tuck and no Unclassified Edge', async () => {
+const planeOf = (f: ShellFace): Plane3 => ({n: f.normal, d: f.offset});
+
+/** The two layers of every tuck leave no Cell, and no ShellEdge names one: what the labelling promises of any build. */
+async function expectTucksLabelled(b: ShellBuild): Promise<void> {
+  const tucks = new Set(tuckFaces(b.shell).map(f => f.id));
+  expect(b.shell.cells.filter(cell => tucks.has(cell.face))).toEqual([]);
+  expect(await overlappingCells(b.shell)).toEqual([]);
+  expect(b.shell.edges.filter(e => e.faces.some(f => tucks.has(f)))).toEqual([]);
+  expect(b.shell.edges.filter(e => e.kind === 'Unclassified')).toEqual([]);
+}
+
+// The covered-storey roofs spec, decision 14 as BSA.D375 amends it, cures every reproducer (BSA.D378): the gable under the
+// tower runs its wall's full length, so the fold the tuck needed is gone.
+describe.each(ALL_CASES.map(c => [c.fixture.name, c] as const))('covered-storey roofs decision 14 (BSA.D375): %s builds closed, with no tuck', (_, c) => {
+  it('builds every invariant, with no tuck and no Unclassified Edge', async () => {
     const b = await build(c.fixture);
     expect(invariantViolations(b, {genus: genusOf(c), cheeks: cheeksOf(c)})).toEqual([]);
-    expect(b.shell.report.tucks).toBe(1);
+    expect(b.shell.report.tucks).toBe(0);
+    expect(tuckFaces(b.shell)).toEqual([]);
+    expect(b.union.tuck).toEqual({tucks: 0, split: 0, neighbours: 0, added: 0});
     expect(b.shell.report.unclassifiedEdges).toBe(0);
   });
 
-  it('labels both layers Tuck: two faces back to back, each the area the two orientations overlap by', async () => {
-    const b = await build(c.fixture);
-    const [front, back, ...rest] = tuckFaces(b.shell);
-    expect(rest).toEqual([]);
-    expect(samePlane({n: front.normal, d: front.offset}, flipPlane({n: back.normal, d: back.offset}))).toBe(true);
-    expect(front.area).toBeGreaterThan(SHELL_TOLERANCE_CM);
-    expect(Math.abs(front.area - back.area)).toBeLessThan(AREA_TOL);
-    expect(Math.abs(front.area - await overlapArea(b, front))).toBeLessThan(AREA_TOL);
+  it('lays its Cells once, and every ShellEdge has a kind', async () => {
+    await expectTucksLabelled(await build(c.fixture));
+  });
+});
+
+describe('journal decision 272 on U8Seed6h300, the labelling control (BSA.D378): the tuck it leaves is labelled, not removed', () => {
+  it('builds every invariant, with no Unclassified Edge', async () => {
+    const b = await build(U8_SEED_6_H300);
+    expect(invariantViolations(b, {genus: 0, cheeks: 0})).toEqual([]);
+    expect(b.shell.report.unclassifiedEdges).toBe(0);
   });
 
-  it('lays no Cell on a Tuck face, and no two Cells cover the same ground', async () => {
-    const b = await build(c.fixture);
-    const tucks = new Set(tuckFaces(b.shell).map(f => f.id));
-    expect(b.shell.cells.filter(cell => tucks.has(cell.face))).toEqual([]);
-    expect(await overlappingCells(b.shell)).toEqual([]);
+  it('labels each tuck as two Tuck faces back to back, each the area the two orientations overlap by', async () => {
+    const b = await build(U8_SEED_6_H300);
+    const faces = tuckFaces(b.shell);
+    expect(faces).toHaveLength(2 * b.shell.report.tucks);
+    for (const front of faces) {
+      const backs = faces.filter(g => samePlane(planeOf(g), flipPlane(planeOf(front))));
+      expect(backs).toHaveLength(1);
+      expect(front.area).toBeGreaterThan(SHELL_TOLERANCE_CM);
+      expect(Math.abs(front.area - backs[0].area)).toBeLessThan(AREA_TOL);
+      expect(Math.abs(front.area - await overlapArea(b, front))).toBeLessThan(AREA_TOL);
+    }
   });
 
-  it('reads every rim through the tuck: no ShellEdge names a Tuck face, and every one has a kind', async () => {
-    const b = await build(c.fixture);
-    const tucks = new Set(tuckFaces(b.shell).map(f => f.id));
-    expect(b.shell.edges.filter(e => e.faces.some(f => tucks.has(f)))).toEqual([]);
-    expect(b.shell.edges.filter(e => e.kind === 'Unclassified')).toEqual([]);
+  it('lays no Cell on a Tuck face, no two Cells cover the same ground, and no ShellEdge names a Tuck face', async () => {
+    await expectTucksLabelled(await build(U8_SEED_6_H300));
   });
 });
 
@@ -144,11 +168,11 @@ describe.each(ALL_CASES.map(c => [c.fixture.name, c] as const))('journal decisio
 interface RimLine { a: Vec3; b: Vec3; kind: string; faces: [string, string] }
 
 /**
- * The rims each tuck input has, read off the measured tuck outlines: a rake where the lower storey's Roof meets the
- * tower's Wall through the tuck (Roof|Wall, concave: RingJunction), and, where the gable continues past the tuck, the
- * tower's end where its Wall meets that exposed Gable (Wall|Gable, concave: InternalCorner). In `TuckGableEnd` the
- * tower's end at x = 200 is a fold, not a rim: its InternalCorner is the union's own edge between the exposed Gable and
- * the tower's E Wall, and is held here too, so the true building has it once.
+ * The edges each reproducer has where its tuck stood, read off its plan: the lower storey's Roof meeting the tower's Wall
+ * (Roof|Wall, concave: RingJunction), and, where the gable continues past the tower, the tower's end where its Wall
+ * meets that Gable (Wall|Gable, concave: InternalCorner). In `TuckGableEnd` the tower's end at x = 200 is the Gable
+ * meeting the tower's E Wall, which the true building has once. `TuckSteepGableEnd263`'s 45 degree roof rises from its
+ * W eave at (0, 50, 263) to its ridge at z = 313 over 50 cm, and runs on along the tower's wall to x = 200.
  */
 const RIMS: Readonly<Record<string, readonly RimLine[]>> = {
   TuckGableEnd250: [
@@ -160,7 +184,8 @@ const RIMS: Readonly<Record<string, readonly RimLine[]>> = {
     {a: [100, 100, 500], b: [100, 100, 528.868], kind: 'InternalCorner', faces: ['Gable', 'Wall']},
   ],
   TuckSteepGableEnd263: [
-    {a: [86.603, 50, 313], b: [200, 50, 313], kind: 'RingJunction', faces: ['Roof', 'Wall']},
+    {a: [0, 50, 263], b: [50, 50, 313], kind: 'RingJunction', faces: ['Roof', 'Wall']},
+    {a: [50, 50, 313], b: [200, 50, 313], kind: 'RingJunction', faces: ['Roof', 'Wall']},
   ],
   // `TuckGableEnd250`'s rims on its holed island: the courtyard moves neither.
   TuckGableEndCourtyard250: [
@@ -171,7 +196,7 @@ const RIMS: Readonly<Record<string, readonly RimLine[]>> = {
 
 const near = (p: Vec3, q: Vec3): boolean => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) <= 1e-3;
 
-describe.each(Object.entries(RIMS))('journal decision 272: %s, each rim line one ShellEdge read through the tuck', (name, lines) => {
+describe.each(Object.entries(RIMS))('journal decision 272: %s, each edge where its tuck stood is one ShellEdge', (name, lines) => {
   const c = ALL_CASES.find(x => x.fixture.name === name);
   if (!c) throw new Error(`no tuck case ${name}`);
   it.each(lines.map(l => [`${l.kind} (${l.a.join(', ')}) to (${l.b.join(', ')})`, l] as const))('%s', async (_, line) => {
@@ -197,7 +222,7 @@ describe.each(Object.entries(RIMS))('journal decision 272: %s, each rim line one
 });
 
 describe.each(MIRRORED.map(c => [c.fixture.name, c] as const))('journal decision 272: %s against its x-mirror, which has no tuck', (_, c) => {
-  it('the mirror builds clean with no tuck, and the labelled build less its Tuck faces is its mirror image', async () => {
+  it('the mirror builds clean with no tuck, and the build is its mirror image', async () => {
     const tucked = await build(c.fixture);
     const clean = await build(mirrorFixture(c.fixture, c.span));
     expect(invariantViolations(clean, {genus: genusOf(c), cheeks: 0})).toEqual([]);
@@ -233,30 +258,13 @@ describe('CoveredRiseCellClash on the holed roof: no tuck, no Cheek', () => {
 const tuckLayers = (s: BuildingShell): string[] => tuckFaces(s).map(f => `storey ${f.tag.storey} n=(${f.normal}) d=${f.offset} area ${f.area.toFixed(3)} loops ${JSON.stringify(f.loops)}`).sort();
 
 describe('journal decision 272 on a holed island (ISSUE-building-shell-all-gable-courtyard-tuck.md)', () => {
-  it.each(HOLED_TUCK_CASES.map(c => [c.fixture.name, c] as const))('%s tucks exactly what TuckGableEnd at its height tucks: the courtyard moves neither layer', async (_, c) => {
+  // `TuckGableEndCourtyard300` once tucked a triangle 100 cm wide and 50 tan 30 degrees deep on y = 50, on storeys 0 and 1.
+  it.each(HOLED_TUCK_CASES.map(c => [c.fixture.name, c] as const))('%s tucks what TuckGableEnd at its height tucks, which is nothing: the courtyard adds no tuck', async (_, c) => {
     const plain = THROWING_TUCK_CASES.find(x => x.fixture.name === `TuckGableEnd${c.fixture.storeyHeight}`);
     if (!plain) throw new Error(`no TuckGableEnd at ${c.fixture.storeyHeight}`);
     const holed = (await build(c.fixture)).shell;
-    expect(tuckLayers(holed)).toHaveLength(2);
+    expect(tuckLayers(holed)).toEqual([]);
     expect(tuckLayers(holed)).toEqual(tuckLayers((await build(plain.fixture)).shell));
-  });
-
-  // Measured, and read off the plan: on y = 50 the tuck runs x 100 to 200 at the storey 0 roof's height there, 300 +
-  // 100 tan 30, down to its apex at x = 150, 300 + 50 tan 30.
-  it('TuckGableEndCourtyard300 tucks a triangle 100 cm wide and 50 tan 30° deep on y = 50, on storeys 0 and 1', async () => {
-    const c = HOLED_TUCK_CASES.find(x => x.fixture.name === 'TuckGableEndCourtyard300');
-    if (!c) throw new Error('no TuckGableEndCourtyard300');
-    const {shell} = await build(c.fixture);
-    const t30 = Math.tan(Math.PI / 6);
-    const want = (100 * 50 * t30) / 2;
-    for (const f of tuckFaces(shell)) {
-      expect(Math.abs(f.area - want), `face ${f.id}`).toBeLessThan(AREA_TOL);
-      expect(Math.abs(Math.abs(f.offset) - 50)).toBeLessThan(SHELL_TOLERANCE_CM);
-      const zs = f.loops[0].map(p => p[2]);
-      expect(Math.abs(Math.max(...zs) - (300 + 100 * t30))).toBeLessThan(SHELL_TOLERANCE_CM);
-      expect(Math.abs(Math.min(...zs) - (300 + 50 * t30))).toBeLessThan(SHELL_TOLERANCE_CM);
-    }
-    expect(tuckFaces(shell).map(f => f.tag.storey).sort()).toEqual([0, 1]);
   });
 
   // The regression the issue records: with a holed island's hip solid bottomed at the plate (holed roof decision 25),
@@ -324,15 +332,18 @@ describe('journal decision 272: a tuck is a pair of layers, never three', () => 
 });
 
 describe('journal decision 272: a fold between two faces that are not both Tuck is a hard error', () => {
-  it('fires on TuckGableEnd250 with the labelling taken off, naming the fold and its faces', async () => {
+  // On `U8Seed6h300`, which tucks (BSA.F126): with the labelling taken off, the build throws, naming the fold and its faces,
+  // exactly when the labelling found a tuck. A build with no tuck has no fold to leave unlabelled.
+  it('fires on U8Seed6h300 with the labelling taken off, where the labelling found a tuck', async () => {
     const wasm = await getManifold();
-    const f = THROWING_TUCK_CASES[0].fixture;
+    const f = U8_SEED_6_H300;
     const u = await unionShell(f);
-    expect(u.triTags.some(t => t.kind === 'Tuck')).toBe(true);
+    const labelled = u.triTags.some(t => t.kind === 'Tuck');
     // The same cut mesh, its tags as the re-tag pass gives them, before the tuck pass labels the layers.
     const {triTags} = retagPass(u.label, u.mesh, makeRegionModel(u.parts, u.tags));
     expect(triTags.some(t => t.kind === 'Tuck')).toBe(false);
-    expect(() => buildShellFromUnion(wasm, f, {...u, triTags}))
-      .toThrow(/^a fold from \([-\d., ]+\) to \([-\d., ]+\) between face \d+ \((Gable\|0|Wall\|1)\|[^)]*\) and face \d+ \((Gable\|0|Wall\|1)\|[^)]*\): a tuck left unlabelled$/);
+    const unlabelled = (): ShellBuild => buildShellFromUnion(wasm, f, {...u, triTags});
+    if (labelled) expect(unlabelled).toThrow(/^a fold from \([-\d., ]+\) to \([-\d., ]+\) between face \d+ \(\w+\|\d+\|[^)]*\) and face \d+ \(\w+\|\d+\|[^)]*\): a tuck left unlabelled$/);
+    else expect(unlabelled).not.toThrow();
   });
 });

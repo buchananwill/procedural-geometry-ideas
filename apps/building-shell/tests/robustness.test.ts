@@ -23,7 +23,7 @@ import {dot3} from '../src/vec3.ts';
 import {
   CAP_CHAIN_SEED, COVERED_RISE_CELL_CLASH, COVERED_RISE_ON_HOLE_LINE, PINCH_SEEDS, REVIEWER_STOREY_HEIGHT_CM, flushOverReflexFixture, gridFixtures, nudgeFixtures, randomCourtyardFixtures,
   F2_COURTYARDS, UPPER_U_EDGE_CONTACT, courtyardJutFixtures, gapFixture, pitchEndFixtures, randomFixtures, randomSplitCourtyardFixtures, randomSplitCourtyards, randomUFixtures, rosterPitchCases, seededFixture, sweepFixture,
-  sweepFixtures, onePitch, unsplitTwin, type CourtName, type SplitCourtName,
+  sweepFixtures, holdsAHalf, onePitch, unsplitTwin, type CourtName, type SplitCourtName, type SplitCourtyard,
 } from './robustness-fixtures.ts';
 import {canonicalOfShell, diffCanonical, isEmptyDiff} from '../src/wire/canonical.ts';
 import {
@@ -36,6 +36,7 @@ import {CausedPin, causeOf, pinnedOutcome, throwsOutcome} from './pin-table.ts';
 import {rosterGenus} from './roster-genus.ts';
 import {FixtureRing, ring} from '../src/fixture.ts';
 import {ShellExpectation, dist, invariantViolations, roofUndersideLines} from './shell-invariants.ts';
+import {shellFixture} from './test-builds.ts';
 
 /**
  * Every sweep, grid and random case as measured: genus 0 and no Cheek face (a box with a storey on its wall, or
@@ -133,13 +134,36 @@ describe("the pin tables' causes (journal decisions 150, F4, and 156, F7)", () =
   });
 });
 
+describe('which splits the twin test exempts (covered-storey roofs decision 69, BSA.D377): those whose half the storey above wholly holds', () => {
+  const slab = (rings: FixtureRing[]): SplitCourtyard => ({fixture: shellFixture('SplitCourt0', rings), split: {axis: 'x', at: 500}});
+  const halves = [ring([0, 0, 500, 400], 0, 1, 45), ring([500, 0, 1000, 400], 0, 1, 45)];
+
+  it('exempts a slab split under a box that holds its left half: a column beside a wing', () => {
+    expect(holdsAHalf(slab([...halves, ring([0, 0, 500, 400], 1, 1, 45)]))).toBe(true);
+  });
+
+  it('exempts a split under a box that holds the right half', () => {
+    expect(holdsAHalf(slab([...halves, ring([500, 0, 1000, 400], 1, 1, 45)]))).toBe(true);
+  });
+
+  it('exempts nothing where no storey stands above the split', () => {
+    expect(holdsAHalf(slab(halves))).toBe(false);
+  });
+
+  it('exempts nothing where the storey above holds only part of a half', () => {
+    expect(holdsAHalf(slab([...halves, ring([0, 0, 300, 400], 1, 1, 45)]))).toBe(false);
+  });
+});
+
 describe.each(COURTYARD_SEEDS.flatMap(s => HEIGHTS.map(h => [s, h] as const)))('random split-band courtyards (journal decisions 150 and 151): seed %i at %i cm storeys', (seed, h) => {
   const draws = randomSplitCourtyards(seed, PER_COURTYARD_SEED, h);
 
   // Holed roof decision 52: with no cut, a split Ring's buried shared wall is no part of the roof, so a split-band
   // layout at one pitch builds the shell its unsplit twin builds, by the canonical form (journal decision 124).
-  const uniform = draws.filter(d => onePitch(d.fixture));
-  it.each(uniform.map(d => [d.fixture.name, d] as const))('%s, at one pitch, builds its unsplit twin\'s canonical shell', async (_, d) => {
+  // Covered-storey roofs decision 69 (BSA.D377) narrows it: a split whose half the storey above wholly holds turns a slab
+  // with a box on it into a column beside a wing, so it is exempt, and every other split is asserted.
+  const uniform = draws.filter(d => onePitch(d.fixture) && !holdsAHalf(d));
+  it.each(uniform.map(d => [d.fixture.name, d] as const))('%s, at one pitch, with no half held by the storey above, builds its unsplit twin\'s canonical shell', async (_, d) => {
     const twin = unsplitTwin(d);
     const [a, b] = await Promise.all([buildShellDetailed(d.fixture), buildShellDetailed(twin)]);
     const diff = diffCanonical(canonicalOfShell(a.shell), canonicalOfShell(b.shell));
@@ -432,6 +456,40 @@ describe('the cases the holed roof cured (holed roof decision 48)', () => {
   });
 });
 
+/**
+ * Covered-storey roofs decision 14 (BSA.D375, BSA.D378): the cases whose F69 conflicts it cured. A covered gable no longer
+ * stands on the wall top the storey above covers, so each reports no conflict; its pin is gone from
+ * `GABLE_RISE_CONFLICTS` or `GABLE_RISE_SPLIT_CONFLICTS` (each kept there as a comment), and each is built here by name,
+ * since the gated seeds do not reach them: clean by every invariant, no conflict, its rises on the height oracle.
+ */
+const CURED_BY_COVERED_STOREY_ROOFS: readonly SeededKey<CourtName>[] = [
+  's1h250/Court14', 's1h263/Court25', 's1h263/Court14', 's1h300/Court14', 's1h300/Court25', 's2h250/Court14', 's2h250/Court3',
+  's2h300/Court14', 's5h263/Court34', 's5h300/Court34', 's9h250/Court0', 's9h250/Court27', 's9h263/Court27', 's9h300/Court0',
+  's9h300/Court27', 's10h250/Court15', 's10h263/Court15', 's10h300/Court15', 's10h250/Court18', 's10h263/Court18',
+  's10h300/Court18', 's11h250/Court35', 's11h263/Court35', 's11h300/Court35', 's12h250/Court2', 's12h263/Court2', 's12h300/Court2',
+];
+
+const SPLITS_CURED_BY_COVERED_STOREY_ROOFS: readonly SeededKey<SplitCourtName>[] = [
+  's1h250/SplitCourt13', 's1h250/SplitCourt14', 's1h300/SplitCourt13', 's1h250/SplitCourt1', 's1h300/SplitCourt1', 's2h250/SplitCourt11',
+  's2h300/SplitCourt11', 's2h250/SplitCourt29', 's2h300/SplitCourt29', 's2h250/SplitCourt10', 's2h263/SplitCourt10', 's2h300/SplitCourt10',
+  's7h250/SplitCourt9', 's5h250/SplitCourt29', 's13h250/SplitCourt30',
+];
+
+describe('the conflicts covered-storey roofs decision 14 cured (BSA.D375, BSA.D378)', () => {
+  const cases = [
+    ...CURED_BY_COVERED_STOREY_ROOFS.map(k => [k, randomCourtyardFixtures, GABLE_RISE_CONFLICTS[k], COURTYARD_DEFECTS[k]?.outcome] as const),
+    ...SPLITS_CURED_BY_COVERED_STOREY_ROOFS.map(k => [k, randomSplitCourtyardFixtures, GABLE_RISE_SPLIT_CONFLICTS[k], SPLIT_COURTYARD_DEFECTS[k]?.outcome] as const),
+  ];
+  it.each(cases)('%s: no longer pinned: clean, no conflict, its rises on the height oracle', async (key, gen, pinnedConflicts, pinnedDefect) => {
+    expect(pinnedConflicts).toBeUndefined();
+    const b = await buildShellDetailed(seededCase(gen, key));
+    // A split Ring still pinned for its Cheek (`SplitCourt1`, `SplitCourt11`, `SplitCourt29`) has exactly that outcome.
+    expect(invariantViolations(b, COURTYARD_EXPECTED)).toEqual(pinnedDefect ?? []);
+    expect(riseOracle(b.union).worst).toBeLessThanOrEqual(RISE_ORACLE_TOL_CM);
+    expect(b.shell.report.conflicts).toEqual([]);
+  });
+});
+
 describe("gable rise decision 3's cured cases (WP-G2, journal decision 206)", () => {
   it.each(PROMOTED_BY_GABLE_RISES.map(k => [k] as const))('%s: promoted: clean, no conflict, its rise on the height oracle', async key => {
     expect(COURTYARD_DEFECTS[key]).toBeUndefined();
@@ -469,17 +527,17 @@ describe("decision 156, F7's two new signatures", () => {
     if (!f) throw new Error('no Court35');
     expect(await courtyardOutcome(f)).toEqual([]);
     expect(COURTYARD_DEFECTS[seededKey(11, h, 'Court35')]).toBeUndefined();
-    expect(GABLE_RISE_CONFLICTS[seededKey(11, h, 'Court35')]).toBeDefined();
+    expect(GABLE_RISE_CONFLICTS[seededKey(11, h, 'Court35')]).toBeUndefined();
   });
 
   // Cured by journal decisions 243 to 245 (WP-L2): a covered rise is built where its Gable met the Wall, and the
-  // Unclassified Edges are gone; it is re-pinned by its conflicts in GABLE_RISE_SPLIT_CONFLICTS.
+  // Unclassified Edges are gone; its conflicts, which that rule re-pinned, are cured by covered-storey roofs decision 14.
   it('s7h250/SplitCourt9: its Gable-Wall Unclassified Edges are cured by journal decision 243', async () => {
     const f = randomSplitCourtyardFixtures(7, PER_COURTYARD_SEED, 250).find(x => x.name === 'SplitCourt9');
     if (!f) throw new Error('no SplitCourt9');
     expect(await courtyardOutcome(f)).toEqual([]);
     expect(SPLIT_COURTYARD_DEFECTS[seededKey(7, 250, 'SplitCourt9')]).toBeUndefined();
-    expect(GABLE_RISE_SPLIT_CONFLICTS[seededKey(7, 250, 'SplitCourt9')]).toBeDefined();
+    expect(GABLE_RISE_SPLIT_CONFLICTS[seededKey(7, 250, 'SplitCourt9')]).toBeUndefined();
   });
 });
 

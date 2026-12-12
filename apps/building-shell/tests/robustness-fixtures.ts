@@ -1,6 +1,7 @@
 // The WP3 correctness reviewer's robustness inputs (journal decision 101, F36 and F37), restated from its scratchpad
 // reproducers `fuzz4.mjs` and `fuzz3.mjs` so the tests own them. Both generators are deterministic.
-import {FixtureRing, RING_SIDES, RingSide, RingSides, ShellFixture, holedFixture, ring} from '../src/fixture.ts';
+import {heldRings} from '../src/cover.ts';
+import {FixtureRing, RING_SIDES, RingSide, RingSides, ShellFixture, holedFixture, named, ring, topStorey} from '../src/fixture.ts';
 import type {Rect} from '../src/roof/model.ts';
 import {NamedFixture, shellFixture} from './test-builds.ts';
 import {readInput, writeInput} from '../src/wire/input-adapter.ts';
@@ -227,15 +228,32 @@ export function randomSplitCourtyards(seed: number, count: number, storeyHeight:
 export const onePitch = (f: ShellFixture): boolean =>
   f.rings.every(r => r.defaultDeg === f.rings[0].defaultDeg && RING_SIDES.every(s => r.sides?.[s]?.deg === undefined && !(r.sides?.[s]?.runs ?? []).some(x => x.deg !== undefined)));
 
-/**
- * A split courtyard's unsplit twin (holed roof decision 52): its two halves, the Rings either side of the split line
- * over one span, merged back into one Ring in the first half's place, each keeping the sides it did not bury.
- */
-export function unsplitTwin({fixture, split}: SplitCourtyard): ShellFixture {
+/** The indices in a split courtyard's `rings` of its two halves: the Rings either side of the split line over one span. */
+function splitHalves({fixture, split}: SplitCourtyard): [lo: number, hi: number] {
   const ax = split.axis === 'x' ? 0 : 1;
   const lo = fixture.rings.findIndex(r => r.rect[ax + 2] === split.at);
   const hi = fixture.rings.findIndex(r => r.rect[ax] === split.at && r.rect[1 - ax] === fixture.rings[lo]?.rect[1 - ax] && r.rect[3 - ax] === fixture.rings[lo]?.rect[3 - ax]);
   if (lo < 0 || hi < 0) throw new Error(`${fixture.name}: no two halves meet on ${split.axis} = ${split.at}`);
+  return [lo, hi];
+}
+
+/**
+ * Whether the storey above a split courtyard's top storey wholly holds one of its halves (covered-storey roofs decision
+ * 69, BSA.D377): that split turns a slab with a box on it into a column beside a wing, which may roof differently from
+ * the slab, so its twin test is exempt.
+ */
+export function holdsAHalf(d: SplitCourtyard): boolean {
+  const {fixture} = d;
+  return splitHalves(d).some(i => heldRings(fixture, topStorey(fixture.rings[i])).some(held => held.index === i));
+}
+
+/**
+ * A split courtyard's unsplit twin (holed roof decision 52): its two halves, the Rings either side of the split line
+ * over one span, merged back into one Ring in the first half's place, each keeping the sides it did not bury.
+ */
+export function unsplitTwin(d: SplitCourtyard): ShellFixture {
+  const {fixture, split} = d;
+  const [lo, hi] = splitHalves(d);
   const a = fixture.rings[lo], b = fixture.rings[hi];
   const rect: Rect = [Math.min(a.rect[0], b.rect[0]), Math.min(a.rect[1], b.rect[1]), Math.max(a.rect[2], b.rect[2]), Math.max(a.rect[3], b.rect[3])];
   const far: RingSide = split.axis === 'x' ? 'E' : 'N';
@@ -541,6 +559,17 @@ const tuckCourtyard = (h: number): TuckCase => ({span: 350, fixture: shellFixtur
 
 /** The tuck inputs on a holed island, and their storey heights. */
 export const HOLED_TUCK_CASES: readonly TuckCase[] = [tuckCourtyard(250), tuckCourtyard(263), tuckCourtyard(300)];
+
+/** The seeded draws the golden set takes `U8Seed6h300` from, as `PER_COURTYARD_SEED` draws every seeded generator's cases. */
+const U_SHAPE_DRAWS = 40;
+
+/**
+ * `U8Seed6h300`, the golden fixture whose union still leaves a tuck after the covered-storey roofs spec (BSA.F126,
+ * BSA.D378): the labelling control, since none of the `Tuck*` reproducers tucks now. Asserting that it tucks would be a
+ * test that is green because it asserts a defect, so its tests assert only what the labelling does with whatever tuck it
+ * leaves.
+ */
+export const U8_SEED_6_H300: ShellFixture = named(randomUFixtures(6, U_SHAPE_DRAWS, 300), 'U8', 'randomUFixtures(6, 40, 300)');
 
 /**
  * BSA.F87's silent variants of `TuckRiseGable`: each builds with overlapping Cells and Unclassified Edges when the tuck

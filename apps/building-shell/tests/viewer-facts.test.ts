@@ -241,8 +241,10 @@ describe('every catalogue entry, built (WP-V2)', () => {
 
   it('labels an entry with its facts where the reader sees them', () => {
     const groups = catalogueGroups(sources(CATALOGUE_FACTS));
-    // The holed roof cured s7h250 Court14's Cheek (holed roof decision 48); s1h250 SplitCourt1 keeps one.
-    const label = groups.flatMap(g => g.entries).find(e => e.value === 'pinned/s1h250/SplitCourt1')?.label;
-    expect(label).toMatch(/^s1h250\/SplitCourt1 .*\[cheeks 1, conflicts 4, rise\]$/);
+    // The holed roof cured s7h250 Court14's Cheek (holed roof decision 48); s1h250 SplitCourt1 keeps one. Covered-storey roofs
+    // decision 14 (BSA.D375) cured its four conflicts, and s1h250 Court25 keeps one.
+    const labels = groups.flatMap(g => g.entries);
+    expect(labels.find(e => e.value === 'pinned/s1h250/SplitCourt1')?.label).toMatch(/^s1h250\/SplitCourt1 .*\[cheeks 1, rise\]$/);
+    expect(labels.find(e => e.value === 'pinned/s1h250/Court25')?.label).toMatch(/^s1h250\/Court25 .*\[conflicts 1, rise\]$/);
   });
 });

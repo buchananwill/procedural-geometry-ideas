@@ -61,12 +61,12 @@ describe('the pinned cases', () => {
   });
 
   it('carry each pin\'s outcome verbatim', () => {
-    // The holed roof (holed roof decision 48) cured every COURTYARD_DEFECTS pin; s1h250/SplitCourt1 is pinned by a residue
-    // table and by a conflict table, both carried, residue first.
+    // The holed roof (holed roof decision 48) cured every COURTYARD_DEFECTS pin, and covered-storey roofs decision 14
+    // (BSA.D375) cured the conflict pin of s1h250/SplitCourt1, which a residue table alone pins now. No case is pinned by both
+    // kinds, so the test's own `doublyPinned` shows a residue pin carried first, then a conflict pin.
     const c = PINNED_CASES.find(x => x.key === 's1h250/SplitCourt1');
     expect(c?.pins).toEqual([
       {kind: 'residue', table: 'SPLIT_COURTYARD_DEFECTS', outcome: pins.SPLIT_COURTYARD_DEFECTS['s1h250/SplitCourt1']?.outcome},
-      {kind: 'conflict', table: 'GABLE_RISE_SPLIT_CONFLICTS', outcome: pins.GABLE_RISE_SPLIT_CONFLICTS['s1h250/SplitCourt1']},
     ]);
     // Every pin of every case is its table's own outcome array, not a copy.
     for (const x of PINNED_CASES) for (const p of x.pins) expect(p.outcome, `${x.key} ${p.table}`).toBe(tableOutcome(p.table, x.key));
@@ -78,7 +78,7 @@ describe('the pinned cases', () => {
     const s7 = PINNED_CASES.find(x => x.key === 's1h250/SplitCourt1');
     expect(s7?.group).toBe(CAUSE_CLASSES['roof-gable algorithm B, Cheek class']);
     expect(PINNED_CASES.find(x => x.key === 'ApexEdge5')?.group).toBe(pins.NUDGE_DEFECTS.ApexEdge5?.residueClass);
-    expect(PINNED_CASES.find(x => x.key === 's1h250/Court14')).toMatchObject({kind: 'conflict', group: 'GABLE_RISE_CONFLICTS'});
+    expect(PINNED_CASES.find(x => x.key === 's1h250/Court25')).toMatchObject({kind: 'conflict', group: 'GABLE_RISE_CONFLICTS'});
     expect(s7?.kind).toBe('residue');
     expect(pinnedGroupLabel({kind: 'residue', group: 'algorithm-B Cheek'})).toBe('Pinned: algorithm-B Cheek');
     expect(pinnedGroupLabel({kind: 'conflict', group: 'GABLE_RISE_CONFLICTS'})).toBe('Pinned conflicts: GABLE_RISE_CONFLICTS');
@@ -143,7 +143,10 @@ describe('a pinned case on the page', () => {
   it('notes its tables and their first outcome lines', () => {
     const c = PINNED_CASES.find(x => x.key === 's1h250/SplitCourt1');
     if (!c) throw new Error('no s1h250/SplitCourt1');
-    const conflicts = pins.GABLE_RISE_SPLIT_CONFLICTS['s1h250/SplitCourt1'] ?? [];
-    expect(pinnedNote(c)).toBe(`Pinned case s1h250/SplitCourt1, built from its generator as the suite builds it. SPLIT_COURTYARD_DEFECTS: cheeks 1, expected 0, at (250, 700, 400) | GABLE_RISE_SPLIT_CONFLICTS: ${conflicts[0]} (+${conflicts.length - 1} more)`);
+    expect(pinnedNote(c)).toBe('Pinned case s1h250/SplitCourt1, built from its generator as the suite builds it. SPLIT_COURTYARD_DEFECTS: cheeks 1, expected 0, at (250, 700, 400)');
+    const conflicts = pins.GABLE_RISE_CONFLICTS['s1h250/Court25'] ?? [];
+    const conflictOnly = PINNED_CASES.find(x => x.key === 's1h250/Court25');
+    if (!conflictOnly) throw new Error('no s1h250/Court25');
+    expect(pinnedNote(conflictOnly)).toBe(`Pinned case s1h250/Court25, built from its generator as the suite builds it. GABLE_RISE_CONFLICTS: ${conflicts[0]}`);
   });
 });
