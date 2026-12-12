@@ -23,12 +23,19 @@ const robustnessCases = (h: number): ShellFixture[] => [...sweepFixtures(h), ...
  * rise decision 3 (WP-G2, journal decision 206) made its contested wall a hip with a rise: it needs no cut now, and its
  * test below holds that.
  */
-// Covered-storey roofs prediction 54 (decisions 13 and 14): no Gable stands on a stretch of wall top the storey above covers, so the
-// coplanar Wall over Gable that every one of these cases had is gone, and the imprint cuts none of them (it cut 6 and 1 before).
-const IMPRINTED: Record<number, string[]> = {300: [], 250: []};
+// Covered-storey roofs decision 14 as BSA.D375 amends it: a gable that would stand through the storey above no longer stands on
+// the covered stretch, so the coplanar Wall over Gable that some of these cases had is gone: the imprint cuts four cases at 300
+// cm now (it cut six) and none at 250 (it cut P45.085u). A gable that stays under the storey above is kept, and its cases still need it.
+const IMPRINTED: Record<number, string[]> = {
+  300: ['P30.380u', 'P31.937u', 'P36.089u', 'P39.376u'],
+  250: [],
+};
 
-/** The 300 cm cases the corner probe found mislabelled (journal decision 111), Fuzz47 apart since WP-G2. */
-const REGRESSIONS = ['P36.089u', 'P39.376u', 'P49.583u', 'P55.984u'];
+/** The 300 cm cases the corner probe found mislabelled (journal decision 111), Fuzz47 apart since WP-G2, which still need the imprint. */
+const REGRESSIONS = ['P36.089u', 'P39.376u'];
+
+/** The two of those the clip of decision 14 cures: their gable would stand through the storey above. */
+const CURED_REGRESSIONS = ['P49.583u', 'P55.984u'];
 
 /** The region invariant's verdict on the same union with the imprint left out: cleaned, then re-tagged as it stands. */
 async function withoutImprint(u: ShellUnion): Promise<string[]> {
@@ -97,7 +104,17 @@ describe.each([REVIEWER_STOREY_HEIGHT_CM, STOREY_HEIGHT_CM])('the imprint on the
 
 describe('the corner probe\'s mislabelled cases (journal decision 111): named regressions at 300 cm', () => {
   const all = robustnessCases(REVIEWER_STOREY_HEIGHT_CM);
-  it.each(REGRESSIONS)('%s: no longer straddles without the imprint (prediction 54), is cut by none, and every triangle lies within one region', async name => {
+  it.each(REGRESSIONS)('%s: straddles without the imprint; with it, is cut and every triangle lies within one region', async name => {
+    const f = all.find(c => c.name === name);
+    if (!f) throw new Error(`no robustness case ${name}`);
+    const u = await unionShell(f);
+    expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(true);
+    expect(u.imprint.split).toBeGreaterThan(0);
+    expect(u.closed).toBe(true);
+    expect(winningRegionViolations(u)).toEqual([]);
+  });
+
+  it.each(CURED_REGRESSIONS)('%s: no longer straddles without the imprint (decision 14), is cut by none, and every triangle lies within one region', async name => {
     const f = all.find(c => c.name === name);
     if (!f) throw new Error(`no robustness case ${name}`);
     const u = await unionShell(f);
