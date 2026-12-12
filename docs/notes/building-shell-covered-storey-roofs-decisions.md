@@ -177,9 +177,10 @@ export interface ShellReport {
     - `'exposed'` where it holds neither.
 14. **A covered stretch of wall top starts no gable that would rise through the storey covering it** (AMENDED
     2026-12-12, BSA.D375).
-    - A claimed band keeps a covered stretch where its profile over that stretch, as claimed whole, stands no higher
-      than `stackTopAt` anywhere over it. Its corner then lies hidden inside the storey above, and the gable runs its
-      wall's full length.
+    - A claimed band keeps a covered stretch where its rake over that stretch, as claimed whole, stands no higher than
+      the wall plate of the topmost covering storey (`stackTopAt`) at any point of it. Where the stretch reaches the
+      middle of the wall, both rakes and their apex are compared. Its corner then lies hidden inside the storey above,
+      and the gable runs its wall's full length.
     - Otherwise the whole covered stretch is clipped, before `claimedWalls` reads the band, for algorithm B's gables,
       rises and covered rises alike.
     - The test is all or nothing per covered stretch, as the cut is per island.
