@@ -15,8 +15,12 @@ record_of: ["./building-shell-covered-storey-roofs-decisions.md", "./building-sh
 ## Reading order for a fresh context
 
 1. §2, §4 and §5 below, then §3 for the operational manual.
-2. Earlier decisions and findings only where this journal cites them, each with `journal.py show <id>`. **Do not read
-   any journal end to end**, this one included.
+2. The spec, `building-shell-covered-storey-roofs-decisions.md`: its §1 roster and the decisions of the unit you are
+   leading, with its predictions 48 to 59, 67 and 68.
+3. Only the entries §4 cites, each with `journal.py show <id>`; for U2 that is BSA.D370, BSA.D376, BSA.D375, BSA.D385
+   and BSA.F129. **Do not read any journal end to end**, this one included.
+4. Standing constraint: message the MCF session before changing a face kind, a ShellEdge kind or face provenance
+   (BSA.D379).
 
 ## 1. The arc's charter
 
@@ -93,42 +97,36 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 
 ## 4. Next work
 
-**As at 2026-11-16, `ae63ed7`: the build of BSA.D348 is verified, reviewed and revised (BSA.D354), and the
-entropy-reducing pass is complete (BSA.D366). Branch `feature/skeleton-holes`, nothing pushed or merged. Session 6's
-journal entries from BSA.D355 on are uncommitted.**
+**As at 2026-12-12, branch `feature/covered-storey-roofs`, head `5cbd4b9`, nothing pushed or merged.** The spec is
+`building-shell-covered-storey-roofs-decisions.md`, approved and amended in place by BSA.D372, BSA.D375, BSA.D377 and
+BSA.D380; its four units are BSA.D370's, re-sliced by BSA.D376.
 
-**The arc's close-out, what is left, in order:**
-1. **An independent verification of `ae63ed7`,** which no verifier has run: the suites of core, building-shell and
-   dashboard against the figures below; the sweep against `apps/building-shell/experiments/entropy-pass/baseline/`; and
-   the mutation gates of the flat-ring spec's decision 55 run again on the restructured code. Recommended by the lead
-   before the merge; not dispatched.
-2. **Small things the pass left:** node 5's decision 22 narrowed to layers not resolved whole; `HOLED_REFUSAL_ISSUES`
-   re-pointed from the resolved three-front note, which needs a ruling on where decision 21's three-run refusals are
-   recorded; core's README moved off the deprecated entries.
-3. **The merge to `main`, with the user.** The branch this one was cut from,
-   `feature/building-shell-covered-storeys-and-sections`, is not on `main` either.
-4. **A handoff document for the C++ port:** the delta in rules since the port's last sync, each tied to its decision and
-   tests; a full file map of the solver as the pass left it, by function name and never by line; the ten kinds of
-   `SkeletonInputRefusal` and building-shell's `IslandRefusal` as the port's status types; the ownership of `LayerLinks`
-   and the step scope (BSA.D360); the nine red-by-design tests as known defects; the refusals that remain by name; the
-   parity risk of the position-based tie-break (BSA.D347).
-5. **After the merge, its own unit:** the flat rule on single-loop steps, in its shallow form (BSA.D349).
+**U1, the plate outline and the drops, is built, reviewed twice and closed (BSA.D386); its verification at `5cbd4b9` is
+recorded in §2.** Expected reds: the eight tuck tests of BSA.D384, the three `viewer-facts` tests over the stale
+generated `src/viewer/catalogue-facts.ts`, and `uniform-1-129`. Regenerating that table was refused to a delegate by the
+permission classifier; it waits on the user (BSA.D385).
 
-**Figures to verify against, the implementers' own on `aa82032`:** core 6,714 passed, 8 failed, 10 skipped;
-building-shell 9,886 passed, 1 failed; dashboard 609; typecheck clean on core, test-fixtures and building-shell, the
-dashboard's 4 known errors in `DolProductionComposer.tsx`. The nine red tests: five in `weighted-time-order.test.ts`,
-three in `straight-bisector.test.ts`, `uniform-1-129` in `holed-grid-fuzz.test.ts`, each with an open issue note.
+**The work, in order:**
+1. **U2, the ends and the cuts.** Spec decisions 17 to 25 and 36, the `stranded` field, tests 43 to 45, and the deletion
+   of the wall-top cap (spec decision 20), which BSA.D376 moved here from U1 because the cut and the wedge ends replace
+   it. U1 left two things for it: `stackTopAt` (built, in `cover.ts`) and `keptRoofHeight`, the roof-as-solved surface
+   the cut condition reads (BSA.D385). Expect the robustness rises that BSA.D376 saw standing 589 to 689 cm through a
+   storey above to be held by the cut and `buryDepth`, and prediction 56 (the wall-top cap's flat top gone) to land
+   here.
+2. **U3, crickets.** Spec decisions 26 to 35 and 71 to 75, tests 40, 41, 70 and 75, and the cricket clauses of 39
+   and 42. Crickets against a gable follow it (BSA.D380); crickets against a wall keep the user's six rules. It measures
+   `CRICKET_TOP_MARGIN_CM` and the grazing tolerance of spec decision 19.
+3. **U4, the predictions and locality.** Predictions 48 to 59, 67 and 68 measured over the golden set and the fixture
+   roster, the locality decisions 60 to 66 with the perturbation test, and the spec's §4 amendments. Note for its spec
+   amendments: `RoofDrop`'s `'covered'` is unreachable through Rings (BSA.D372).
+4. **An Opus audit** over `513b6c5..` at the merge or after three units, whichever comes first (`arc-lead`).
 
-**Left for the user, none decided by the lead:**
-- Converting the legacy pins of `KNOWN_DEFECT_POLYGONS` and core's remaining "still alive" tests (BSA.D337).
-- The weighted defect: BSA.F115 shows the primary-only rule can be relaxed narrowly, at zero offset.
-- The along-edge class with canonicalisation off is still wrong below magnitude 0.1 (BSA.F110).
-- Node 8, contact between loops: approved spec, not built, no caller.
-- The seven items BSA.D356 did not order, chief among them the unechoed step refusal, the selector DSL off the shell
-  path, and the dashboard off the legacy entries.
-- Whether the ten refusal kinds of BSA.D363 keep their names before the port takes them as an enum.
-- Session 4's list, items 4 to 9, and session 3's carried items, untouched.
-6. **After this arc merges, its own work unit: the shell drops its Cells or marks them non-normative** (BSA.D381).
+**How U1 ran, for the next lead:** two review cycles; a reviser's red list exposed the lead's slicing error (BSA.D376)
+and the split-twin conflict the user ruled (BSA.F127, BSA.D377); new tucks are explained and labelled, not prevented
+(BSA.D383, BSA.F129, BSA.D384). Briefs live in the session scratchpad, which a reboot may clear: the next lead writes
+fresh ones from the spec and these entries.
+
+**After this arc merges, its own work unit:** the shell drops its Cells or marks them non-normative (BSA.D381).
 
 ## 5. Open items
 
@@ -236,6 +234,11 @@ session 3's own.
 2. **The C++ arc MCF (modular-building-cell-free, Piste Perfect) asks whether the shell can drop Cells from its document
    and goldens, or mark them non-normative** (its message, 2026-12-12). Put to the user; this arc does not touch Cells.
    MCF was told this arc's scope: roof production only, face kinds unchanged, two new report warnings.
+3. **`src/viewer/catalogue-facts.ts` is stale** since `8ce9067` re-pinned BridgeOverBlock; its three `viewer-facts`
+   tests are red until the user runs, or allows a delegate to run, `CATALOGUE_FACTS_WRITE=1` with
+   `tests/viewer-facts.test.ts` (BSA.D385).
+4. **`examples/NarrowUpperStorey-draft.input (9).json` is untracked and unexplained**; the user has not said whether it
+   belongs to the arc.
 
 ## Decisions
 
