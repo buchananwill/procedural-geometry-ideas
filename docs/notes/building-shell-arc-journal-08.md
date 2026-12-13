@@ -98,28 +98,29 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 ## 4. Next work
 
 **As at 2026-12-13, branch `feature/covered-storey-roofs`, nothing pushed or merged.** The lead has the steer for the
-rest of the arc (BSA.D401); merging into `main` and pushing stay the user's. The spec is
-`building-shell-covered-storey-roofs-decisions.md`, amended in place by BSA.D396 (decision 19's clearance) and BSA.D400
-(decision 20 and prediction 56 struck: the wall-top cap stays).
+rest of the arc (BSA.D401); merging into `main` and pushing stay the user's.
+
+**Done this session:** U2 closed at `3a1f058` (BSA.D407): its code verified at `92e7a25` (BSA.F134), with the goldens,
+catalogue table and seed re-exported and attributed (BSA.D406). Expected reds from here: the 23 cutter-rim cases under
+`ISSUE-building-shell-cutter-rim-features.md`, and the 8 baseline reds of BSA.F134.
 
 **The work, in order:**
-1. **U2, the ends and the cuts.** Draft `6037be4`, revisions `5273c41` and `55361db`, each reviewed (BSA.D392,
-   BSA.D394). Revision 2 failed verification (BSA.F131), and the cause was diagnosed (BSA.F132). Revision 3 is with a
-   Sonnet reviser under `Saved/u2/brief-reviser-3.md` (BSA.D397), with the cap's restoration added (BSA.D400). Then: a
-   verifier on its commit, after warning MCF; the golden re-export with every change attributed (BSA.D389); and the
-   catalogue table rebuilt (BSA.D393), in one commit. No third review cycle (BSA.D394, BSA.D395).
-2. **The Cell removal (BSA.D398),** its own unit. Its spec is being drafted by an Opus writer as
-   `building-shell-cell-removal-decisions.md` (BSA.D399). The lead approves it under BSA.D401, and messages MCF before
-   face provenance changes (BSA.D379).
-3. **U3, crickets.** Spec decisions 26 to 35 and 71 to 75, tests 40, 41 and 75, and the cricket clauses of 39 and 42; it
-   measures `CRICKET_TOP_MARGIN_CM`. Decision 19's tolerance is already fixed by BSA.D396.
-4. **U4, the predictions and locality**, as session 7's §4 states. It may re-open BSA.D400 on its stated conditions.
-5. **The Opus audit** over `513b6c5..`, at the merge or after three units, whichever comes first; it also accounts for
-   BSA.F130's 74-test drop.
+1. **The Cell removal (BSA.D398),** its spec `building-shell-cell-removal-decisions.md` approved by the lead under the
+   user's delegation (BSA.D410). It is with a Sonnet implementer under `Saved/cell-removal/brief-implementer.md`
+   (BSA.D411). Then: review (the TypeScript shape and safety reviewers), revision, verification after warning MCF, and
+   the golden re-export and catalogue table in their own commit. MCF was consulted (BSA.F135, BSA.D409): no message is
+   owed before landing, and goldens are never vendored into the C++ repo before MCF's U4.
+2. **The Opus audit** over `513b6c5..` when the Cell removal closes: it is the third unit since the last audit
+   (BSA.D407). It also accounts for BSA.F130's 74-test drop and BSA.F134's 834, and rules on the open imprint coverage
+   item.
+3. **U3, crickets.** Covered-storey spec decisions 26 to 35 and 71 to 75, tests 40, 41 and 75, and the cricket clauses
+   of 39 and 42; it measures `CRICKET_TOP_MARGIN_CM`. Decision 19's tolerance is already fixed (BSA.D396). U3 builds no
+   Cells.
+4. **U4, the predictions and locality.** It may re-open BSA.D400 (the wall-top cap) on its stated conditions.
+5. **The merge**, the user's, after the full suite and an audit covering the head.
 
-**Briefs, working notes, reviews and the diagnosis live in `Saved/u2/` and
-`Saved/Reviews/feature-covered-storey-roofs/`**, untracked. A fresh lead reads the briefs and the journal entries, not
-the delegates' transcripts.
+**Briefs, working notes, reviews and diagnoses** live untracked in `Saved/u2/`, `Saved/cell-removal/` and
+`Saved/Reviews/feature-covered-storey-roofs/`.
 
 ## 5. Open items
 
@@ -541,6 +542,26 @@ session 3's own.
     delegation, stated here.
   - The spec is 537 lines, over the schema's 500-line review warning; accepted, since its decisions are atomic as the
     review asked.
+  - **AMENDED by decision BSA.D412:** Its amendment adding the roof-coverage property to the invariants as it stands is
+    struck: the property assumes one Roof layer per plan point and flags a clean stacked golden (BSA.F136). The lead
+    ruled it from an unbuilt closed form, the error the operational manual warns against; BSA.D412 replaces it.
+- **411. The Cell removal goes to one Sonnet implementer from the approved spec (BSA.D410), through the same loop as U2:
+  write, review, revise, verify, then the golden re-export and the catalogue table in their own commit.** It may run
+  targeted files as discovery, never the full suite. Brief: `Saved/cell-removal/brief-implementer.md`.
+- **412. The folded-roof check joins `invariantViolations` per storey: a plan point under more than one Roof layer of
+  the same storey, or a Roof face that faces down, is a violation; layers of different storeys are not.** This replaces
+  BSA.D410's amendment. A storey's roof after the union is one height field over its own plan, so two layers of one
+  storey over a point is a fold, while a roof under another storey's roof is a stacked building (BSA.F136).
+  - The storey comes from each Roof face's tag, and the footprint, if needed, from `b.union.plans`;
+    `invariantViolations` keeps its signature.
+  - The "bare" and "outside" parts of `roofViolations` stay out of the invariants. Since U2 a storey's Roof covers only
+    its uncut, kept islands, so their footprint is storey-dependent and unmeasured.
+  - **It is built only as measured:** the reviser runs it over the exported fixtures and the robustness groups by `-t`
+    filter. If it fires on any build that is otherwise clean, or a test breaks the 5 s budget, it stops and reports,
+    rather than tuning the check.
+  - **The implementer's five interpretations are accepted:** a boundary cuts only strictly inside a face's extent; hover
+    is keyed by face and the click by point; the palette conviction uses `FLOOR_MARGIN`; the vertex counts are
+    re-measured; and `OneBandTwoWalls` asserts one source over its whole front Gable.
 
 ## Findings
 
@@ -631,3 +652,10 @@ session 3's own.
   - **The one constraint:** a re-vendor of this repo's goldens into the C++ repo before MCF's U4 (which deletes the C++
     Cell step and those checks) would break that loader and that sweep gate. This arc never vendors into the C++ repo;
     whoever does sequences it with MCF.
+- **F136. `roofViolations` as it stands assumes one Roof layer over each plan point, so it flags a stacked building:
+  over every exported fixture it is empty except on `BridgeOverBlock`, the block's roof under the bridge's roof (14,420
+  plan points under two Roof layers, first at (233.33, 167.24), z 346.56 and 846.56).** (the Cell removal implementer at
+  ab5e4f9, 2026-12-13, a targeted measurement over EXPORTED_FIXTURES; not re-run by the lead) Added to
+  `invariantViolations` as written, it would turn the clean `BridgeOverBlock` golden red. `invariantViolations(b, want)`
+  carries no fixture or rects, though `b.union.plans` holds each storey's roof Building. Its cost over the robustness
+  sweeps is unmeasured.

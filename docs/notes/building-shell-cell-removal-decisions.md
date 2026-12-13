@@ -234,9 +234,11 @@ for the ten `G5` and `G6` upper-storey reds read the Unclassified Edge that this
     `buildShellEdges`' fold error and held by `tuck.test.ts`. A folded roof is held by the roof-coverage property
     (`tests/roof-coverage.ts`), which `mixed-pitch-island`, `mixed-pitch-layouts`, `holed-fixtures` and
     `holed-grid-fuzz` run. ~~The robustness sweeps run neither of these through `invariantViolations`; that is the
-    coverage the removal gives up (§3).~~ AMENDED 2026-12-13 (BSA.D410): `invariantViolations` gains the roof-coverage
-    property (`roofViolations`), so every sweep that reads invariants holds a folded roof, as the Cell checks held it
-    before. The unlabelled tuck needs no sweep check, since `buildShellEdges` refuses it on every build.
+    coverage the removal gives up (§3).~~ AMENDED 2026-12-13 (BSA.D412, replacing BSA.D410's amendment, which flagged
+    a stacked golden): `invariantViolations` holds a folded roof per storey. A plan point under more than one Roof layer
+    of the same storey, or a Roof face that faces down, is a violation; layers of different storeys are not. The bare
+    and outside checks of `roofViolations` stay out. The unlabelled tuck needs no sweep check, since `buildShellEdges`
+    refuses it on every build.
 
 **The tests the removal moves**
 
@@ -435,7 +437,7 @@ for the ten `G5` and `G6` upper-storey reds read the Unclassified Edge that this
   (52 of 53 threw in Cell laying, [folded-roof note](./ISSUE-building-shell-mixed-pitch-island-folded-roof.md)); with
   them gone, a folded roof in the robustness sweeps would show only where a sweep runs `roofViolations`, which none does
   today. Adding it is a change to prototype decision 32's invariants, which is the lead's.~~ No longer deferred: the
-  lead ruled it in (BSA.D410, decision 15 as amended).
+  lead ruled it in, per storey (BSA.D412, decision 15 as amended).
 - **The fix for the ten `G5` and `G6` upper-storey reds.** It belongs to the cutter-rim note.
 
 ## 4. Retirement
