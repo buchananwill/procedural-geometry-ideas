@@ -323,6 +323,31 @@ session 3's own.
     - **The 120 s `testTimeout` comes back to 5 s in the rebuild, not the switch.** Crickets-on tests still cost up to
       14 s a build until placement is by construction.
     - **The rebuild then lands the prototype** (`Saved/session-9/measure/prototype/`) to the amended spec.
+- **436. The off-switch unit is dispatched to a Sonnet implementer (brief
+  `Saved/session-9/switch/brief-implementer.md`).** It covers `BuildOptions`, the viewer toggle, decision 76 left out
+  when crickets are off, the robustness sweeps run crickets off against `CRICKET_SWEEP_CASES`, and the four uncollected
+  test files of BSA.F143 restored, `GapAligned1`'s golden asserting the correct result. With crickets on, every build
+  stays byte-identical to `767c1b2`'s. The cricket sweep, decision 78 and the 5 s timeout are the rebuild's (BSA.D435).
+- **437. The off switch's draft (`70e699b`) goes to review with its interpretations ruled.**
+  - **`BuildOptions` lives in a new `src/build-options.ts`, re-exported by `shell.ts`,** against §1's roster, which puts
+    it in `shell.ts`. Accepted: otherwise `union.ts` would import a value back from `shell.ts`, which imports it, and
+    the viewer's toggles would load the wasm modules. The roster is read as naming the public surface, which is
+    unchanged.
+  - **Accepted as specified:** `options` as a default parameter; `invariantViolations` taking the build's options as a
+    third argument; layouts keyed `<group>|<name>`; the opt-in fuzz asserting no list, since its seeds lie beyond any
+    list.
+  - **The split-band twin test now compares the twins crickets-off,** so decision 69's "splitting leaves the shell
+    unchanged" is no longer checked with crickets on. The rebuild's cricket sweep is to check the twins with crickets
+    on, where a twin is in `CRICKET_SWEEP_CASES`.
+  - **`CRICKET_SWEEP_CASES` is 1,735 layouts:** 1,671 from the harness records' cricket-free inverse ridges, plus 64
+    seeded cases the tests build that no record covers. The crickets-off sweep asserts it.
+  - **`golden.test.ts` now collects, but its `beforeAll` throws on `Seed4Fuzz134h300`'s `cleanMesh` cap and skips all
+    810 tests.** The rebuild cures that throw (BSA.F144). That one fixture's throw can blind the golden set is put to
+    the reviewers as a defect of the test's shape.
+  - **`catalogue-facts.ts` and `golden/manifest.json` stay stale** (`GapAligned1`'s pins; `OppositeGablesTPartFacing`'s
+    conflict): 3 viewer reds, re-recorded at U3's re-export (§4 item 3), not in this unit.
+  - **The verifier reports each `BridgeOverBlock` robustness test by name,** so that any legacy pin green by matching a
+    crickets-off defect is found (BSA.D266).
 
 ## Findings
 
