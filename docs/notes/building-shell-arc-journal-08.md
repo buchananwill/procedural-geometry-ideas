@@ -15,9 +15,9 @@ record_of: ["./building-shell-covered-storey-roofs-decisions.md", "./building-sh
 ## Reading order for a fresh context
 
 1. §2, §4 and §5 below, then §3 for the operational manual.
-2. The user's cricket rulings, each with `journal.py show`: BSA.D422, BSA.D423, BSA.D425, BSA.D429 and BSA.D430, and
-   BSA.D428 (superseded) for what not to do. Then the rebuild's measurement, BSA.F142, and the design it built,
-   BSA.D426.
+2. The user's cricket rulings, each with `journal.py show`: BSA.D422, BSA.D423, BSA.D425, BSA.D429, BSA.D430, BSA.D431
+   and BSA.D432 (the user's placement algorithm, which session 9 specifies), and BSA.D428 (superseded) for what not to
+   do. Then the rebuild's measurement, BSA.F142, and the design it built, BSA.D426.
 3. The spec, `building-shell-covered-storey-roofs-decisions.md`: its cricket decisions 26 to 36 and 70 to 77 as amended
    in place (BSA.D424, BSA.D425), and decisions 17 to 19 (BSA.D396) for the burial the crickets reuse.
 4. **Do not read any journal end to end**, this one included; fetch only what §4 cites.
@@ -113,23 +113,25 @@ reds being the 23 cutter-rim cases and the 8 baseline reds of BSA.F134. That is 
 
 **U3, crickets, is open and unverified.** The user re-founded it mid-unit (BSA.D422, BSA.D423, BSA.D425, BSA.D429,
 BSA.D430). The rebuild `767c1b2` (BSA.F142) implements the trough-driven crickets of BSA.D426 and cures 2,213 of 2,222
-troughs. It breaks the user's later geometric rules, which it measured but did not build, and it has residual reds and a
-cost problem.
+troughs. It breaks the user's later geometric rules, which it measured but did not build, and its placement costs up to
+14 s a build.
 
 **The work, in order:**
-1. **Specify the crickets' geometry from BSA.D429 and BSA.D430,** with an Opus spec writer, before any further build:
-   - the ridge attaches to a gable's apex;
-   - it stands no higher than a roof's ridge;
-   - its ends meet an apex, a ridge or an existing vertical face;
-   - it creates no vertical face;
-   - its tips reach the gully's tips;
-   - the pitch bounds survive only where they serve these.
-
-   The user means to hunt the corpus for extreme gable cases where the apex rule should yield; ask before approving.
-   Measure against BSA.F142's counts. Draft 12 (`ColumnBesideGable35`) is the named case.
-2. **Rule the 5 s budget.** The rebuild raised Vitest's `testTimeout` to 120 s because placing crickets by bisecting
-   `buryDepth` takes up to 14 s a build. The arc has held a 5 s budget since session 4; prefer a closed form for
-   `buried` (or for the new geometry) over the raised limit.
+1. **Specify cricket placement by construction, from the user's algorithm (BSA.D432) and rules (BSA.D429, BSA.D430),**
+   with an Opus spec writer, before any further build.
+   - Steps 1 to 4 (cricket-free shell, level edges, concave meeting, midpoint) stand as built in `767c1b2`.
+   - Step 5 is new: the ridge attaches to target points. That means a gable's apex above the edge; a point on a roof's
+     ridge parallel to the edge, no higher than it; or an existing vertical face.
+   - With both ends known, the pitch and the faces follow directly: the closed form that replaces the
+     bounds-and-bisection placement.
+   - The cricket creates no vertical face, and its tips reach the gully's tips. The pitch bounds survive only where they
+     serve these.
+   - The user means to hunt the corpus for extreme gable cases where the apex rule should yield; ask before approving.
+   - Measure against BSA.F142's counts and cost. Draft 12 (`ColumnBesideGable35`) is the named case.
+2. **Add the cricket off switch (BSA.D431):** a real build option defaulting to on, with a viewer toggle, and spec
+   decision 35 amended. The suite runs most robustness tests with crickets off and a dedicated cricket sweep with them
+   on. Then rule the 5 s budget: the rebuild's 120 s `testTimeout` in `vitest.config.ts` goes back to the budget once
+   placement is by construction and the switch is in.
 3. **Rebuild U3 to the new spec.** Then rule its residual reds by class, as BSA.F132 and BSA.F141 were (BSA.F142's
    classes 1 to 6 are the starting list). Then review all of U3 from `5fd1a2a` with the shape and safety reviewers,
    revise, verify after warning MCF, and re-export the goldens with every change attributed (`pointSinks` is a new
@@ -813,6 +815,28 @@ session 3's own.
     already say.
   - With BSA.D429 (no vertical face; ridge ends on an apex, ridge or vertical face) and the drainage principle, these
     are the design session 9 specifies. The pitch bounds survive only where they serve them.
+- **431. The user, 2026-12-13: Crickets get an off switch, a real build option defaulting to on, and spec decision 35 is
+  amended to allow it.** (the user, 2026-12-13, on hearing that placing crickets takes up to 14 s a build)
+  - It is a build option, with a viewer toggle, not a test hook: in a full UI the user may remove crickets (BSA.D423).
+    The build returns stage 1's union (`unionStaged`, `union.ts:315`) and places no crickets.
+  - The suite runs most robustness tests with crickets off and holds the 5 s budget. A dedicated cricket sweep runs with
+    them on over every trough-bearing layout, keeping BSA.D423's stress test.
+- **432. The user, 2026-12-13: Session 9 specifies cricket placement by construction from target points, as the user
+  sketched it, not by a pitch chosen from bounds and a burial search.** (the user, 2026-12-13)
+  - **The user's algorithm:**
+    1. Build the shell without crickets.
+    2. Find the edges that lie level, parallel to the XY plane.
+    3. Keep those whose two faces meet concavely, seen from outside.
+    4. Find each edge's midpoint.
+    5. Construct the cricket's ridge by attaching it to suitable points on each face of the edge: the apex of a gable
+       above the edge, or a ridge parallel to the edge.
+  - **Steps 1 to 4 are what `767c1b2` already does** (stage 1, `trough.ts`, and the ridgeline from the trough's centre).
+    Step 5 is where it differs: it picks the pitch as the least of four bounds and lets `buryDepth`'s bisection decide
+    where the cricket ends. That is why its ridge ends meet nothing (BSA.F142), and why placing a cricket costs about
+    0.5 s.
+  - **Step 5 is also the closed form the lead recommended:** once both of the ridge's ends are known points (BSA.D429,
+    BSA.D430), the pitch and the faces follow directly, with no search. This is expected to cure the rules and the cost
+    together; measure both.
 
 ## Findings
 
