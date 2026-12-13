@@ -753,6 +753,22 @@ session 3's own.
   - **The reviser's runs, a lead:** no golden moved (108 byte-identity tests green); the cricket sweep 1,772 passed and
     56 red, every one classed; `golden.test.ts` 904 passed and 8 red, the four refused goldens.
   - No MCF follow-on session is listed, so no heavy-run warning is owed (BSA.F150).
+- **465. The user, 2026-12-13: The user, 2026-12-13: merge the `feature/skeleton-holes` tail into `main`. Done locally
+  at `0ff4ed8`, not pushed.**
+  - **The tail** is `ccf3598..37c7a3f`, eleven commits made after that branch's merge to `main` and never merged
+    themselves: `input@2`, `riseReplayable` (40 rise goldens admitted for the C++ port), the second C++ hand-off, the
+    holed-fixture JSON export, and its journal entries. The C++ side vendors from `8687136` among them (BSA.F151).
+  - **The one conflict,** an open-items list in `building-shell-arc-journal-06.md`, keeps both items. It was merged in a
+    temporary worktree, since a verifier held this branch's working tree. The notes check is clean there.
+  - **Not verified on `main` alone:** the tail was verified on its own branch (`dc6cb83`: 9,896 passed, 1 red by
+    design), and `main`'s own change since `1c50a36` is outside building-shell. `main` is verified when merged into this
+    branch (next).
+  - **Next:** once the final verifier releases the working tree, `main` is merged into this branch. That merge resolves
+    the 17 conflicts BSA.F151 foresaw: 11 generated files regenerated, 4 golden-machinery files reconciled to keep both
+    `riseReplayable` and the refusals, and the two journals. The rise-replay rule governs the six `input@1` files U1
+    deleted. Then a full verification.
+  - **The journal ids that collide** (the tail's BSA.D369 to D378 and BSA.F125 to F126) are the lead's bookkeeping; the
+    user is not to be asked about them.
 
 ## Findings
 
