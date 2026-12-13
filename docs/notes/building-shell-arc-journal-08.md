@@ -101,24 +101,27 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 rest of the arc (BSA.D401); merging into `main` and pushing stay the user's.
 
 **Done this session:** U2 closed at `3a1f058` (BSA.D407). The Cell removal closed at `fde018d` (BSA.D415). The Opus
-audit over `513b6c5..fde018d` (BSA.F138) was fixed, reviewed and verified at `58e4125` (BSA.D416 to BSA.D418, BSA.F139).
-**Suite figure: 9,584 passed of 9,615 at `58e4125`**, the reds being the 23 cutter-rim cases
-(`ISSUE-building-shell-cutter-rim-features.md`) and the 8 baseline reds of BSA.F134.
+audit over `513b6c5..fde018d` was fixed and verified at `58e4125` (BSA.D418, BSA.F139): **9,584 passed of 9,615**, the
+reds being the 23 cutter-rim cases and the 8 baseline reds of BSA.F134.
+
+**U3, crickets, was re-specified mid-unit by the user's drainage principle (BSA.D422, BSA.D423, BSA.D425):** no
+horizontal edge may sit at the minimum meeting of two falling surfaces. The first draft `80d4909` (BSA.F140, diagnosed
+in BSA.F141, ruled BSA.D420 and BSA.D421) is superseded by the amendment BSA.D426 approved: one trough rule for every
+kind, the user's ridgeline-from-centre shape, a two-union build, an inverse-ridge invariant, and a point-sink warning.
 
 **The work, in order:**
-1. **U3, crickets,** with a Sonnet implementer under `Saved/u3/brief-implementer.md` (BSA.D418). Then: review (shape and
-   safety reviewers), revision, verification after warning MCF, and the golden re-export and catalogue table in their
-   own commit, every golden change attributed. Rule `CRICKET_TOP_MARGIN_CM` from the implementer's measured proposal.
-2. **U4, the predictions and locality:** covered-storey spec predictions 48 to 59, 67 and 68 over the goldens and
-   roster; locality decisions 60 to 66 with the perturbation test; and the spec's §4 amendments. It also re-instates the
-   six deleted `NarrowUpperStorey` and `Port` replay inputs, or rules them gone (BSA.D416), and may re-open BSA.D400
-   (the wall-top cap) on its stated conditions.
-3. **The Opus audit over `fde018d..`** the head to be merged (BSA.D418).
-4. **The merge**, the user's: full suite, the audit cited, and both specs set `completed` with `verified_by` in the
-   merge commit (notes protocol).
+1. **U3 rebuild,** with a Sonnet implementer under `Saved/u3/brief-rebuild.md`. Expect residual reds reported by class:
+   diagnose them as BSA.F132 and BSA.F141 were, rule, then run the review (shape and safety, all of U3 from `5fd1a2a`),
+   revision, verification after warning MCF, and the golden re-export with every change attributed. About 600 new
+   roof-into-roof crickets will move many goldens.
+2. **U4, the predictions and locality:** spec predictions 48 to 59, 67 and 68; locality 60 to 66 with the perturbation
+   test; the six deleted replay inputs (BSA.D416); it may re-open BSA.D400.
+3. **The Opus audit over `fde018d..`** the merge head (BSA.D418).
+4. **The merge**, the user's: full suite, the audit cited, both specs set `completed` with `verified_by` in the merge
+   commit.
 
-**Briefs, working notes, reviews and diagnoses** live untracked in `Saved/u2/`, `Saved/u3/`, `Saved/cell-removal/`,
-`Saved/audit-1/` and `Saved/Reviews/feature-covered-storey-roofs/`.
+**Briefs, working notes, reviews and diagnoses** live untracked under `Saved/` (`u2/`, `u3/`, `cell-removal/`,
+`audit-1/`, `Reviews/feature-covered-storey-roofs/`).
 
 ## 5. Open items
 
