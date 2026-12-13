@@ -2,6 +2,7 @@
 // (spec decisions 2 to 11). Parts are never pre-unioned: the one union is `union.ts`'s.
 import type {Mesh} from 'manifold-3d';
 import {NEGLIGIBLE_AREA_CM2, SHELL_TOLERANCE_CM} from './constants.ts';
+import {CricketPiece, embedOf} from './cricket.ts';
 import {PlanIsland, RoofDrop, coverClip, heldRings, keptDrops, planOutline, plateRings} from './cover.ts';
 import {PlanCut, cutHipSolid, cutPlanes, pendingFaces, planCut, subtractCutters} from './cut.ts';
 import {ShellFixture, StoreyRing, storeyRings} from './fixture.ts';
@@ -12,7 +13,7 @@ import {UnionWall, checkedRings, ringLoops, unionWallForms, wallSel} from './rin
 import {BandClip, CoveredRise, RisePiece, claimedWalls, keepWhole, pieceRect, pieceFar, risePieces, storeyPieces} from './rise.ts';
 import {Piece, RoofParts, solveRoofParts} from './roof/algoB.ts';
 import {Building, Comp, Plane, Pt, Wall, buildFromLoops, ccwLoop, compLoops, norm, planeAt, sub} from './roof/model.ts';
-import {alongX, holdsSpan, spanOf} from './roof/wall-line.ts';
+import {alongX, atAlong, holdsSpan, spanOf} from './roof/wall-line.ts';
 import {relabelled} from './errors.ts';
 import {LocalTag, PartlessTag, Plane3, ShellTags, Vec3, addFace, samePlane} from './tags.ts';
 import {TriSoup, WeldStats, triCross, weldAndSnap} from './weld.ts';
@@ -35,6 +36,11 @@ export interface StoreyPlan {
    * solve. Set by `planStorey`; absent on a plan built from a Building alone.
    */
   rises?: RisePiece[];
+  /**
+   * Covered-storey roofs decisions 26 to 35 and 71 to 75: the crickets standing on this storey's roof, each ended where it is buried.
+   * Set by `withCutsAndEnds`, and no part of `storeyPieces`; absent where the storey has none.
+   */
+  crickets?: CricketPiece[];
   /**
    * Covered-storey roofs decisions 9 to 12: per island of `building`, whether its roof parts are built. Every island is
    * kept until `withDrops` decides them across the plans.
@@ -416,8 +422,9 @@ export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number, cut
   const comp = b.comps[w.comp];
   const cheek: PartlessTag = {kind: 'Cheek', storey: plan.storey, wall: w.id, plane: -1};
   // Every promoted line of the island, this piece's own first (journal decision 82): a face on any of them takes
-  // that line's piece's own-wall zone, whichever piece made the face.
-  const promoted = [piece, ...storeyPieces(plan).filter(p => p !== piece && p.wall.comp === w.comp)];
+  // that line's piece's own-wall zone, whichever piece made the face. A cricket is no storey piece, so it promotes no line and
+  // makes no Gable zone of its own (covered-storey roofs decision 34): only the island walls' and the covered zones mark its faces.
+  const promoted = !cricketOf(plan, piece) ? [piece, ...storeyPieces(plan).filter(p => p !== piece && p.wall.comp === w.comp)] : [];
   const gens: Generating[] = [];
   const addOnce = (g: Generating): void => { if (!gens.some(e => samePlane(e.plane, g.plane))) gens.push(g); };
   for (const id of piece.planes) addOnce({plane: roofPlane(b.planes[id], plan.plate), tag: {kind: 'Roof', storey: plan.storey, wall: -1, plane: id}});
@@ -450,6 +457,15 @@ export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number, cut
   return gens;
 }
 
+/** The cricket of `plan` that `piece` is, or undefined for a storey piece: a cricket promotes no line and makes no Gable zone (covered-storey roofs decision 34). */
+const cricketOf = (plan: StoreyPlan, piece: Piece): CricketPiece | undefined => (plan.crickets ?? []).find(c => c.piece === piece);
+
+/** A cricket's embed strip in plan: from its back face to the protected wall's line, over its band (decision 33). */
+const embedStrip = (cricket: CricketPiece): Pt[] => {
+  const {piece, piece: {wall}} = cricket;
+  return ccwLoop([atAlong(wall, piece.bandLo, 0), atAlong(wall, piece.bandHi, 0), atAlong(wall, piece.bandHi, embedOf(cricket)), atAlong(wall, piece.bandLo, embedOf(cricket))]);
+};
+
 /**
  * Spec decision 8: the piece's band rectangle, extruded from the plate upward and trimmed below every piece plane,
  * above the plate and to the island's footprint, with Manifold operations; then tagged on its final mesh by matching
@@ -479,8 +495,13 @@ function gablePiece(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, k: number,
       m = keep(m.trimByPlane([pl.gx / L, pl.gy / L, -1 / L], -(plan.plate + pl.c) / L));
     }
     m = keep(m.trimByPlane([0, 0, 1], plan.plate));
-    // Holed roof decision 26: trimmed to the island with its holes, so no piece reaches into a courtyard.
-    const foot = keep(keep(regionOf(wasm, keep, compLoops(comp), 'EvenOdd').extrude(H + 30)).translate([0, 0, plan.plate - 10]));
+    // Holed roof decision 26: trimmed to the island with its holes, so no piece reaches into a courtyard. A cricket's embed strip is kept
+    // whole, so its back face lies inside the wall it protects even where that wall stands on the island's edge (decision 33).
+    const island = regionOf(wasm, keep, compLoops(comp), 'EvenOdd');
+    const cricket = cricketOf(plan, piece);
+    const embed = cricket && embedOf(cricket) > 0 ? regionOf(wasm, keep, [embedStrip(cricket)], 'Positive') : undefined;
+    const footing = embed ? keep(island.add(embed)) : island;
+    const foot = keep(keep(footing.extrude(H + 30)).translate([0, 0, plan.plate - 10]));
     m = keep(m.intersect(foot));
     if (m.isEmpty()) return 'trimmed';
     return subtractCutters(cut, keep, pendingFaces(0).face, partName(plan, name), m).getMesh();
@@ -534,7 +555,7 @@ function wallIslandOf(plan: StoreyPlan, roof: Comp): number {
 
 /**
  * Covered-storey roofs decisions 3, 5 and 9 to 11: one wall prism per island of the wall outline; one hip solid per island
- * of the roof outline and one solid per gable piece, a rise's included, where the island's roof is kept (`plan.drops`).
+ * of the roof outline and one solid per gable piece, a rise's and a cricket's included, where the island's roof is kept (`plan.drops`).
  * Each wall prism is followed by the hip solids of the roof islands that stand on its island, which fixes the order raw
  * parts are issued in, so part ids and faceIDs. Decisions 17 and 23: the roof parts are cut by `plan.cuts`, and a wedge
  * ended at depth 0 (`farDist` 0, wholly hidden) builds no part.
@@ -547,7 +568,8 @@ export function buildStoreyParts(ctx: PartContext, plan: StoreyPlan): RawPart[] 
     out.push(wallPrism(ctx, plan, wi, prism));
     plan.building.comps.forEach((roof, ci) => { if (homes[ci] === wi && plan.drops[ci] === 'kept') out.push(hipSolid(ctx, plan, cut, ci, roof)); });
   });
-  storeyPieces(plan).forEach((piece, k) => {
+  const wedges = [...storeyPieces(plan), ...(plan.crickets ?? []).map(c => c.piece)];
+  wedges.forEach((piece, k) => {
     if (plan.drops[piece.wall.comp] !== 'kept' || piece.farDist <= 0) return;
     out.push(gablePiece(ctx, plan, cut, k, piece));
   });

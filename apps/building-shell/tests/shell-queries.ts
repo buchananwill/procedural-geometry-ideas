@@ -6,8 +6,8 @@ import type {FaceTag, Vec3} from '../src/tags.ts';
 import type {ShellVertex} from '../src/vertices.ts';
 import {dist} from './shell-invariants.ts';
 
-/** Whether two points lie within the shell tolerance of each other. */
-export const near = (p: Vec3, q: Vec3): boolean => dist(p, q) <= SHELL_TOLERANCE_CM;
+/** Whether two points lie within `within` of each other, the shell tolerance unless given. */
+export const near = (p: Vec3, q: Vec3, within = SHELL_TOLERANCE_CM): boolean => dist(p, q) <= within;
 
 export const facesWhere = (b: ShellBuild, pred: (t: FaceTag) => boolean): ShellFace[] => b.shell.faces.filter(f => pred(f.tag));
 

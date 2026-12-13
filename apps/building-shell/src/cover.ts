@@ -7,7 +7,7 @@ import {Interval, runsOf, sortedUnique} from './numbers.ts';
 import {insideIsland} from './plan-region.ts';
 import {BandClip, alongLine, inwardOf, onLineAt} from './rise.ts';
 import {GableRise, LineId, ringLoops, tanDeg} from './ring-forms.ts';
-import {Building, Plane, Pt, Wall, add, buildFromLoops, compLoops, mul, planeAt, sub} from './roof/model.ts';
+import {Building, HeightPlane, Pt, Wall, add, buildFromLoops, compLoops, mul, planeAt, sub} from './roof/model.ts';
 import {WALL_LINE_EPS, endWallAt} from './roof/wall-line.ts';
 import type {PlateIslandRef} from './shell.ts';
 import type {StoreyPlan} from './storey.ts';
@@ -177,7 +177,7 @@ export function coverClip(f: ShellFixture, n: number): BandClip {
 }
 
 /** `poly`, convex, cut to the points where `plane` stands at least `least` above the plate. */
-function clipAtLeast(poly: Pt[], plane: Plane, least: number): Pt[] {
+export function clipAtLeast(poly: Pt[], plane: HeightPlane, least: number): Pt[] {
   const gap = (p: Pt): number => planeAt(plane, p) - least;
   return poly.flatMap((p, i) => {
     const q = poly[(i + 1) % poly.length];

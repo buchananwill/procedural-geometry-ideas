@@ -31,12 +31,12 @@ function pieceHeight(b: Building, piece: Piece, p: Pt): number | null {
   return h >= 0 ? h : null;
 }
 
-/** Decision 19: the storey's roof top at `p` above its plate, the hip surface raised by every piece, its rises' too. */
+/** Decision 19: the storey's roof top at `p` above its plate, the hip surface raised by every piece, its rises' and its crickets' too (covered-storey roofs decision 33: a cricket is a piece). */
 export function oracleHeight(plan: StoreyPlan, p: Pt): number | null {
   const b = plan.building;
   if (!b.inside(p)) return null;
   let best = evalFaces(plan.roof.defaults, p)?.h ?? null;
-  for (const piece of storeyPieces(plan)) {
+  for (const piece of [...storeyPieces(plan), ...(plan.crickets ?? []).map(c => c.piece)]) {
     const h = pieceHeight(b, piece, p);
     if (h !== null && (best === null || h > best)) best = h;
   }

@@ -52,8 +52,8 @@ describe('a fan at its least rotation (decision 39) and a face meeting a vertex 
     const x = vertexNear(b, [70, 70, HIP_TOUCH_OFF.storeyHeight + 70]);
     const west = facesWhere(b, is('Roof', 0)).filter(f => near(f.normal, [-Math.SQRT1_2, 0, Math.SQRT1_2]));
     expect(west.map(f => f.id)).toEqual([5]);
-    // Faces 5 and 6 are storey 0's west and south roof faces, 9 and 11 storey 1's south and east walls.
-    expect(x.faces).toEqual([5, 6, 5, 11, 9]);
+    // Faces 5 and 6 are storey 0's west and south roof faces, 9 and 13 storey 1's south and east walls (renumbered by U3: the crickets' faces stand among them).
+    expect(x.faces).toEqual([5, 6, 5, 13, 9]);
   });
 });
 
@@ -76,11 +76,11 @@ describe('F1: a ShellEdge end inside another ShellEdge is a T-point', () => {
 
 describe('F5: a vertex inside a ShellEdge that no fan at it reaches lists that ShellEdge\'s two faces as their own sheet', () => {
   // WP5's review: storey 1's band touches storey 0 only along storey 0's north eave, y = 400 at z = 250, and its Underside
-  // (face 10) runs straight past the U's inner corners there, so each corner lies inside the SoffitJunction between
-  // storey 0's north Wall (face 3) and that Underside, which the fans at the corner (6, 11, 9 and 6, 13, 11) never reach.
+  // (face 12) runs straight past the U's inner corners there, so each corner lies inside the SoffitJunction between
+  // storey 0's north Wall (face 3) and that Underside, which the fans at the corner (6, 13, 11 and 6, 15, 13) never reach.
   it.each([
-    [[200, 400, 250], [3, 10, 6, 11, 9]],
-    [[800, 400, 250], [3, 10, 6, 13, 11]],
+    [[200, 400, 250], [3, 12, 6, 13, 11]],
+    [[800, 400, 250], [3, 12, 6, 15, 13]],
   ] as const)('UpperUJoinedByEdgeContact at %j lists %j', async (p, faces) => {
     const b = await build(UPPER_U_EDGE_CONTACT);
     expect(fanFacesAt(b, [...p])).not.toContain(3);
@@ -100,8 +100,8 @@ describe('C1: an upper wall flush over a lower reflex corner pinches one vertex 
     expect(sheets.map(s => s.length > 0)).toEqual([true, true]);
     const [first, second] = [...sheets].sort((a, c) => Math.min(...a) - Math.min(...c));
     expect(v[0].faces).toEqual([...first, ...second]);
-    // Faces 4 and 5 are storey 0's walls and 17 storey 1's underside; 10 and 12 are storey 0's roof faces and 16 storey 1's wall.
-    expect(v[0].faces).toEqual([4, 5, 17, 10, 16, 12]);
+    // Faces 4 and 5 are storey 0's walls and 19 storey 1's underside; 10 and 11 are storey 0's roof faces and 18 storey 1's wall.
+    expect(v[0].faces).toEqual([4, 5, 19, 10, 18, 11]);
   });
 });
 
@@ -123,26 +123,26 @@ describe('decision 39 as an invariant (BSA.D416): each vertex lists its faces co
   it('accepts a fan at its least rotation, and refuses it from another rotation, reversed or with two of its faces swapped (decision 39)', async () => {
     const b = await build(HIP_TOUCH_OFF);
     const x = vertexNear(b, [70, 70, HIP_TOUCH_OFF.storeyHeight + 70]);
-    expect(x.faces).toEqual([5, 6, 5, 11, 9]);
-    expect(fanOrderViolations(listing(b, x.id, [5, 6, 5, 11, 9]))).toEqual([]);
-    expect(fanOrderViolations(listing(b, x.id, [11, 9, 5, 6, 5]))).toEqual([`vertex ${x.id} lists faces 11,9,5,6,5 not each sheet at its least rotation`]);
-    expect(fanOrderViolations(listing(b, x.id, [9, 11, 5, 6, 5]))).toEqual([`vertex ${x.id} lists faces 9,11,5,6,5 out of counter-clockwise order`]);
-    expect(fanOrderViolations(listing(b, x.id, [5, 6, 5, 9, 11]))).toHaveLength(1);
+    expect(x.faces).toEqual([5, 6, 5, 13, 9]);
+    expect(fanOrderViolations(listing(b, x.id, [5, 6, 5, 13, 9]))).toEqual([]);
+    expect(fanOrderViolations(listing(b, x.id, [13, 9, 5, 6, 5]))).toEqual([`vertex ${x.id} lists faces 13,9,5,6,5 not each sheet at its least rotation`]);
+    expect(fanOrderViolations(listing(b, x.id, [9, 13, 5, 6, 5]))).toEqual([`vertex ${x.id} lists faces 9,13,5,6,5 out of counter-clockwise order`]);
+    expect(fanOrderViolations(listing(b, x.id, [5, 6, 5, 9, 13]))).toHaveLength(1);
   });
 
   it('refuses a vertex whose sheets are not in order of their lowest face id (decision 38)', async () => {
     const b = await build({...flushOverReflexFixture(300), name: 'FlushOverReflex300'});
     const x = vertexNear(b, [300, 300, 300]);
-    expect(x.faces).toEqual([4, 5, 17, 10, 16, 12]);
-    expect(fanOrderViolations(listing(b, x.id, [10, 16, 12, 4, 5, 17]))).toEqual([`vertex ${x.id} lists faces 10,16,12,4,5,17 not in order of the sheets' lowest face id`]);
+    expect(x.faces).toEqual([4, 5, 19, 10, 18, 11]);
+    expect(fanOrderViolations(listing(b, x.id, [10, 18, 11, 4, 5, 19]))).toEqual([`vertex ${x.id} lists faces 10,18,11,4,5,19 not in order of the sheets' lowest face id`]);
   });
 
   it("refuses a T-point's extra sheet with its higher face first, and with the sheets out of order (decisions 38 and 40)", async () => {
     const b = await build(UPPER_U_EDGE_CONTACT);
     const x = vertexNear(b, [200, 400, 250]);
-    expect(x.faces).toEqual([3, 10, 6, 11, 9]);
-    expect(fanOrderViolations(listing(b, x.id, [10, 3, 6, 11, 9]))).toEqual([`vertex ${x.id} lists faces 10,3,6,11,9 not each sheet at its least rotation`]);
-    expect(fanOrderViolations(listing(b, x.id, [6, 11, 9, 3, 10]))).toEqual([`vertex ${x.id} lists faces 6,11,9,3,10 not in order of the sheets' lowest face id`]);
+    expect(x.faces).toEqual([3, 12, 6, 13, 11]);
+    expect(fanOrderViolations(listing(b, x.id, [12, 3, 6, 13, 11]))).toEqual([`vertex ${x.id} lists faces 12,3,6,13,11 not each sheet at its least rotation`]);
+    expect(fanOrderViolations(listing(b, x.id, [6, 13, 11, 3, 12]))).toEqual([`vertex ${x.id} lists faces 6,13,11,3,12 not in order of the sheets' lowest face id`]);
   });
 
   /** Every order of `items`. */

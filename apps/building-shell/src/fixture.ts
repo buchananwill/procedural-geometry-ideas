@@ -394,6 +394,15 @@ export const TOWER_STOREY_COUNTS: readonly number[] = [1, 2, 3, 4, 5, 6];
  *   the ridge sinks into the tower's slopes at x = 950 and x = 1050.
  * - `FrameOnPlate` (test 45): storey 0 `[0, 0, 1000, 1000]` at 45, under the four frame Rings (`COURTYARD_RECTS`) at 30 on
  *   storey 1. Storey 0 keeps its roof, and the well shows its four 45 degree faces.
+ * - `TowerThroughPlateShallow` (test 40, adopted from `examples/NarrowUpperStorey-draft.input (7).json`): `TowerThroughPlate` at
+ *   k = 4 with Ring 1 over storeys 0 and 1 and the tower at 15.5.
+ * - `TowerInRoof` (test 41, adopted from `examples/NarrowUpperStorey-draft.input (8).json`): `TowerThroughPlate`'s Ring 0, a
+ *   2000 cm Ring 1 on storeys 0 and 1 at 22.5, a 600 cm Ring 2 on storeys 0 and 1 at 18.5, and a 500 by 1050 cm Ring 3 on storeys 0
+ *   to 3 at 45 standing in Ring 0's N roof, its S wall on y = 1950.
+ * - `ColumnBesideTallGable` (test 75, adopted from `examples/NarrowUpperStorey-draft.input (11).json`): three layouts of one plan
+ *   at y offsets of 0, 2000 and 4000. Case 1: a 45 slab with a 22.5 box on its left half. Case 2: a two-storey column beside an 18
+ *   wing gabled against it. Case 3: the slab split, its covered half stacked with the box into a column, beside a 45 wing gabled
+ *   against it. Case 3's top surface, moved by -4000 in y, equals case 1's.
  */
 export const COVERED_STOREY_FIXTURES: readonly ShellFixture[] = (() => {
   const square: Rect = [0, 0, 1000, 1000];
@@ -416,6 +425,19 @@ export const COVERED_STOREY_FIXTURES: readonly ShellFixture[] = (() => {
     fixture('CutStrip', [ring(square, 0, 1, 45), ring([50, 0, 1000, 1000], 1, 1, 22.5)]),
     fixture('LongBlockTower', [ring([0, 0, 2000, 1000], 0, 1, 45), ring([700, 200, 1300, 800], 1, 1, 45)]),
     fixture('FrameOnPlate', [ring(square, 0, 1, 45), ...COURTYARD_RECTS.map(r => ring(r, 1, 1, 30))]),
+    fixture('TowerThroughPlateShallow', [
+      ring([0, 0, 2000, 2000], 0, 3, 60, {E: {form: 'hip', deg: 22.5}, W: {form: 'hip', deg: 22.5}}),
+      ring([1500, 1500, 3500, 3500], 0, 2, 45), ring([1600, 1600, 2200, 2200], 0, 4, 15.5),
+    ]),
+    fixture('TowerInRoof', [
+      ring([0, 0, 2000, 2000], 0, 3, 60, {E: {form: 'hip', deg: 22.5}, W: {form: 'hip', deg: 22.5}}),
+      ring([1500, 1500, 3500, 3500], 0, 2, 22.5), ring([1600, 1600, 2200, 2200], 0, 2, 18.5), ring([500, 1950, 1000, 3000], 0, 4, 45),
+    ]),
+    fixture('ColumnBesideTallGable', [
+      ring(square, 0, 1, 45), ring([0, 0, 500, 1000], 1, 1, 22.5),
+      ring([0, 2000, 500, 3000], 0, 2, 18.5), ring([500, 2000, 1000, 3000], 0, 1, 18, {W: gable}),
+      ring([0, 4000, 500, 5000], 0, 1, 18), ring([500, 4000, 1000, 5000], 0, 1, 45, {W: gable}), ring([0, 4000, 500, 5000], 1, 1, 22.5),
+    ]),
   ];
 })();
 

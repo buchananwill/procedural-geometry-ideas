@@ -224,8 +224,9 @@ describe('F52: a roof rising into the floor above (journal decision 146)', () =>
     return read.fixture;
   };
 
-  // From 40 to 51 degrees the block's hip meets the bridge's floor in a ring of four edges, from 51.5 in two lines.
-  it.each([[45, 4], [60, 2]] as const)('at %i degrees: %i Roof-Underside ShellEdges, each SoffitJunction, horizontal at the bridge floor', async (deg, n) => {
+  // Without crickets the block's hip met the bridge's floor in a ring of four edges from 40 to 51 degrees, and in two lines from 51.5. The crickets on
+  // the towers' inner walls (covered-storey roofs decision 26) carry the S and N slopes to the walls, so the floor meets them in two lines at either pitch.
+  it.each([[45, 10], [60, 2]] as const)('at %i degrees: %i Roof-Underside ShellEdges, each SoffitJunction, horizontal at the bridge floor', async (deg, n) => {
     const {shell} = await buildShellDetailed(at(deg));
     const kinds = (e: ShellEdge): string => e.faces.map(f => shell.faces[f].tag.kind).sort().join('-');
     const met = shell.edges.filter(e => kinds(e) === 'Roof-Underside');

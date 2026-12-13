@@ -7,9 +7,10 @@ import {PlanIsland, StackAbove, stackTopOver} from './cover.ts';
 import {keptRoofHeight, roofPatches} from './kept-roof.ts';
 import {Keep, Wasm, fromVec2, regionOf, soupManifold, soupOf, withSections} from './manifold.ts';
 import {Interval, sortedUnique} from './numbers.ts';
+import {insideLoops} from './plan-region.ts';
 import {endsOf, pointAlong, stretchesAlong} from './profile.ts';
 import {PrismSide, extrudeLoops, horizontal} from './prism.ts';
-import {Plane, Pt, compLoops, dist, norm, sub} from './roof/model.ts';
+import {HeightPlane, Pt, compLoops, dist, norm, sub} from './roof/model.ts';
 import type {StoreyPlan} from './storey.ts';
 import {FaceTag, Plane3, ShellTags, Vec3, addFace} from './tags.ts';
 import type {TriSoup} from './weld.ts';
@@ -26,10 +27,10 @@ export const CUTTER_INSET_CM = 1;
 export interface StretchReading { roof: number; stack: number }
 
 /** Every polygon boundary and plane a storey's roof is made of, which cut a line read along it into stretches of one plane. */
-export interface RoofLines { polys: Pt[][]; planes: Plane[] }
+export interface RoofLines { polys: Pt[][]; planes: HeightPlane[] }
 
 /** The boundaries the roof of `plan` is made of (`roofPatches`, the islands' loops) and every plan above, and its planes. */
-function roofLines(plan: StoreyPlan, above: StackAbove): RoofLines {
+export function roofLines(plan: StoreyPlan, above: StackAbove): RoofLines {
   const patches = roofPatches(plan);
   return {
     polys: [...patches.map(x => x.poly), ...plan.building.comps.flatMap(compLoops), ...above.plans.flatMap(b => b.comps.flatMap(compLoops))],
@@ -58,6 +59,9 @@ const readLoops = (plan: StoreyPlan, above: StackAbove, lines: RoofLines, loops:
 
 /** Whether every stretch's roof stands no higher than the stack there, within `SHELL_TOLERANCE_CM` (BSA.D392). */
 const underStack = (readings: readonly StretchReading[]): boolean => readings.every(r => r.roof <= r.stack + SHELL_TOLERANCE_CM);
+
+/** Whether `q` lies inside an island whose prism cuts storey `plan`'s roof parts (`plan.cuts`). */
+export const inCuts = (plan: StoreyPlan, q: Pt): boolean => plan.cuts.some(island => insideLoops(island.loops, q));
 
 /** Every island of the plan over `plan` (`above.plans[0]`, storey n + 1's outline of every Ring standing on it), cut or not: `PlanIsland.island` indexes the wall outline's islands, and `storey` is n + 1. */
 export const islandsOver = (plan: StoreyPlan, above: StackAbove): PlanIsland[] =>

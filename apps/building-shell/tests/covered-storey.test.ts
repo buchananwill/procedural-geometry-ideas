@@ -1,6 +1,5 @@
 // Covered-storey roofs, unit U1 (`building-shell-covered-storey-roofs-decisions.md`): the plate outline and the drops.
-// Decisions 1 to 16, `ShellReport.swallowed`, and tests 37, 38, 39 (without its cricket clauses), the first clause of 42,
-// and 46.
+// Decisions 1 to 16, `ShellReport.swallowed`, and tests 37, 38, the first clause of 42, and 46. Test 39 is `cricket.test.ts`'s, with its cricket clauses.
 // Unit U2: the ends and the cuts. Decisions 17 to 19 and 21 to 25, 36 less its crickets (decision 20, the wall-top cap's deletion, is struck: BSA.D400),
 // `ShellReport.stranded`, and tests 43, 44 and 45.
 import {beforeAll, describe, expect, it} from 'vitest';
@@ -461,24 +460,6 @@ describe('test 38: the split wing', () => {
   });
 });
 
-describe('test 39: TowerThroughPlate', () => {
-  /** Plan points over Ring 0 outside the tower's plan, off every vertex and ridge. */
-  const along = (start: number): number[] => Array.from({length: Math.ceil((2000 - start) / 97)}, (_, i) => start + 97 * i);
-  const SAMPLES: Pt[] = along(13.7).flatMap(x => along(11.3).map(y => ({x, y}))).filter(({x, y}) => !(x > 1599 && x < 2201 && y > 1599 && y < 2201));
-
-  const ring0Alone = (f: ShellFixture): ShellFixture => ({...f, name: `${f.name}Ring0Alone`, rings: [f.rings[0]]});
-
-  it.each(TOWER_STOREY_COUNTS.filter(k => k !== 3))('k = %i: the top surface over Ring 0 outside the tower equals Ring 0 built alone, to 0.1 cm', async k => {
-    const f = towerThroughPlate(k);
-    const [full, alone] = await Promise.all([build(f), build(ring0Alone(f))]);
-    const bad = SAMPLES.flatMap(p => {
-      const a = topHeight(full.union.mesh, p), b = topHeight(alone.union.mesh, p);
-      return a === undefined || b === undefined || Math.abs(a - b) > 0.1 ? [`(${p.x}, ${p.y}): ${a} against ${b}`] : [];
-    });
-    expect(bad).toEqual([]);
-  }, 120_000);
-});
-
 describe('test 46: the swallowed tower', () => {
   it('names the tower\'s island in `swallowed` and builds no roof part for it', async () => {
     const b = await build(covered('SwallowedTower'));
@@ -658,7 +639,7 @@ describe('decisions 17 to 19: where a wedge ends', () => {
   it('keeps the raw parts, their faceIDs and their tags in issue order through unionPlans: a wedge ended at a step and a hip solid the storey above cuts leave no faceID that no part carries', () => {
     const {parts, tags} = unionPlans(wasm, 'order', [gabledWest(30), storeyOver(1, [100, 0, 200, 600])]);
     expect(parts.map(p => p.name.replace(/ \(.*\)$/, ''))).toEqual([
-      'wedge storey 0 wall prism island 0', 'wedge storey 0 hip solid island 0', 'wedge storey 0 gable piece 0', 'host storey 1 wall prism island 0', 'host storey 1 hip solid island 0',
+      'wedge storey 0 wall prism island 0', 'wedge storey 0 hip solid island 0', 'wedge storey 0 gable piece 0', 'wedge storey 0 gable piece 1', 'host storey 1 wall prism island 0', 'host storey 1 hip solid island 0',
     ]);
     const carried = parts.map(p => [...new Set(p.soup.faceIDs)].sort((a, b) => a - b));
     carried.forEach((ids, k) => ids.forEach(id => expect(tags.table[id].part, `faceID ${id}`).toBe(k)));

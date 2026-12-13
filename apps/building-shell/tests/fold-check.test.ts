@@ -14,10 +14,11 @@ describe('foldViolations', () => {
     expect(foldViolations(await stacked())).toEqual([]);
   });
 
-  it("finds BridgeOverBlock's 14420 plan points under two Roof layers once its Roofs are read as one storey's", async () => {
+  // Eight more than before the crickets (and 8 more face-down triangles) (covered-storey roofs decision 26): the two crickets on the towers' inner walls cut eight more Roof triangles.
+  it("finds BridgeOverBlock's 14430 plan points under two Roof layers once its Roofs are read as one storey's", async () => {
     const u = await stacked();
     const oneStorey: ShellUnion = {...u, triTags: u.triTags.map(t => ({...t, storey: 0}))};
-    expect(foldViolations(oneStorey)).toEqual(['storey 0: 14420 plan points under more than one Roof layer, the first (233.33, 167.24) at z 346.56 / 846.56']);
+    expect(foldViolations(oneStorey)).toEqual(['storey 0: 14430 plan points under more than one Roof layer, the first (233.33, 167.24) at z 346.56 / 846.56']);
   });
 
   it("finds each storey's Roof triangles that face down when every triangle is wound the other way", async () => {
@@ -25,7 +26,7 @@ describe('foldViolations', () => {
     const {tris} = u.mesh;
     const reversed = tris.map((_, i) => tris[i % 3 === 0 ? i : i % 3 === 1 ? i + 1 : i - 1]);
     expect(foldViolations({...u, mesh: {...u.mesh, tris: reversed}})).toEqual([
-      'storey 0: 14 Roof triangles face down, the first with its plan centroid at (233.33, 167.24)',
+      'storey 0: 24 Roof triangles face down, the first with its plan centroid at (233.33, 167.24)',
       'storey 2: 10 Roof triangles face down, the first with its plan centroid at (166.67, 100.00)',
     ]);
   });

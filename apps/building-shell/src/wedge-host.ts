@@ -2,9 +2,11 @@
 // BSA.D391). A wedge is a gable piece or a rise; its section at a depth is the band-wide line there, under the wedge's top.
 // Only what stands over the wedge's rectangle is read: a polygon or roof patch that stands over no point of it is left out.
 import {NEGLIGIBLE_AREA_CM2, SHELL_TOLERANCE_CM} from './constants.ts';
+import {cricketPatches} from './cricket.ts';
+import {inCuts} from './cut.ts';
 import {worldPlane, RoofPatch, hipPatches, roofPatches} from './kept-roof.ts';
 import type {Interval} from './numbers.ts';
-import {inPoly, insideIsland, insideLoops, polyMeetsBox} from './plan-region.ts';
+import {inPoly, insideIsland, polyMeetsBox} from './plan-region.ts';
 import {endsOf, pointAlong, stretchesAlong} from './profile.ts';
 import {pieceRect} from './rise.ts';
 import type {Piece} from './roof/algoB.ts';
@@ -53,11 +55,17 @@ const levelOf = (plan: StoreyPlan, patches: RoofPatch[], region: BBox): HostLeve
 const standsOver = (level: HostLevel, region: BBox): boolean =>
   level.patches.length > 0 || level.plan.wallBuilding.comps.some(comp => compLoops(comp).some(loop => polyMeetsBox(loop, region)));
 
-/** The host of `piece`, a wedge of storey `plan`, over the storeys `above` it, lowest first and each as cut and ended. */
-export function hostOf(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[]): WedgeHost {
+/** What of a wedge's own storey it is buried in: `'hip'`, the hip faces alone (decision 18: a wedge is never buried in another wedge of its own storey), or `'roof'`, the kept roof as solved. */
+export type OwnRoof = 'hip' | 'roof';
+
+/**
+ * The host of `piece`, a wedge of storey `plan`, over the storeys `above` it, lowest first and each as cut and ended, their crickets
+ * included but those that protect `piece` (decision 73). A cricket's own storey is its roof as cut, wedges and all (`ownRoof` `'roof'`).
+ */
+export function hostOf(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[], ownRoof: OwnRoof = 'hip'): WedgeHost {
   const region = bboxOf(pieceRect(plan.building, piece));
-  const own = levelOf(plan, hipPatches(plan), region);
-  const over = above.map(up => levelOf(up, roofPatches(up), region)).filter(level => standsOver(level, region));
+  const own = levelOf(plan, ownRoof === 'hip' ? hipPatches(plan) : roofPatches(plan), region);
+  const over = above.map(up => levelOf(up, [...roofPatches(up), ...cricketPatches(up, piece)], region)).filter(level => standsOver(level, region));
   const outlines = [
     ...own.plan.building.comps.flatMap(compLoops),
     ...over.flatMap(level => [...level.plan.building.comps, ...level.plan.wallBuilding.comps].flatMap(compLoops)),
@@ -68,9 +76,6 @@ export function hostOf(plan: StoreyPlan, piece: Piece, above: readonly StoreyPla
 /** Every polygon a section is cut at: the outlines and the roof patches of `levels`. */
 export const hostPolys = (outlines: readonly BoxedPoly[], levels: readonly HostLevel[]): Pt[][] =>
   [...outlines.map(x => x.poly), ...levels.flatMap(level => level.patches.map(x => x.patch.poly))];
-
-/** Whether `q` lies inside an island whose prism cuts storey `plan`'s roof parts (`plan.cuts`). */
-const inCuts = (plan: StoreyPlan, q: Pt): boolean => plan.cuts.some(island => insideLoops(island.loops, q));
 
 /** Whether the wedge stands at `q`: inside its island, outside every cut of its storey. */
 const standsAt = ({plan, piece}: WedgeHost, q: Pt): boolean => insideIsland(plan.building.comps[piece.wall.comp], q) && !inCuts(plan, q);

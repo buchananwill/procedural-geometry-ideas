@@ -224,9 +224,9 @@ export function claimedWalls(rings: StoreyRing[], walls: readonly UnionWall[], b
 const planeKey = (comp: number, gx: number, gy: number, c: number): string => `${comp}|${gx.toFixed(9)}|${gy.toFixed(9)}|${c.toFixed(6)}`;
 
 /** A storey Building's planes by key, so a plane a rise adds takes an existing id where one coincides (decision 9). */
-interface PlaneBook { plane(comp: number, gx: number, gy: number, c: number, label: string): number }
+export interface PlaneBook { plane(comp: number, gx: number, gy: number, c: number, label: string): number }
 
-function planeBook(b: Building): PlaneBook {
+export function planeBook(b: Building): PlaneBook {
   const ids = new Map<string, number>();
   for (const pl of b.planes) if (pl.walls.length) ids.set(planeKey(b.walls[pl.walls[0]].comp, pl.gx, pl.gy, pl.c), pl.id);
   return {
@@ -699,16 +699,24 @@ export const NO_WALL = -1;
  * lookup reads: a piece's wall is read for its line, facing, island and label, and its id is carried on its tags.
  */
 function coveredRiseWall(b: Building, line: LineId, rise: GableRise): Wall {
-  const n = inwardOf(line.n), mid = (rise.lo + rise.hi) / 2;
+  const mid = (rise.lo + rise.hi) / 2;
   const comp = b.comps.findIndex(c => insideIsland(c, onLineAt(line, mid, WALL_LINE_EPS)));
   if (comp < 0) throw new Error(`no island holds the covered rise [${rise.lo}, ${rise.hi}] on ${line.axis} = ${line.at}`);
   const gap = (w: Wall): number => Math.max(spanOf(w)[0] - rise.hi, rise.lo - spanOf(w)[1], 0);
   const near = wallsOnLine(b, line).filter(w => w.comp === comp).sort((p, q) => gap(p) - gap(q) || spanOf(p)[0] - spanOf(q)[0])[0];
-  if (near) return near;
+  return near ?? madeWall(line, comp, rise, rise.deg);
+}
+
+/**
+ * The wall made for a piece that stands on no wall of the Building: on `line`, facing its way, over `span`, in island `comp`, its ids
+ * and plane `NO_WALL`. It never enters the Building. A covered rise stands on one, and so does a cricket.
+ */
+export function madeWall(line: LineId, comp: number, span: AlongSpan, deg: number): Wall {
+  const n = inwardOf(line.n);
   const dir: Pt = {x: n.y, y: -n.x};
   const forward = dir.x + dir.y > 0;
-  const a = onLineAt(line, forward ? rise.lo : rise.hi, 0), c = onLineAt(line, forward ? rise.hi : rise.lo, 0);
-  return {id: NO_WALL, comp, loop: NO_WALL, edge: NO_WALL, a, b: c, dir, n, len: rise.hi - rise.lo, tan: tanDeg(rise.deg), form: 'hip', dead: false, plane: NO_WALL};
+  const a = onLineAt(line, forward ? span.lo : span.hi, 0), c = onLineAt(line, forward ? span.hi : span.lo, 0);
+  return {id: NO_WALL, comp, loop: NO_WALL, edge: NO_WALL, a, b: c, dir, n, len: span.hi - span.lo, tan: tanDeg(deg), form: 'hip', dead: false, plane: NO_WALL};
 }
 
 /** A rise and the line it stands on: a union wall's rise, or a covered one (journal decision 243, rule 3). */

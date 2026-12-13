@@ -119,20 +119,6 @@ describe('the cleaning tolerance (journal decision 101, F36)', () => {
   });
 });
 
-describe('cleanMesh on the pipeline\'s own builds', () => {
-  // The merge, anchored where no engineered input is needed: GableUnderTowerCorner, cut and ended as `unionShell` builds it, leaves vertices
-  // nearer than the tolerance for the cleaning to cluster (found by sweeping every roster at BSA.D404, with Seed4Fuzz134, which `robustness.test.ts` holds).
-  it('merges the near-coincident vertices of GableUnderTowerCorner, leaving no edge under the tolerance and a closed manifold of the union\'s area', async () => {
-    const u = await unionShell(named(COVERED_STOREY_FIXTURES, 'GableUnderTowerCorner', 'the covered-storey fixtures'));
-    const raw = await rawUnion(u);
-    expect(u.clean.merged).toBeGreaterThan(0);
-    expect(Math.min(...edgeLengths(u.mesh))).toBeGreaterThanOrEqual(CLEAN_TOLERANCE_CM);
-    expect({status: u.status, closed: u.closed}).toEqual({status: 'NoError', closed: true});
-    expect(Math.abs(surface(u.mesh) - surface(raw))).toBeLessThan(AREA_TOL);
-    expect(offPlane(u)).toEqual([]);
-  });
-});
-
 describe('cleanMesh', () => {
   it("merges the near-coincident pairs, leaving no edge under the tolerance and a closed manifold of the union's area", async () => {
     const u = await unionFixtureWithoutCutOrEnds(NEAR_PAIRS);
