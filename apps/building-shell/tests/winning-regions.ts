@@ -74,15 +74,17 @@ export function winningRegionViolations(u: RegionSource): string[] {
     const where = `${u.label}: triangle ${t} (${[0, 1, 2].map(j => [0, 1, 2].map(a => P[3 * T[3 * t + j] + a].toFixed(2)).join(',')).join(' / ')})`;
     const eroded = erode(tri2, HELD_INSET_CM);
     let winner: string | undefined;
-    if (!eroded) {
+    if (relabelled) {
+      // A relabelled Internal triangle is held whole; one too thin to erode is read uneroded.
+      const read = eroded ?? tri2;
+      const eps = AREA_EPS_PER_CM2 * Math.max(1, area2(read));
+      winner = identities.find(([, e]) => uncoveredArea([read], e.tris) <= eps)?.[0];
+      if (!winner) { out.push(`${where} is tagged ${tagLabel(u.triTags[t])}, though no identity's raw faces hold all of it`); continue; }
+    } else if (!eroded) {
       // Too thin to erode: read at the centroid, as the re-tag pass does.
       const c: Vec2 = [(tri2[0][0] + tri2[1][0] + tri2[2][0]) / 3, (tri2[0][1] + tri2[1][1] + tri2[2][1]) / 3];
       winner = identities.find(([, e]) => e.tris.some(r => holds(r, c, 0)))?.[0];
       if (!winner) { out.push(`${where}: its centroid lies on no raw face`); continue; }
-    } else if (relabelled) {
-      const eps = AREA_EPS_PER_CM2 * Math.max(1, area2(eroded));
-      winner = identities.find(([, e]) => uncoveredArea([eroded], e.tris) <= eps)?.[0];
-      if (!winner) { out.push(`${where} is tagged ${tagLabel(u.triTags[t])}, though no identity's raw faces hold all of it`); continue; }
     } else {
       const eps = AREA_EPS_PER_CM2 * Math.max(1, area2(eroded));
       const meets = (pieces: Convex[], tris: Convex[]): boolean => pieces.reduce((s, p) => s + tris.reduce((x, r) => x + overlap(p, r), 0), 0) > eps;

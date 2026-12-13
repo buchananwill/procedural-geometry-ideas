@@ -57,7 +57,7 @@ export function planeFrame(p: Plane3): (q: Vec3) => Vec2 {
 /**
  * How far inside every side of an Internal triangle the whole-triangle read looks, in cm: half the shell's tolerance, beyond
  * the re-tag slack plus the 1.6e-3 cm a cleaned vertex may have moved (journal decision 110), so the eroded triangle meets only
- * the faces on its own side of any boundary it lies along. A triangle too thin to erode is read at its centroid.
+ * the faces on its own side of any boundary it lies along. A triangle too thin to erode is read uneroded, within the area tolerance.
  */
 export const HELD_INSET_CM = SHELL_TOLERANCE_CM / 2;
 
@@ -80,7 +80,7 @@ export interface RegionModel {
    * The identities whose raw triangles hold every part of the triangle `corners`, projected onto faceID `f`'s plane, strongest
    * first: the triangle, eroded by `HELD_INSET_CM`, less their raw triangles leaves no area. An identity that holds only part
    * of it is no holder. One tag each, the lowest peer's whose raw triangles stand under the triangle. A triangle too thin to
-   * erode is read at its centroid (`holdersAt`).
+   * erode is read uneroded, within the area tolerance, so a sliver is held only where every part of it is.
    */
   holdersOfTriangle(f: number, corners: readonly Vec3[]): FaceTag[];
 }
@@ -130,9 +130,10 @@ export function makeRegionModel(parts: RawPart[], tags: ShellTags): RegionModel 
   };
   const holdersOfTriangle = (f: number, corners: readonly Vec3[]): FaceTag[] => {
     const to2 = planeFrame(planes[f]);
-    const eroded = erode(ccw(corners.map(to2)), HELD_INSET_CM);
-    if (!eroded) return holdersAt(f, scale3(corners.reduce((s, c) => [s[0] + c[0], s[1] + c[1], s[2] + c[2]]), 1 / corners.length));
-    const eps = AREA_EPS_PER_CM2 * Math.max(1, area2(eroded));
+    const triangle = ccw(corners.map(to2));
+    const read = erode(triangle, HELD_INSET_CM) ?? triangle;
+    if (!(area2(read) > 0)) return [];
+    const eps = AREA_EPS_PER_CM2 * Math.max(1, area2(read));
     const lo = [0, 1, 2].map(a => Math.min(...corners.map(c => c[a])));
     const hi = [0, 1, 2].map(a => Math.max(...corners.map(c => c[a])));
     const standsUnder = (r: RawTri): boolean => [0, 1, 2].every(a => r.lo[a] <= hi[a] && r.hi[a] >= lo[a]);
@@ -144,7 +145,7 @@ export function makeRegionModel(parts: RawPart[], tags: ShellTags): RegionModel 
     const held: FaceTag[] = [];
     for (const faces of byIdentity.values()) {
       const near = faces.map(g => ({g, tris: raw[g].filter(standsUnder).map((r): Convex => ccw(r.edges.map(e => to2(e.o))))})).filter(x => x.tris.length > 0);
-      if (near.length && uncoveredArea([eroded], near.flatMap(x => x.tris)) <= eps) held.push(table[near[0].g]);
+      if (near.length && uncoveredArea([read], near.flatMap(x => x.tris)) <= eps) held.push(table[near[0].g]);
     }
     return held.sort(retagCompare);
   };

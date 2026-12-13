@@ -59,9 +59,12 @@ const readLoops = (plan: StoreyPlan, above: StackAbove, lines: RoofLines, loops:
 /** Whether every stretch's roof stands no higher than the stack there, within `SHELL_TOLERANCE_CM` (BSA.D392). */
 const underStack = (readings: readonly StretchReading[]): boolean => readings.every(r => r.roof <= r.stack + SHELL_TOLERANCE_CM);
 
+/** Every island of the plan over `plan` (`above.plans[0]`, storey n + 1's outline of every Ring standing on it), cut or not: `PlanIsland.island` indexes the wall outline's islands, and `storey` is n + 1. */
+export const islandsOver = (plan: StoreyPlan, above: StackAbove): PlanIsland[] =>
+  (above.plans[0]?.comps ?? []).map((comp, island): PlanIsland => ({storey: plan.storey + 1, island, loops: compLoops(comp)}));
+
 /**
- * Decisions 22 to 24 over a stack: the islands of the plan over `plan` (`above.plans[0]`, storey n + 1's outline of every
- * Ring standing on it) that cut storey n's roof parts. An island cuts only if its outline stands over storey n's kept
+ * Decisions 22 to 24 over a stack: the islands of the plan over `plan` (`islandsOver`) that cut storey n's roof parts. An island cuts only if its outline stands over storey n's kept
  * roof (an overhang above a gap cuts nothing, decision 24), and the roof stands no higher there than the stack, within
  * `SHELL_TOLERANCE_CM` (BSA.D392), along the whole outline: all or nothing per island. So that every cut face lies inside
  * the stack (decision 23), the roof must stand no higher than the stack along the cutter's own outline too, `CUTTER_INSET_CM`
@@ -69,14 +72,11 @@ const underStack = (readings: readonly StretchReading[]): boolean => readings.ev
  * the cutter leaves would show its cut face above the storey over it (BSA.F132, `Seed11Fuzz10`). Every stretch of
  * each outline is read between the places the roof changes plane, so no peak between two read points is missed
  * (BSA.D388). An island too thin to inset has no cutter outline, so it is no cut island: it stays out of the result, and so
- * out of the cut and the rim tagging (BSA.D404). `PlanIsland.island` indexes the wall outline's islands, and `storey` is n + 1.
+ * out of the cut (BSA.D404).
  */
 export function cutIslandsOver(wasm: Wasm, plan: StoreyPlan, above: StackAbove): PlanIsland[] {
-  const over = above.plans[0];
-  if (!over) return [];
   const lines = roofLines(plan, above);
-  return over.comps.flatMap((comp, island): PlanIsland[] => {
-    const planIsland: PlanIsland = {storey: plan.storey + 1, island, loops: compLoops(comp)};
+  return islandsOver(plan, above).flatMap((planIsland): PlanIsland[] => {
     const outline = readLoops(plan, above, lines, planIsland.loops);
     if (outline.length === 0 || !underStack(outline)) return [];
     const cutter = cutterLoops(wasm, planIsland);

@@ -45,6 +45,11 @@ export interface StoreyPlan {
    * parts. None until `withCutsAndEnds` decides them.
    */
   cuts: PlanIsland[];
+  /**
+   * Every island of storey n + 1's plan, cut or not (`islandsOver`): the walls that can stand flush on this storey's gable planes
+   * (`coveredZones`, BSA.D416). None until `withCutsAndEnds` decides them.
+   */
+  upper: PlanIsland[];
 }
 
 export type PartKind = 'wallPrism' | 'hip' | 'gable';
@@ -81,7 +86,7 @@ export function planBuilding(label: string, storey: number, floor: number, plate
   } catch (e) {
     throw relabelled(`${label} storey ${storey}`, e);
   }
-  return {label, storey, floor, plate, building, wallBuilding, roof, drops: keptDrops(building), cuts: []};
+  return {label, storey, floor, plate, building, wallBuilding, roof, drops: keptDrops(building), cuts: [], upper: []};
 }
 
 /**
@@ -372,13 +377,14 @@ const vertexOf = (P: number[], i: number): Vec3 => [P[3 * i], P[3 * i + 1], P[3 
 export const axisAlong = (n: Vec3): AlongAxis => (Math.abs(n[0]) > 0.5 ? 1 : 0);
 
 /**
- * The stretches of the vertical plane `plane`, measured along axis `along`, over which a wall of a storey that cuts `plan` stands
- * on it, facing the way the plane does (covered-storey roofs decision 23), one Internal zone per such wall, over that wall's span along
- * the plane's line: a hole's wall faces into the hole, and matches the plane that faces that way. The rim a cut leaves in a piece has
- * its face there, and the storey above's wall covers it: the face is Internal, so it never contests the wall's identity.
+ * The stretches of the vertical plane `plane`, measured along axis `along`, over which a wall of storey n + 1's plan (`plan.upper`, an
+ * island that cuts or not) stands on it, facing the way the plane does (covered-storey roofs decision 23, BSA.D416), one Internal zone
+ * per such wall, over that wall's span along the plane's line: a hole's wall faces into the hole, and matches the plane that faces that
+ * way. A face of a piece there, the rim a cut leaves or a gable kept under a flush wall, has the storey above's wall over it: the face
+ * is Internal, so it never contests the wall's identity (prediction 54).
  */
 export function coveredZones(plan: StoreyPlan, plane: Plane3, along: AlongAxis): GableZone[] {
-  return plan.cuts.flatMap(island => island.loops.flatMap(loop => loop.flatMap((a, i) => {
+  return plan.upper.flatMap(island => island.loops.flatMap(loop => loop.flatMap((a, i) => {
     const b = loop[(i + 1) % loop.length];
     const dir = norm(sub(b, a));
     const n: Vec3 = [dir.y, -dir.x, 0];
@@ -394,7 +400,7 @@ export function coveredZones(plan: StoreyPlan, plane: Plane3, along: AlongAxis):
  * - A Roof plane for each piece plane.
  * - Every vertical plane its faces can stand on: each island wall line, both band ends and the far side. A face on
  *   one is Cheek with the piece's wall, except within a zone, where it is Gable, or Internal in a covered zone. The zones, first match winning, are:
- *   - first, the covered zones (`coveredZones`): over the span of each wall of a cut island standing on the plane and facing the way
+ *   - first, the covered zones (`coveredZones`): over the span of each wall of an island of the storey above standing on the plane and facing the way
  *     it does, the face is Internal, and this zone wins over every one below;
  *   - then the own-wall zone of every piece of the island whose promoted line the plane is, over that piece's whole band,
  *     this piece first and then the storey's pieces in order (journal decision 82: one face, one identity, whichever

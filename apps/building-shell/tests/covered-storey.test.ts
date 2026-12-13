@@ -721,6 +721,13 @@ describe('decisions 17 to 19: where a wedge ends', () => {
       expect(runs[0].hi).toBe(340);
     });
 
+    it('halves an interval whose kink lies in its outer quarter, where the quarter points and the middle read one line (BSA.D416)', () => {
+      const runs = insideWithin(past, 300, 400);
+      expect(runs).toHaveLength(1);
+      expect(runs[0].lo).toBeCloseTo(320, 6);
+      expect(runs[0].hi).toBe(400);
+    });
+
     it('reads an interval no wider than a micron once, at its middle', () => {
       expect(insideWithin(past, 330, 330 + 5e-7)).toEqual([{lo: 330, hi: 330 + 5e-7}]);
       expect(insideWithin(past, 100, 100 + 5e-7)).toEqual([]);
@@ -753,8 +760,8 @@ describe('decision 23: the cutter', () => {
     for (const loop of loops) expect(polyArea(loop)).toBeCloseTo(48 ** 2, 3);
   });
 
-  describe('the zones a cut island\'s walls cover on a gable piece\'s planes (`coveredZones`)', () => {
-    const cutBy = (...islands: Pt[][][]): StoreyPlan => ({...plan, cuts: islands.map((loops, island): PlanIsland => ({storey: 1, island, loops}))});
+  describe('the zones an upper island\'s walls cover on a gable piece\'s planes (`coveredZones`, BSA.D416)', () => {
+    const cutBy = (...islands: Pt[][][]): StoreyPlan => ({...plan, upper: islands.map((loops, island): PlanIsland => ({storey: 1, island, loops}))});
     const wall = (lo: number, hi: number) => [{wall: -1, lo, hi, internal: true}];
 
     it('is Internal over the span of the wall the plane carries, and only there, measured along the plane\'s line', () => {
@@ -776,7 +783,7 @@ describe('decision 23: the cutter', () => {
       expect(coveredZones(island, {n: [0, 1, 0], d: 600}, 0)).toEqual(wall(0, 1000));
     });
 
-    it('lists the walls of every cut island on the plane, and none where nothing cuts', () => {
+    it('lists the walls of every upper island on the plane, and none where no storey stands above', () => {
       const two = cutBy([square(100, 100, 400, 300)], [square(600, 100, 900, 300)]);
       expect(coveredZones(two, {n: [0, -1, 0], d: -100}, 0)).toEqual([...wall(100, 400), ...wall(600, 900)]);
       expect(coveredZones(plan, {n: [0, -1, 0], d: -100}, 0)).toEqual([]);
@@ -829,6 +836,21 @@ describe('test 44: the long block', () => {
     expect(top(1000)).toBeCloseTo(800, 1);
     expect(top(1050)).toBeCloseTo(750, 1);
     expect(top(1100)).toBeCloseTo(750, 1);
+  });
+});
+
+describe('BSA.D416: a gable kept under the flush wall of an island that cuts nothing', () => {
+  /** Storey 0 `[0, 0, 2000, 1000]` at 45 with a gable run over x 600 to 1000 on its S side; storey 1's tower, flush on y = 0, stands over x 700 to 900. The ridge, 750, is above the stack, 500, so the tower cuts nothing. */
+  const tower = shellFixture('FlushTowerOverGable', [
+    ring([0, 0, 2000, 1000], 0, 1, 45, {S: {form: 'hip', runs: [{from: 600, to: 1000, form: 'gable', deg: 45}]}}),
+    ring([700, 0, 900, 800], 1, 1, 45),
+  ]);
+
+  it('is read as an upper island though it cuts nothing, so the gable face under its wall never contests the wall (prediction 54)', async () => {
+    const b = await build(tower);
+    expect(b.union.plans[0].cuts).toEqual([]);
+    expect(b.union.plans[0].upper.map(c => [c.storey, c.island])).toEqual([[1, 0]]);
+    expectCleanBuild(b);
   });
 });
 

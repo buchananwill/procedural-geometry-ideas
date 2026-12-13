@@ -4,13 +4,13 @@ import {beforeAll, describe, expect, it} from 'vitest';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {SHELL_FIXTURES, fixtureByName, storeysOf} from '../src/fixture.ts';
 import {getManifold} from '../src/manifold.ts';
-import type {ShellMesh} from '../src/mesh.ts';
 import {makeRegionModel} from '../src/regions.ts';
-import {RawPart, buildStoreyParts, makePartContext, planStorey} from '../src/storey.ts';
-import {FaceTag, Plane3, addFace, makeShellTags} from '../src/tags.ts';
+import {buildStoreyParts, makePartContext, planStorey} from '../src/storey.ts';
+import {FaceTag, addFace, makeShellTags} from '../src/tags.ts';
 import {
   RETAG_SLACK_CM, ShellUnion, areaByIdentity, prepareRawTri, rawTriHolds, retagPass, taggedArea, triArea, unionRawParts, unionShell,
 } from '../src/union.ts';
+import {FlatPoint, UP, flatMesh, flatPart} from './flat-mesh.ts';
 import {AREA_TOL} from './shell-invariants.ts';
 import {winningRegionViolations} from './winning-regions.ts';
 import {RISE_FRONTS_CM2, UPPER_GABLE_CM2, UPPER_ROOF_CM2, UPPER_WALL_ON_SIDE_CM2, UPPER_WALL_ON_Y0_CM2} from './narrow-upper.ts';
@@ -136,23 +136,7 @@ describe('positive controls (journal decision 73)', () => {
   });
 });
 
-/** A point of the plane z = 0, as x and y. */
-type FlatPoint = readonly [number, number];
-
 describe('the re-tag of an Internal triangle judges the whole triangle (BSA.D404)', () => {
-  const UP: Plane3 = {n: [0, 0, 1], d: 0};
-  /** A raw part of triangles lying on z = 0, wound counter-clockwise, all of one faceID. */
-  const flatPart = (id: number, faceID: number, tris: FlatPoint[][]): RawPart => ({
-    id, name: `flat ${id}`, storey: 0, kind: 'hip',
-    soup: {positions: tris.flat().flatMap(([x, y]) => [x, y, 0]), tris: tris.flat().map((_, i) => i), faceIDs: tris.map(() => faceID)},
-    weld: {welded: 0, collapsed: 0, slivers: 0, splits: 0, maxMoveCm: 0},
-  });
-  const flatMesh = (tris: FlatPoint[][], faceID: number): ShellMesh => ({
-    positions: Float32Array.from(tris.flat().flatMap(([x, y]) => [x, y, 0])),
-    tris: Uint32Array.from(tris.flat().map((_, i) => i)),
-    faceIDs: Uint32Array.from(tris.map(() => faceID)),
-  });
-
   /** An Internal face and a Roof face on one plane, z = 0 facing up. The Roof's raw faces are the square from (0, 0) to (10, 10), as two triangles that share the diagonal. */
   const tags = makeShellTags();
   const internal = addFace(tags, {kind: 'Internal', storey: 0, wall: -1, plane: -1, part: 0}, UP);
@@ -164,7 +148,11 @@ describe('the re-tag of an Internal triangle judges the whole triangle (BSA.D404
   const overTheEdge: FlatPoint[] = [[1, 1], [19, 1], [1, 9]];
   /** On the Roof's plane and under none of its raw faces: a true survivor. */
   const beside: FlatPoint[] = [[20, 20], [25, 20], [20, 25]];
-  const triangles = [acrossDiagonal, overTheEdge, beside];
+  /** Too thin to erode (inradius under `HELD_INSET_CM`), wholly inside the square. */
+  const thinInside: FlatPoint[] = [[1, 5], [9, 5], [1, 5.004]];
+  /** The audit's probe sliver: too thin to erode, its centroid (6.33, 5.001) inside the square, but x 10 to 19 is off it. */
+  const thinOverTheEdge: FlatPoint[] = [[1, 5], [19, 5], [1, 5.004]];
+  const triangles = [acrossDiagonal, overTheEdge, beside, thinInside, thinOverTheEdge];
   const parts = [flatPart(0, internal, triangles), flatPart(1, roof, square)];
   const mesh = flatMesh(triangles, internal);
   const retagged = retagPass('flat', mesh, makeRegionModel(parts, tags));
@@ -180,13 +168,28 @@ describe('the re-tag of an Internal triangle judges the whole triangle (BSA.D404
 
   it('leaves a triangle on a real face\'s plane that no raw face stands under Internal, to be counted as a survivor', () => {
     expect(retagged.triTags[2].kind).toBe('Internal');
-    expect(retagged.triTags.filter(t => t.kind === 'Internal')).toHaveLength(2);
+    expect(retagged.triTags.filter(t => t.kind === 'Internal')).toHaveLength(3);
     expect(retagged.conflicts).toEqual([]);
+  });
+
+  it('gives a sliver too thin to erode a real face\'s tag where that face holds all of it', () => {
+    expect(retagged.triTags[3].kind).toBe('Roof');
+  });
+
+  it('leaves a sliver too thin to erode Internal where part of it is off every raw face, though the face holds its centroid', () => {
+    expect(retagged.triTags[4].kind).toBe('Internal');
   });
 
   it('has the region invariant accept that re-tag, and refuse a triangle relabelled though no face holds all of it', () => {
     expect(winningRegionViolations({...source, triTags: retagged.triTags})).toEqual([]);
     const wrong = retagged.triTags.map((tag, t) => (t === 1 ? tags.table[roof] : tag));
+    const found = winningRegionViolations({...source, triTags: wrong});
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('though no identity\'s raw faces hold all of it');
+  });
+
+  it('has the region invariant refuse a sliver too thin to erode relabelled though part of it is off every raw face', () => {
+    const wrong = retagged.triTags.map((tag, t) => (t === 4 ? tags.table[roof] : tag));
     const found = winningRegionViolations({...source, triTags: wrong});
     expect(found).toHaveLength(1);
     expect(found[0]).toContain('though no identity\'s raw faces hold all of it');

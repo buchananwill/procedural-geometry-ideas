@@ -8,6 +8,7 @@ import type {Vec3} from '../src/tags.ts';
 import {CLEAN_TOLERANCE_CM} from '../src/clean.ts';
 import {UnionFind, makeUnionFind, nextHalf, triOf} from '../src/halfedge.ts';
 import {Segment, add3, dist3, dot3, lineDistance, nearestOnSegments, nearestOnTriangle, scale3, segmentDistance, sub3} from '../src/vec3.ts';
+import {fanOrderViolations} from './fan-order.ts';
 import {foldViolations} from './roof-coverage.ts';
 import {winningRegionViolations} from './winning-regions.ts';
 
@@ -307,7 +308,8 @@ export function roofUndersideLines(b: Pick<ShellBuild, 'shell'>): string[] {
  * - each face's loops and area accounted for (C5); every output triangle on its tag's plane and wholly in its winning
  *   region (WP3.5's `winningRegionViolations`); no storey's Roof folded (BSA.D412's `foldViolations`); no Unclassified Edge, and no ShellEdge joining two faces of one
  *   identity (C3);
- * - vertices are distinct grid points, and every vertex names only real faces.
+ * - vertices are distinct grid points, every vertex names only real faces, and lists them counter-clockwise seen from outside (decision 39's
+ *   `fanOrderViolations`).
  */
 export function invariantViolations(b: ShellBuild, want: ShellExpectation): string[] {
   const out: string[] = [];
@@ -339,9 +341,11 @@ export function invariantViolations(b: ShellBuild, want: ShellExpectation): stri
   }
   const keys = new Set(shell.vertices.map(v => v.p.join(',')));
   if (keys.size !== shell.vertices.length) out.push('two vertices share a position');
+  let namesRealFaces = true;
   for (const v of shell.vertices) {
     if (snapPoint(v.p).join(',') !== v.p.join(',')) out.push(`vertex ${v.id} is off the grid`);
-    if (v.faces.some(f => !Number.isInteger(f) || f < 0 || f >= shell.faces.length)) out.push(`vertex ${v.id} names faces ${v.faces}`);
+    if (v.faces.some(f => !Number.isInteger(f) || f < 0 || f >= shell.faces.length)) { namesRealFaces = false; out.push(`vertex ${v.id} names faces ${v.faces}`); }
   }
+  if (namesRealFaces) out.push(...fanOrderViolations(b));
   return out;
 }

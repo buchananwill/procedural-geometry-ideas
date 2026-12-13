@@ -6,7 +6,7 @@
 // section is read against changes. So the depths at which the wedge stands out are found as a union of intervals, never by sampling.
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {decideByStorey, stackOf, storeysOver} from './cover.ts';
-import {cutIslandsOver} from './cut.ts';
+import {cutIslandsOver, islandsOver} from './cut.ts';
 import type {Wasm} from './manifold.ts';
 import {Interval, runsOf} from './numbers.ts';
 import {pieceFar} from './rise.ts';
@@ -30,7 +30,7 @@ const INSIDE_GAP_CM = -SHELL_TOLERANCE_CM;
 /** A gap that changes by less than this per cm of depth is level. */
 const LEVEL_SLOPE = 1e-12;
 
-/** The most a gap may differ from the straight line through two readings of it at a third depth between them. */
+/** The most a gap may differ from the straight line through two readings of it at another depth of the interval. */
 const LINEAR_SLACK_CM = 1e-6;
 
 /** The depths at which a gap, the line through `v1` at depth `d1` and `v2` at `d2`, is inside (`INSIDE_GAP_CM`): a half-line, every depth or none. */
@@ -44,9 +44,20 @@ function insideRoot(v1: number, v2: number, d1: number, d2: number): Interval {
 /** The depths two runs share. */
 const common = (p: Interval, q: Interval): Interval => ({lo: Math.max(p.lo, q.lo), hi: Math.min(p.hi, q.hi)});
 
-/** The straight line a set of readings lies on between two depths, whether the reading at a third depth between them is on it too. */
-const linearBetween = (g1: readonly number[], g2: readonly number[], gm: readonly number[]): boolean =>
-  g1.length === g2.length && g1.length === gm.length && gm.every((v, k) => Math.abs(v - (g1[k] + g2[k]) / 2) <= LINEAR_SLACK_CM);
+/**
+ * Where, as fractions of an interval, the net reads the gaps besides the two quarter points the line is made of (BSA.D416): the middle
+ * of each quarter and the middle, so a kink in any quarter of the interval shows.
+ */
+const NET_FRACTIONS = [1 / 8, 3 / 8, 1 / 2, 5 / 8, 7 / 8];
+
+/** Whether the gaps read at the net's depths over (`a`, `a + width`) lie on the straight lines through `g1` at a quarter and `g2` at three quarters of the way across. */
+function linearAcross(host: WedgeHost, a: number, width: number, g1: readonly number[], g2: readonly number[]): boolean {
+  return NET_FRACTIONS.every(q => {
+    const gaps = endGaps(host, a + q * width);
+    return g1.length === g2.length && g1.length === gaps.length
+      && gaps.every((v, k) => Math.abs(v - (g1[k] + (g2[k] - g1[k]) * (2 * q - 0.5))) <= LINEAR_SLACK_CM);
+  });
+}
 
 /** Where every gap of two readings, `g1` at `d1` and `g2` at `d2`, is inside (`INSIDE_GAP_CM`) as straight lines of the depth, within (`a`, `b`). */
 function insideBetween(g1: readonly number[], g2: readonly number[], d1: number, d2: number, a: number, b: number): Interval[] {
@@ -68,7 +79,7 @@ export function insideWithin(host: WedgeHost, a: number, b: number): Interval[] 
   if (width <= MIN_SPAN_CM) return endGaps(host, mid).every(g => g <= INSIDE_GAP_CM) ? [{lo: a, hi: b}] : [];
   const d1 = a + width / 4, d2 = a + (3 * width) / 4;
   const g1 = endGaps(host, d1), g2 = endGaps(host, d2);
-  if (linearBetween(g1, g2, endGaps(host, mid))) return insideBetween(g1, g2, d1, d2, a, b);
+  if (linearAcross(host, a, width, g1, g2)) return insideBetween(g1, g2, d1, d2, a, b);
   return joined([...insideWithin(host, a, mid), ...insideWithin(host, mid, b)]);
 }
 
@@ -124,10 +135,11 @@ function withEnds(plan: StoreyPlan, above: readonly StoreyPlan[]): StoreyPlan {
 
 /**
  * Decision 36: every plan with its cuts and its wedges' ends, from the top storey down, so every host and stack a storey
- * reads is final: each storey's cuts are read from its roof as solved (`cutIslandsOver`, over the unbroken stack of storeys
+ * reads is final: each storey's upper islands are noted, and its cuts are read from its roof as solved (`cutIslandsOver`, over the unbroken stack of storeys
  * above it), then its wedges are ended against every storey over it, cut and ended.
  */
 export const withCutsAndEnds = (wasm: Wasm, plans: readonly StoreyPlan[]): StoreyPlan[] => decideByStorey(plans, 'down', (plan, decided) => {
-  const cut: StoreyPlan = {...plan, cuts: cutIslandsOver(wasm, plan, stackOf(plan, storeysOver(plan, decided)))};
+  const stack = stackOf(plan, storeysOver(plan, decided));
+  const cut: StoreyPlan = {...plan, cuts: cutIslandsOver(wasm, plan, stack), upper: islandsOver(plan, stack)};
   return withEnds(cut, [...decided].reverse());
 });

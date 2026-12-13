@@ -8,6 +8,7 @@ import {fixtureByName} from '../src/fixture.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import type {FaceTag, Vec3} from '../src/tags.ts';
 import {insideEdges} from '../src/vertices.ts';
+import {fanOrderViolations} from './fan-order.ts';
 import {HIP_TOUCH_OFF, UPPER_U_EDGE_CONTACT, flushOverReflexFixture} from './robustness-fixtures.ts';
 import {facesWhere, is, near, vertexNear} from './shell-queries.ts';
 import {memoBuilds} from './test-builds.ts';
@@ -101,5 +102,37 @@ describe('C1: an upper wall flush over a lower reflex corner pinches one vertex 
     expect(v[0].faces).toEqual([...first, ...second]);
     // Faces 4 and 5 are storey 0's walls and 17 storey 1's underside; 10 and 12 are storey 0's roof faces and 16 storey 1's wall.
     expect(v[0].faces).toEqual([4, 5, 17, 10, 16, 12]);
+  });
+});
+
+describe('decision 39 as an invariant (BSA.D416): each vertex lists its faces counter-clockwise seen from outside', () => {
+  /** `b` with vertex `id`'s faces replaced. */
+  const listing = (b: ShellBuild, id: number, faces: number[]): Pick<ShellBuild, 'shell'> =>
+    ({shell: {...b.shell, vertices: b.shell.vertices.map(v => (v.id === id ? {...v, faces} : v))}});
+  const BUILDS: [string, () => Promise<ShellBuild>][] = [
+    ...ROSTER.map((name): [string, () => Promise<ShellBuild>] => [name, () => build(fixtureByName(name))]),
+    ['HipTouchOff (F3, a face twice)', () => build(HIP_TOUCH_OFF)],
+    ['UpperUJoinedByEdgeContact (F5, across sheets)', () => build(UPPER_U_EDGE_CONTACT)],
+    ['FlushOverReflex300 (C1, two sheets)', () => build({...flushOverReflexFixture(300), name: 'FlushOverReflex300'})],
+  ];
+
+  it.each(BUILDS)('%s: every vertex is in order', async (_, make) => {
+    expect(fanOrderViolations(await make())).toEqual([]);
+  });
+
+  it('accepts a fan from any rotation, and refuses it reversed or with two of its faces swapped', async () => {
+    const b = await build(HIP_TOUCH_OFF);
+    const x = vertexNear(b, [70, 70, HIP_TOUCH_OFF.storeyHeight + 70]);
+    expect(x.faces).toEqual([5, 6, 5, 11, 9]);
+    expect(fanOrderViolations(listing(b, x.id, [11, 9, 5, 6, 5]))).toEqual([]);
+    expect(fanOrderViolations(listing(b, x.id, [9, 11, 5, 6, 5]))).toEqual([`vertex ${x.id} lists faces 9,11,5,6,5 out of counter-clockwise order`]);
+    expect(fanOrderViolations(listing(b, x.id, [5, 6, 5, 9, 11]))).toHaveLength(1);
+  });
+
+  it('refuses a swapped pair at every vertex of the Courtyard that lists four faces or more in one sheet', async () => {
+    const b = await build(fixtureByName('Courtyard'));
+    const fans = b.shell.vertices.filter(v => v.faces.length >= 4 && new Set(v.faces).size === v.faces.length);
+    expect(fans.length).toBeGreaterThan(0);
+    for (const v of fans) expect(fanOrderViolations(listing(b, v.id, [v.faces[1], v.faces[0], ...v.faces.slice(2)])), `vertex ${v.id}`).toHaveLength(1);
   });
 });
