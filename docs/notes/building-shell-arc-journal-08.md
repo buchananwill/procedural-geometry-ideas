@@ -245,6 +245,9 @@ session 3's own.
 5. **Before any heavy CPU work (a test sweep, a golden re-export, a dev build), message the MCF session ("Cell Net vs
    octree proximity")**: it runs timed Unreal benches on this machine and asked on 2026-12-12 to be warned while one
    runs.
+6. **The MCF session "Cell Net vs octree proximity" closed for a fresh context on 2026-12-13.** Its successor keeps the
+   hold/clear protocol in its journal and messages this arc before any bench. Warnings before heavy CPU work go to
+   whichever session `ListAgents` shows leading MCF; a successor may carry another name.
 
 ## Decisions
 
@@ -382,6 +385,43 @@ session 3's own.
   - **The wall-top cap waits on the user** (BSA.F132: no inside rule replaces it for a rise taller than the storey it
     passes through). The revision leaves it deleted, and its two tests stay red, until the user rules.
   - Golden re-export and the catalogue rebuild (BSA.D389, BSA.D393) follow verification, as before.
+- **398. The user, 2026-12-13: The Cell removal comes forward: it is its own unit, run on this branch after U2 lands
+  green and before U3, and not after the merge as BSA.D381 placed it.**
+  - U2 lands first, with its goldens re-exported and attributed (BSA.D389), so no golden change of U2's is confused with
+    the removal. The removal then has its own golden re-export, attributed wholly to it.
+  - The shell drops its Cells; marking them non-normative is no longer the choice. What else goes with them
+    (`face.sources`, `partialCells`, the Cell-laying throws, the Cell conventions in the report, the viewer's Cell
+    views) is for the unit's own spec.
+  - Before it changes the document, MCF is messaged (BSA.D379), since `face.sources` is face provenance read from the
+    Cells and MCF owns everything downstream of the Cell cut.
+  - U3 and U4 then never build Cells.
+- **399. The Cell removal's spec is dispatched to an Opus spec writer now, beside U2's revision 3, as
+  `docs/notes/building-shell-cell-removal-decisions.md` (draft).** It writes only that file, so it does not collide with
+  the reviser. The spec is put to the user before any code, and MCF is asked before face provenance changes (BSA.D379,
+  BSA.D398).
+- **400. The wall-top cap is restored: spec decision 20, which deleted it, is struck, and prediction 56 with it.** The
+  user left the call to the lead on 2026-12-13, asking for the reasoning on record so it can be re-opened.
+  - **Why:** decision 20 deleted the cap on the premise that the cut and the wedge ends replace it (BSA.D376), and
+    BSA.F132 measured that premise false for a rise taller than the storey it passes through. `SetBackCappedRise` breaks
+    through the set-back storey's roof by 149.7 cm under every inside rule: it is buried only about 75 cm past that
+    storey's wall, and decision 22's all-or-nothing cut does not apply at the island. With the cap both its test and
+    `SplitCourt8`'s twin pass. A visible breakthrough is the defect this spec was written to remove; a flat top at the
+    upper storey's plate is the pre-U2 state, known and labelled.
+  - **Declined:** keeping the cap deleted, since it accepts a 150 cm breakthrough as a red test. Also a cap applied only
+    where neither the cut nor the ending holds a rise, which would keep prediction 56 elsewhere but is unmeasured and
+    more machinery. It is the refinement to try first if this is re-opened.
+  - **What changes back:** `wallTopCap` returns to `RISE_CAPS` and `RISE_CAP_NAMES` as before U2; decisions 17 and 22 to
+    25 stand beside it. Under the clearance rule a rise the cap binds is no longer ended by the storey above, so the
+    cap, not the ending, sets its top there.
+  - **Re-open if:** U4's measurement finds the cap's flat top visible on a fixture where the ending alone would sink the
+    rise cleanly; or a fixture's breakthrough survives the cap (`Fuzz54` does, predating U2); or the selective cap is
+    built and measured, and shows no breakthrough on the roster.
+- **401. The user, 2026-12-13: The lead has the steer for the rest of the arc** (the user, signing off on 2026-12-13):
+  the lead rules every design question and records its reasoning, so evidence can re-open it.
+  - This covers approving the Cell removal's spec (BSA.D399), which BSA.D399 had put to the user, and U3, U4 and the
+    Opus audit.
+  - It does not cover merging into `main` or pushing, which stay the user's (`arc-lead`: the merge needs the full suite
+    green and the user's agreement).
 
 ## Findings
 

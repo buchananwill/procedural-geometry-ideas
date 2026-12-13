@@ -126,6 +126,8 @@ export interface StoreyPlan {
 export const RISE_CAP_NAMES = ['maxHeight', 'floor'] as const;  // was: ['maxHeight', 'floor', 'wallTop']
 ```
 
+STRUCK 2026-12-13 (BSA.D400): `rise.ts` is unchanged; `RISE_CAP_NAMES` keeps `'wallTop'` (decision 20 struck).
+
 **`apps/building-shell/src/shell.ts`** (changed).
 
 ```ts
@@ -213,7 +215,10 @@ export interface ShellReport {
     ending almost every wedge a hair short of a coplanar run). A grazing or coplanar run is no burial, so such a wedge
     runs on hidden. A wedge buried at a step ends `SHELL_TOLERANCE_CM` past its burial depth, so its end face lies
     inside the host.
-20. **The wall-top cap is deleted** (`wallTopCap`, BSA.D204, F72). The floor cap and the `maxHeight` cap stay.
+20. ~~**The wall-top cap is deleted** (`wallTopCap`, BSA.D204, F72). The floor cap and the `maxHeight` cap stay.~~
+    STRUCK 2026-12-13 (BSA.D400): the cut and the wedge ends do not replace the cap for a rise taller than the storey
+    it passes through (BSA.F132, `SetBackCappedRise` breaks through by 149.7 cm), so the cap stays, with the floor and
+    `maxHeight` caps.
 
 **The cutter**
 
@@ -359,8 +364,9 @@ export interface ShellReport {
     wall of a stacked gabled Ring carries more than one Gable identity.
 55. **Changed: no output face from storey n's roof parts lies inside an island that cuts storey n**, deeper than
     `CUTTER_INSET_CM` from its outline.
-56. **Changed: no horizontal Roof face of storey n stands at storey n + 1's plate.** That flat top was the wall-top
-    cap's signature; each rise it capped now sinks into storey n + 1 or rides over its roof.
+56. ~~**Changed: no horizontal Roof face of storey n stands at storey n + 1's plate.** That flat top was the wall-top
+    cap's signature; each rise it capped now sinks into storey n + 1 or rides over its roof.~~ STRUCK 2026-12-13
+    (BSA.D400), with decision 20: the cap stays, so its flat top may stand where it binds.
 57. **Changed: no horizontal output edge joins a Roof face of storey n, falling toward the wall, to a Wall face of a
     storey above n.** The exception is a junction whose bounds allow no positive cricket pitch, each named per
     fixture.

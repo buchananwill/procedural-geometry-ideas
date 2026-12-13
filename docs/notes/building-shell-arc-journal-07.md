@@ -394,6 +394,8 @@ session 3's own.
   this arc merges** (the user, 2026-12-12: "Yes, but that will be a follow up WU unless it's very cheap to do here"). It
   is not cheap here: every golden file, the viewer, `cells.ts` and its tests change. MCF's C++ stops reading Cells
   either way (BSA.D379).
+  - **AMENDED by the user, 2026-12-13:** The user, 2026-12-13: the Cells are dropped, not marked non-normative, in their
+    own unit between U2 and U3 on this branch, not after the merge (BSA.D398).
 - **382. U1's classification is ruled: conflict sets are facts, BridgeOverBlock's changes are facts, and the tucks are
   regressions to diagnose before any fix.**
   - The nine conflict pins re-measured in place are upheld: a Wall-over-Gable conflict is the re-tag's correct answer
