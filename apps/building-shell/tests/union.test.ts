@@ -152,7 +152,9 @@ describe('the re-tag of an Internal triangle judges the whole triangle (BSA.D404
   const thinInside: FlatPoint[] = [[1, 5], [9, 5], [1, 5.004]];
   /** The audit's probe sliver: too thin to erode, its centroid (6.33, 5.001) inside the square, but x 10 to 19 is off it. */
   const thinOverTheEdge: FlatPoint[] = [[1, 5], [19, 5], [1, 5.004]];
-  const triangles = [acrossDiagonal, overTheEdge, beside, thinInside, thinOverTheEdge];
+  /** At the area tolerance (about 6e-11 cm^2, under 1e-9), its bounding box inside the square's slack, but its far corner 1.5e-3 cm past the square's edge x = 10, beyond the re-tag slack: the square holds no part of it by area, and not all its corners. */
+  const hairPastTheEdge: FlatPoint[] = [[10.0005, 1], [10.0015, 1], [10.0005, 1 + 2 ** -23]];
+  const triangles = [acrossDiagonal, overTheEdge, beside, thinInside, thinOverTheEdge, hairPastTheEdge];
   const parts = [flatPart(0, internal, triangles), flatPart(1, roof, square)];
   const mesh = flatMesh(triangles, internal);
   const retagged = retagPass('flat', mesh, makeRegionModel(parts, tags));
@@ -168,7 +170,7 @@ describe('the re-tag of an Internal triangle judges the whole triangle (BSA.D404
 
   it('leaves a triangle on a real face\'s plane that no raw face stands under Internal, to be counted as a survivor', () => {
     expect(retagged.triTags[2].kind).toBe('Internal');
-    expect(retagged.triTags.filter(t => t.kind === 'Internal')).toHaveLength(3);
+    expect(retagged.triTags.filter(t => t.kind === 'Internal')).toHaveLength(4);
     expect(retagged.conflicts).toEqual([]);
   });
 
@@ -178,6 +180,10 @@ describe('the re-tag of an Internal triangle judges the whole triangle (BSA.D404
 
   it('leaves a sliver too thin to erode Internal where part of it is off every raw face, though the face holds its centroid', () => {
     expect(retagged.triTags[4].kind).toBe('Internal');
+  });
+
+  it('leaves a triangle at the area tolerance Internal where a corner lies off every raw face, though its bounding box stands under one (BSA.D417)', () => {
+    expect(retagged.triTags[5].kind).toBe('Internal');
   });
 
   it('has the region invariant accept that re-tag, and refuse a triangle relabelled though no face holds all of it', () => {
@@ -190,6 +196,13 @@ describe('the re-tag of an Internal triangle judges the whole triangle (BSA.D404
 
   it('has the region invariant refuse a sliver too thin to erode relabelled though part of it is off every raw face', () => {
     const wrong = retagged.triTags.map((tag, t) => (t === 4 ? tags.table[roof] : tag));
+    const found = winningRegionViolations({...source, triTags: wrong});
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('though no identity\'s raw faces hold all of it');
+  });
+
+  it('has the region invariant refuse a triangle at the area tolerance relabelled though a corner is off every raw face (BSA.D417)', () => {
+    const wrong = retagged.triTags.map((tag, t) => (t === 5 ? tags.table[roof] : tag));
     const found = winningRegionViolations({...source, triTags: wrong});
     expect(found).toHaveLength(1);
     expect(found[0]).toContain('though no identity\'s raw faces hold all of it');

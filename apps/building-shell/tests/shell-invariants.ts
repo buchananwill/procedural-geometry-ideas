@@ -308,8 +308,8 @@ export function roofUndersideLines(b: Pick<ShellBuild, 'shell'>): string[] {
  * - each face's loops and area accounted for (C5); every output triangle on its tag's plane and wholly in its winning
  *   region (WP3.5's `winningRegionViolations`); no storey's Roof folded (BSA.D412's `foldViolations`); no Unclassified Edge, and no ShellEdge joining two faces of one
  *   identity (C3);
- * - vertices are distinct grid points, every vertex names only real faces, and lists them counter-clockwise seen from outside (decision 39's
- *   `fanOrderViolations`).
+ * - vertices are distinct grid points, every vertex names only real faces, and lists them as decisions 38 to 40 order them: sheets by lowest face id, each
+ *   counter-clockwise seen from outside at its least rotation (`fanOrderViolations`).
  */
 export function invariantViolations(b: ShellBuild, want: ShellExpectation): string[] {
   const out: string[] = [];

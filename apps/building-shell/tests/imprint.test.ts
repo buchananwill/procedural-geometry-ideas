@@ -115,7 +115,7 @@ describe('the imprint cuts an output triangle that straddles a winner boundary (
   const squareOver = (x0: number): FlatPoint[][] => [[[x0, 0], [x0 + 10, 0], [x0 + 10, 10]], [[x0, 0], [x0 + 10, 10], [x0, 10]]];
   const parts = [flatPart(0, roof, squareOver(0)), flatPart(1, wall, squareOver(10))];
   const model = makeRegionModel(parts, tags);
-  /** Corners (2, 1), (18, 1), (2, 9): 64 cm², of which 16 lie over the Wall's square, right of x = 10. */
+  /** Corners (2, 1), (18, 1), (2, 9): 64 cm^2, of which 16 lie over the Wall's square, right of x = 10. */
   const straddling: FlatPoint[][] = [[[2, 1], [18, 1], [2, 9]]];
   const mesh = flatMesh(straddling, roof);
   const source = (m: typeof mesh, triTags: ReturnType<typeof retagPass>['triTags']) => ({label: 'straddle', mesh: m, tags, parts, triTags});

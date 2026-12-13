@@ -46,11 +46,12 @@ const common = (p: Interval, q: Interval): Interval => ({lo: Math.max(p.lo, q.lo
 
 /**
  * Where, as fractions of an interval, the net reads the gaps besides the two quarter points the line is made of (BSA.D416): the middle
- * of each quarter and the middle, so a kink in any quarter of the interval shows.
+ * of each quarter and the middle. A net: it shows a kink only where it reads, so a kink in an outer eighth passes it (BSA.D417); the
+ * proof that the gaps are linear is the event set.
  */
 const NET_FRACTIONS = [1 / 8, 3 / 8, 1 / 2, 5 / 8, 7 / 8];
 
-/** Whether the gaps read at the net's depths over (`a`, `a + width`) lie on the straight lines through `g1` at a quarter and `g2` at three quarters of the way across. */
+/** Whether the gaps read at the net's depths over (`a`, `a + width`), and only there, lie on the straight lines through `g1` at a quarter and `g2` at three quarters of the way across. */
 function linearAcross(host: WedgeHost, a: number, width: number, g1: readonly number[], g2: readonly number[]): boolean {
   return NET_FRACTIONS.every(q => {
     const gaps = endGaps(host, a + q * width);

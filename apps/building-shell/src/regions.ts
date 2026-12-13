@@ -80,7 +80,8 @@ export interface RegionModel {
    * The identities whose raw triangles hold every part of the triangle `corners`, projected onto faceID `f`'s plane, strongest
    * first: the triangle, eroded by `HELD_INSET_CM`, less their raw triangles leaves no area. An identity that holds only part
    * of it is no holder. One tag each, the lowest peer's whose raw triangles stand under the triangle. A triangle too thin to
-   * erode is read uneroded, within the area tolerance, so a sliver is held only where every part of it is.
+   * erode is read uneroded, within the area tolerance, so a sliver is held only where every part of it is. One at or under the
+   * area tolerance is held only by an identity with one raw triangle containing all three of its corners (BSA.D417).
    */
   holdersOfTriangle(f: number, corners: readonly Vec3[]): FaceTag[];
 }
@@ -142,10 +143,16 @@ export function makeRegionModel(parts: RawPart[], tags: ShellTags): RegionModel 
       const k = identityKey(table[g], planes[f], clusters);
       byIdentity.set(k, [...byIdentity.get(k) ?? [], g]);
     }
+    // At or under the area tolerance every uncovered area passes, so such a triangle is held only where one raw triangle contains all three of its corners.
+    const thin = area2(read) <= eps;
+    const containsCorners = (r: RawTri): boolean => corners.every(c => rawTriHolds(r, ontoPlane(c, planes[f])));
     const held: FaceTag[] = [];
     for (const faces of byIdentity.values()) {
-      const near = faces.map(g => ({g, tris: raw[g].filter(standsUnder).map((r): Convex => ccw(r.edges.map(e => to2(e.o))))})).filter(x => x.tris.length > 0);
-      if (near.length && uncoveredArea([read], near.flatMap(x => x.tris)) <= eps) held.push(table[near[0].g]);
+      const near = faces.map(g => ({g, raws: raw[g].filter(standsUnder)})).filter(x => x.raws.length > 0);
+      const holder = thin
+        ? near.find(x => x.raws.some(containsCorners))
+        : near.length && uncoveredArea([read], near.flatMap(x => x.raws.map((r): Convex => ccw(r.edges.map(e => to2(e.o)))))) <= eps ? near[0] : undefined;
+      if (holder) held.push(table[holder.g]);
     }
     return held.sort(retagCompare);
   };

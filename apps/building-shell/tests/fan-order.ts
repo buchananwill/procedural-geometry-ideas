@@ -1,5 +1,6 @@
-// Cell removal decision 39 (BSA.D416): a ShellVertex lists its faces counter-clockwise seen from outside, sheet by sheet. This reads the
-// order off the faces' own loops, never the manifold's triangle fans that wrote it (`edges.ts`'s `vertexFans`).
+// Cell removal decisions 38 to 40 (BSA.D416, BSA.D417): a ShellVertex lists its faces sheet by sheet, the sheets in order of their lowest face id,
+// each sheet counter-clockwise seen from outside at its least rotation. This reads the order off the faces' own loops, never the manifold's
+// triangle fans that wrote it (`edges.ts`'s `vertexFans`).
 //
 // A face's loop runs counter-clockwise about its outward normal, so at a vertex the face fills the wedge from the ray to its loop's next
 // point round to the ray to its previous point. The next face of a counter-clockwise fan starts where this one ends: its next-point ray
@@ -7,7 +8,7 @@
 // F5) are one too, each going on to the other.
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import type {ShellFace} from '../src/faces.ts';
-import type {ShellBuild} from '../src/shell.ts';
+import type {ShellVertex} from '../src/vertices.ts';
 import type {Vec3} from '../src/tags.ts';
 import {dist3, dot3, lineDistance, segmentDistance, sub3} from '../src/vec3.ts';
 
@@ -22,7 +23,7 @@ const SAME_POINT_CM = 2 / 1024;
  * within it of the side's line (a T-point, journal decision 96, F1), where the face's boundary passes straight through. Another vertex
  * within tolerance of `p` is its own vertex, and a loop side that short is a short ray.
  */
-export function cornersAt(face: ShellFace, p: Vec3): FaceCorner[] {
+export function cornersAt(face: Pick<ShellFace, 'loops'>, p: Vec3): FaceCorner[] {
   const corners: FaceCorner[] = [];
   for (const loop of face.loops) {
     loop.forEach((a, i) => {
@@ -46,32 +47,51 @@ function sameRay(a: Vec3, b: Vec3): boolean {
 const continues = (previous: FaceCorner, corner: FaceCorner): boolean => sameRay(previous.back, corner.forward);
 
 /**
- * The last index of the shortest closed fan that starts at `list[start]`: the faces `start` to it, each corner going on from the one
- * before, the last going on to the first. Undefined where none closes. The two faces of a ShellEdge a vertex lies inside close on each other.
+ * Every last index at which a closed fan that starts at `list[start]` ends: the faces `start` to it, each corner going on from the one
+ * before, the last going on to the first. The two faces of a ShellEdge a vertex lies inside close on each other.
  */
-function closedFanEnd(list: readonly number[], start: number, cornersOf: (f: number) => readonly FaceCorner[]): number | undefined {
+function closedFanEnds(list: readonly number[], start: number, cornersOf: (f: number) => readonly FaceCorner[]): number[] {
+  const ends = new Set<number>();
   for (const first of cornersOf(list[start])) {
     let reached = [first];
     for (let i = start + 1; i < list.length && reached.length > 0; i++) {
       reached = cornersOf(list[i]).filter(c => reached.some(p => continues(p, c)));
-      if (reached.some(c => continues(c, first))) return i;
+      if (reached.some(c => continues(c, first))) ends.add(i);
     }
   }
-  return undefined;
+  return [...ends].sort((p, q) => p - q);
 }
 
-/** Whether `list`, the faces a vertex lists, run in sheets, each a closed counter-clockwise fan. */
-function inFanOrder(list: readonly number[], cornersOf: (f: number) => readonly FaceCorner[]): boolean {
-  for (let start = 0; start < list.length;) {
-    const end = closedFanEnd(list, start, cornersOf);
-    if (end === undefined) return false;
-    start = end + 1;
-  }
-  return true;
+/** Every way to cut `list` from `start` into sheets that are each a closed counter-clockwise fan. A face meeting the vertex in two fans can close one early, so the cut is not unique. */
+function cuts(list: readonly number[], start: number, cornersOf: (f: number) => readonly FaceCorner[]): number[][][] {
+  if (start >= list.length) return [[]];
+  return closedFanEnds(list, start, cornersOf).flatMap(end => cuts(list, end + 1, cornersOf).map(rest => [list.slice(start, end + 1), ...rest]));
 }
 
-/** Every vertex whose face list is not in counter-clockwise order, as text; empty when each is. */
-export function fanOrderViolations(b: Pick<ShellBuild, 'shell'>): string[] {
+/** Whether the cyclic list `sheet` is its own least rotation in lexicographic order (decision 39). */
+function atLeastRotation(sheet: readonly number[]): boolean {
+  return sheet.every((_, k) => {
+    const rotated = [...sheet.slice(k), ...sheet.slice(0, k)];
+    const i = rotated.findIndex((x, j) => x !== sheet[j]);
+    return i < 0 || rotated[i] > sheet[i];
+  });
+}
+
+/** Whether `sheets` run in order of their lowest face id (decision 38). */
+const inSheetOrder = (sheets: readonly number[][]): boolean =>
+  sheets.every((sheet, k) => k === 0 || Math.min(...sheets[k - 1]) <= Math.min(...sheet));
+
+/** What is wrong with the faces a vertex lists, or undefined where some cut of them into sheets is in order. */
+function listingFault(list: readonly number[], cornersOf: (f: number) => readonly FaceCorner[]): string | undefined {
+  const all = cuts(list, 0, cornersOf);
+  if (all.length === 0) return 'out of counter-clockwise order';
+  const rotated = all.filter(sheets => sheets.every(atLeastRotation));
+  if (rotated.length === 0) return 'not each sheet at its least rotation';
+  return rotated.some(inSheetOrder) ? undefined : 'not in order of the sheets\' lowest face id';
+}
+
+/** Every vertex whose face list breaks decisions 38 to 40, as text: the sheets in order of lowest face id, each a counter-clockwise fan at its least rotation; empty when each is. */
+export function fanOrderViolations(b: {shell: {faces: readonly Pick<ShellFace, 'loops'>[]; vertices: readonly ShellVertex[]}}): string[] {
   const {faces, vertices} = b.shell;
   return vertices.flatMap(v => {
     const corners = new Map<number, FaceCorner[]>();
@@ -80,6 +100,7 @@ export function fanOrderViolations(b: Pick<ShellBuild, 'shell'>): string[] {
       if (!got) { got = cornersAt(faces[f], v.p); corners.set(f, got); }
       return got;
     };
-    return inFanOrder(v.faces, cornersOf) ? [] : [`vertex ${v.id} lists faces ${v.faces} out of counter-clockwise order`];
+    const fault = listingFault(v.faces, cornersOf);
+    return fault ? [`vertex ${v.id} lists faces ${v.faces} ${fault}`] : [];
   });
 }

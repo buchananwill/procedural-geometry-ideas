@@ -7,9 +7,9 @@ import {VertexRegistry, edgesAtVertex, meshOrigin, snapPoint, vertexAt, vertexFa
 import {fixtureByName} from '../src/fixture.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import type {FaceTag, Vec3} from '../src/tags.ts';
-import {insideEdges} from '../src/vertices.ts';
-import {fanOrderViolations} from './fan-order.ts';
-import {HIP_TOUCH_OFF, UPPER_U_EDGE_CONTACT, flushOverReflexFixture} from './robustness-fixtures.ts';
+import {ShellVertex, insideEdges} from '../src/vertices.ts';
+import {cornersAt, fanOrderViolations} from './fan-order.ts';
+import {HIP_TOUCH_OFF, UPPER_U_EDGE_CONTACT, flushOverReflexFixture, nudgeFixtures, pitchEndFixtures} from './robustness-fixtures.ts';
 import {facesWhere, is, near, vertexNear} from './shell-queries.ts';
 import {memoBuilds} from './test-builds.ts';
 
@@ -120,13 +120,51 @@ describe('decision 39 as an invariant (BSA.D416): each vertex lists its faces co
     expect(fanOrderViolations(await make())).toEqual([]);
   });
 
-  it('accepts a fan from any rotation, and refuses it reversed or with two of its faces swapped', async () => {
+  it('accepts a fan at its least rotation, and refuses it from another rotation, reversed or with two of its faces swapped (decision 39)', async () => {
     const b = await build(HIP_TOUCH_OFF);
     const x = vertexNear(b, [70, 70, HIP_TOUCH_OFF.storeyHeight + 70]);
     expect(x.faces).toEqual([5, 6, 5, 11, 9]);
-    expect(fanOrderViolations(listing(b, x.id, [11, 9, 5, 6, 5]))).toEqual([]);
+    expect(fanOrderViolations(listing(b, x.id, [5, 6, 5, 11, 9]))).toEqual([]);
+    expect(fanOrderViolations(listing(b, x.id, [11, 9, 5, 6, 5]))).toEqual([`vertex ${x.id} lists faces 11,9,5,6,5 not each sheet at its least rotation`]);
     expect(fanOrderViolations(listing(b, x.id, [9, 11, 5, 6, 5]))).toEqual([`vertex ${x.id} lists faces 9,11,5,6,5 out of counter-clockwise order`]);
     expect(fanOrderViolations(listing(b, x.id, [5, 6, 5, 9, 11]))).toHaveLength(1);
+  });
+
+  it('refuses a vertex whose sheets are not in order of their lowest face id (decision 38)', async () => {
+    const b = await build({...flushOverReflexFixture(300), name: 'FlushOverReflex300'});
+    const x = vertexNear(b, [300, 300, 300]);
+    expect(x.faces).toEqual([4, 5, 17, 10, 16, 12]);
+    expect(fanOrderViolations(listing(b, x.id, [10, 16, 12, 4, 5, 17]))).toEqual([`vertex ${x.id} lists faces 10,16,12,4,5,17 not in order of the sheets' lowest face id`]);
+  });
+
+  it("refuses a T-point's extra sheet with its higher face first, and with the sheets out of order (decisions 38 and 40)", async () => {
+    const b = await build(UPPER_U_EDGE_CONTACT);
+    const x = vertexNear(b, [200, 400, 250]);
+    expect(x.faces).toEqual([3, 10, 6, 11, 9]);
+    expect(fanOrderViolations(listing(b, x.id, [10, 3, 6, 11, 9]))).toEqual([`vertex ${x.id} lists faces 10,3,6,11,9 not each sheet at its least rotation`]);
+    expect(fanOrderViolations(listing(b, x.id, [6, 11, 9, 3, 10]))).toEqual([`vertex ${x.id} lists faces 6,11,9,3,10 not in order of the sheets' lowest face id`]);
+  });
+
+  /** Every order of `items`. */
+  const orders = <T>(items: readonly T[]): T[][] =>
+    items.length <= 1 ? [[...items]] : items.flatMap((x, i) => orders([...items.slice(0, i), ...items.slice(i + 1)]).map(rest => [x, ...rest]));
+
+  it.each([
+    ['ApexEdge5', () => nudgeFixtures().find(f => f.name === 'ApexEdge5')],
+    ['G5.86h250', () => pitchEndFixtures().find(f => f.name === 'G5.86h250')],
+  ])('%s: refuses every other order of the faces at each clustered vertex, whose rays are all under 0.02 cm (BSA.D417)', async (_, fixture) => {
+    const f = fixture();
+    if (!f) throw new Error('no such fixture');
+    const b = await build(f);
+    const shortest = (v: ShellVertex): number => Math.min(...v.faces.flatMap(id => cornersAt(b.shell.faces[id], v.p).flatMap(c => [Math.hypot(...c.back), Math.hypot(...c.forward)])));
+    const clustered = b.shell.vertices.filter(v => v.faces.length >= 3 && v.faces.length <= 6 && new Set(v.faces).size === v.faces.length && shortest(v) < 0.02);
+    expect(clustered.length).toBeGreaterThan(0);
+    for (const v of clustered) {
+      expect(fanOrderViolations(listing(b, v.id, v.faces)), `vertex ${v.id} as built`).toEqual([]);
+      for (const faces of orders(v.faces).filter(o => o.join() !== v.faces.join())) {
+        expect(fanOrderViolations(listing(b, v.id, faces)), `vertex ${v.id} listed ${faces}`).toHaveLength(1);
+      }
+    }
   });
 
   it('refuses a swapped pair at every vertex of the Courtyard that lists four faces or more in one sheet', async () => {

@@ -6,7 +6,7 @@
 // containment reads (F-B).
 import {FaceTag, Vec3, identityKey, retagCompare, samePlane, tagLabel} from '../src/tags.ts';
 import {ShellUnion, prepareRawTri} from '../src/union.ts';
-import {HELD_INSET_CM, planeFrame} from '../src/regions.ts';
+import {HELD_INSET_CM, RETAG_SLACK_CM, planeFrame} from '../src/regions.ts';
 import {AREA_EPS_PER_CM2, Convex, area2, ccw, erode, minus, orient2, overlap, uncoveredArea} from '../src/convex-2d.ts';
 import {pointAt} from '../src/vec3.ts';
 import type {Vec2} from 'manifold-3d';
@@ -78,7 +78,10 @@ export function winningRegionViolations(u: RegionSource): string[] {
       // A relabelled Internal triangle is held whole; one too thin to erode is read uneroded.
       const read = eroded ?? tri2;
       const eps = AREA_EPS_PER_CM2 * Math.max(1, area2(read));
-      winner = identities.find(([, e]) => uncoveredArea([read], e.tris) <= eps)?.[0];
+      // At or under the area tolerance every uncovered area passes, so such a triangle needs one raw triangle holding all three corners (BSA.D417).
+      const holdsWhole = (e: {tris: Convex[]}): boolean =>
+        area2(read) <= eps ? e.tris.some(r => tri2.every(c => holds(r, c, RETAG_SLACK_CM))) : uncoveredArea([read], e.tris) <= eps;
+      winner = identities.find(([, e]) => holdsWhole(e))?.[0];
       if (!winner) { out.push(`${where} is tagged ${tagLabel(u.triTags[t])}, though no identity's raw faces hold all of it`); continue; }
     } else if (!eroded) {
       // Too thin to erode: read at the centroid, as the re-tag pass does.

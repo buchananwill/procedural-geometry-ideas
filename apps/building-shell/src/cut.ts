@@ -75,8 +75,10 @@ export const islandsOver = (plan: StoreyPlan, above: StackAbove): PlanIsland[] =
  * out of the cut (BSA.D404).
  */
 export function cutIslandsOver(wasm: Wasm, plan: StoreyPlan, above: StackAbove): PlanIsland[] {
+  const islands = islandsOver(plan, above);
+  if (islands.length === 0) return [];
   const lines = roofLines(plan, above);
-  return islandsOver(plan, above).flatMap((planIsland): PlanIsland[] => {
+  return islands.flatMap((planIsland): PlanIsland[] => {
     const outline = readLoops(plan, above, lines, planIsland.loops);
     if (outline.length === 0 || !underStack(outline)) return [];
     const cutter = cutterLoops(wasm, planIsland);

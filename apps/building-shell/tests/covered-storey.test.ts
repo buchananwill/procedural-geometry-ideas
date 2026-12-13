@@ -721,7 +721,7 @@ describe('decisions 17 to 19: where a wedge ends', () => {
       expect(runs[0].hi).toBe(340);
     });
 
-    it('halves an interval whose kink lies in its outer quarter, where the quarter points and the middle read one line (BSA.D416)', () => {
+    it('halves an interval whose kink lies between the readings at an eighth and a quarter of the way across, where the quarter points and the middle read one line (BSA.D416)', () => {
       const runs = insideWithin(past, 300, 400);
       expect(runs).toHaveLength(1);
       expect(runs[0].lo).toBeCloseTo(320, 6);
