@@ -29,7 +29,7 @@ import {CATALOGUE_FACTS} from './catalogue-facts.ts';
 import {PINNED_CASES, pinnedDraftSource, pinnedFixture, pinnedFocus, pinnedNote} from './pinned-cases.ts';
 import {ScreenPoint, ShellScene} from './scene.ts';
 import {
-  LAYER_KEYS, LayerKey, ToggleState, makeToggles, setHighlightPartial, setLayer, setNetKindOutlines, setRaw, setStorey, withStoreys,
+  LAYER_KEYS, LayerKey, ToggleState, makeToggles, setLayer, setRaw, setStorey, withStoreys,
 } from './toggles.ts';
 
 /** The page's test hook: lets a browser test project a known world point to the page and read the current state. */
@@ -59,7 +59,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, classN
   return e;
 }
 
-const LAYER_LABEL: Record<LayerKey, string> = {faces: 'Faces', edges: 'Edges', vertices: 'Vertices', cellOutlines: 'Cell outlines'};
+const LAYER_LABEL: Record<LayerKey, string> = {faces: 'Faces', edges: 'Edges', vertices: 'Vertices'};
 
 let build: ShellBuild | undefined;
 /** The draft fixture `build` was made from, so a click maps to a Ring only while the draft has not moved on (decision 15). */
@@ -98,7 +98,7 @@ function renderReadouts(): void {
     fillReadout(box, pinned, '');
     box.prepend(el('div', 'Pinned', 'empty'));
   }
-  fillReadout($('hover'), hovered, 'Hover a face, Cell, Edge or vertex.');
+  fillReadout($('hover'), hovered, 'Hover a face, Edge or vertex.');
 }
 
 // ---- Panel --------------------------------------------------------------------------------------------------------
@@ -125,11 +125,7 @@ function renderToggles(): void {
   layers.replaceChildren();
   for (const key of LAYER_KEYS) layers.append(checkbox(LAYER_LABEL[key], toggles.layers[key], on => apply(setLayer(toggles, key, on)), `layer-${key}`));
   layers.append(el('br'));
-  layers.append(checkbox('Highlight partial Cells (tint)', toggles.highlightPartial, on => apply(setHighlightPartial(toggles, on)), 'highlight-partial'));
-  layers.append(el('br'));
   layers.append(checkbox('Raw mode (ghost every raw part, before the union)', toggles.raw, on => apply(setRaw(toggles, on)), 'raw'));
-  layers.append(el('br'));
-  layers.append(checkbox('Colour Cell outlines by NetEdge kind', toggles.netKindOutlines, on => apply(setNetKindOutlines(toggles, on)), 'net-kind'));
   const storeys = $('storeys');
   storeys.replaceChildren(el('span', 'Storeys: ', 'hint'));
   for (const s of Object.keys(toggles.storeys).map(Number)) {
@@ -139,7 +135,6 @@ function renderToggles(): void {
 
 function countText(e: LegendEntry): string {
   if (e.count === null) return '';
-  if (e.netCount !== undefined) return `${e.count} Edges, ${e.netCount} net sides`;
   return e.note === undefined || e.note === 'translucent' ? `${e.count}` : `${e.count} ${e.note}`;
 }
 
@@ -159,7 +154,7 @@ function renderLegend(): void {
       table.append(tr);
     }
     const tr = el('tr');
-    if (e.group === 'Defects' && e.count === 0 && !e.netCount) tr.className = 'zero';
+    if (e.group === 'Defects' && e.count === 0) tr.className = 'zero';
     const name = el('td');
     const sw = el('span', undefined, 'swatch');
     sw.style.background = cssColour(e.colour);
@@ -198,7 +193,6 @@ function renderReport(b: ShellBuild): void {
   item('cheeks', String(r.cheeks));
   // Journal decision 272: the tucks the union left, labelled Tuck on both layers (drawn in the Tuck colour).
   item('tucks', String(r.tucks));
-  item('partialCells', String(r.partialCells));
   item('newEdgeKinds', r.newEdgeKinds);
   item('newConventions', r.newConventions);
   // A warning of the build, each named: `none` where it has no text.
@@ -384,7 +378,7 @@ async function load(sel: LoadSelection): Promise<void> {
     renderReport(built);
     renderReadouts();
     const s = built.shell;
-    $('buildline').textContent = `${s.faces.length} faces, ${s.edges.length} Edges, ${s.cells.length} Cells, ${s.vertices.length} vertices; built in ${ms} ms`;
+    $('buildline').textContent = `${s.faces.length} faces, ${s.edges.length} Edges, ${s.vertices.length} vertices; built in ${ms} ms`;
     status.textContent = name;
     renderCaseBox(defect, defect?.error === undefined ? undefined : {text: 'The build succeeded, though the manifest pins an error: the pin has moved.', bad: true});
   } catch (e) {
@@ -735,7 +729,7 @@ async function buildDraft(): Promise<void> {
     renderReport(built);
     renderReadouts();
     const s = built.shell;
-    $('buildline').textContent = `${s.faces.length} faces, ${s.edges.length} Edges, ${s.cells.length} Cells, ${s.vertices.length} vertices; built in ${ms} ms`;
+    $('buildline').textContent = `${s.faces.length} faces, ${s.edges.length} Edges, ${s.vertices.length} vertices; built in ${ms} ms`;
     status.style.color = '';
     status.textContent = d.fixture.name;
   } catch (e) {

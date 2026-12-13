@@ -72,7 +72,6 @@ const expectCleanBuild = (b: ShellBuild): void => {
 const sameShell = (a: ShellBuild, b: ShellBuild): void => {
   expect(faceList(a)).toEqual(faceList(b));
   expect(edgeList(a)).toEqual(edgeList(b));
-  expect(a.shell.cells.length).toBe(b.shell.cells.length);
   expect(a.shell.report).toEqual(b.shell.report);
 };
 

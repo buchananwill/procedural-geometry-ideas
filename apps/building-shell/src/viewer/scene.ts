@@ -1,10 +1,9 @@
 // The three.js scene: the shell's layers, the OrbitControls rig (spec decision 27), picking, highlights and the corner
 // orientation gizmo. Everything it draws is read off a `ShellBuild`; it computes no geometry of the pipeline's.
 //
-// Draw order (spec decision 28 as amended): faces, then the opt-in partial-Cell tint, then Cell outlines, then Edges.
-// Outlines and Edges are depth-tested against the faces, but each is pulled toward the camera along its view ray by a
-// small distance (`LINE_BIAS`), so an Edge lying in the crease between two faces is not buried in them, while a face
-// that is really in front still hides it.
+// Draw order (spec decision 28 as amended): faces, then Edges. Edges are depth-tested against the faces, but each is
+// pulled toward the camera along its view ray by a small distance (`LINE_BIAS`), so an Edge lying in the crease between
+// two faces is not buried in them, while a face that is really in front still hides it.
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, FrontSide, Group, Material, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, Object3D, PerspectiveCamera, Points, PointsMaterial, Raycaster, SRGBColorSpace, Scene, Sprite, SpriteMaterial, Vector2, Vector3, WebGLRenderer,
@@ -16,7 +15,7 @@ import {LineSegmentsGeometry} from 'three/examples/jsm/lines/LineSegmentsGeometr
 import type {ShellBuild} from '../shell.ts';
 import type {Vec3} from '../tags.ts';
 import {
-  DrawBuffers, cellOutlineSegments, cellTriangles, defectEdgeSegments, edgeSegments, faceTriangles, ghostSegments, ghostTriangles, linearRGB, meshBounds, vertexPoints,
+  DrawBuffers, defectEdgeSegments, edgeSegments, faceTriangles, ghostSegments, ghostTriangles, linearRGB, meshBounds, vertexPoints,
 } from './buffers.ts';
 import {GIZMO_AXIS_LENGTH, GIZMO_FOV, GIZMO_LABEL_AT, GIZMO_LABEL_SIZE, GIZMO_MARGIN, GIZMO_SIZE, GIZMO_DISTANCE} from './gizmo.ts';
 import {LineBiasRig} from './line-bias.ts';
@@ -34,27 +33,27 @@ import {ToggleState, visibleStoreys} from './toggles.ts';
 export interface ScreenPoint { x: number; y: number }
 /** Where and when the pointer went down, to tell a click from a drag. */
 export interface PointerDown extends ScreenPoint { t: number }
-/** The face under the cursor and how far along the ray it lies. */
-export interface PickedFace { id: number; distance: number }
+/** The face under the cursor, how far along the ray it lies, and the point of the face mesh the ray meets, in the shell's own cm. */
+export interface PickedFace { id: number; distance: number; point: Vec3 }
 
 /** The drawn layers. */
 export interface Layers {
   solid?: Mesh;
   ground?: Mesh;
-  tint?: Mesh;
-  cellPick?: Mesh;
   edges?: LineSegments2;
   /** The heavy mark of the `Unclassified` Edges (journal decision 169): a white casing under a magenta core. */
   defectCasing?: LineSegments2;
   defectCore?: LineSegments2;
-  outlines?: LineSegments2;
   vertices?: Points;
   ghost?: Mesh;
   ghostLines?: LineSegments2;
 }
 
 /** The layers a cursor can pick from (derived from `Layers`, so a layer renamed there breaks here). */
-export type PickLayer = keyof Pick<Layers, 'solid' | 'ground' | 'cellPick' | 'edges' | 'vertices'>;
+export type PickLayer = keyof Pick<Layers, 'solid' | 'ground' | 'edges' | 'vertices'>;
+
+/** What makes a hit the same hit for the hover: a surface hit is its face, wherever on it the cursor lies. */
+const hitKey = (hit: Hit): string => JSON.stringify(hit.kind === 'surface' ? {kind: hit.kind, face: hit.face} : hit);
 
 /** The record id behind each drawn primitive of a pickable layer. */
 export type LayerOwners = {[K in PickLayer]?: Int32Array};
@@ -76,7 +75,7 @@ function dispose(o: Object3D): void {
 }
 
 /** How far a line is pulled toward the camera, as a fraction of the camera's distance to its target. */
-const LINE_BIAS = {edges: 0.006, defectCore: 0.0075, outlines: 0.003, none: 0} as const;
+const LINE_BIAS = {edges: 0.006, defectCore: 0.0075, none: 0} as const;
 const PICK_TOLERANCE = 0.009;
 /** The selected Ring's box (viewer editing decision 15). Local to the scene: the palette is not part of this work. */
 const RING_COLOUR = 0x4dd0e1;
@@ -239,7 +238,7 @@ export class ShellScene {
     this.rebuildHighlights();
   }
 
-  /** Applies toggles: a changed storey set or outline mode rebuilds the layers; anything else only shows or hides them. */
+  /** Applies toggles: a changed storey set rebuilds the layers; anything else only shows or hides them. */
   setToggles(toggles: ToggleState): void {
     this.toggles = toggles;
     this.rebuildLayers();
@@ -307,16 +306,16 @@ export class ShellScene {
     const build = this.build, toggles = this.toggles;
     if (!build || !toggles) return;
     const storeys = visibleStoreys(toggles);
-    const key = `${[...storeys].sort().join(',')}|${toggles.netKindOutlines}`;
+    const key = [...storeys].sort().join(',');
     if (key !== this.builtKey) {
       this.builtKey = key;
       this.clearLayers();
-      this.buildLayers(build, storeys, toggles.netKindOutlines);
+      this.buildLayers(build, storeys);
     }
     this.applyVisibility();
   }
 
-  private buildLayers(build: ShellBuild, storeys: ReadonlySet<number>, netKindOutlines: boolean): void {
+  private buildLayers(build: ShellBuild, storeys: ReadonlySet<number>): void {
     const L = this.layers, owners = this.owners;
     const mesh = (b: DrawBuffers, mat: Material, order: number): Mesh => {
       const m = new Mesh(triGeometry(b, true), mat);
@@ -332,21 +331,6 @@ export class ShellScene {
     if (ground.owner.length) {
       L.ground = mesh(ground, new MeshLambertMaterial({vertexColors: true, side: DoubleSide, transparent: true, opacity: GROUND_OPACITY, depthWrite: false}), 0);
       owners.ground = ground.owner;
-    }
-    const tint = cellTriangles(build, storeys, 'tint');
-    if (tint.owner.length) {
-      L.tint = mesh(tint, new MeshLambertMaterial({vertexColors: true, side: FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}), 1);
-    }
-    const pick = cellTriangles(build, storeys, 'pick');
-    if (pick.owner.length) {
-      // Never added to the scene: only raycast against.
-      L.cellPick = new Mesh(triGeometry(pick, false), new MeshBasicMaterial({side: DoubleSide}));
-      owners.cellPick = pick.owner;
-    }
-    const outlines = cellOutlineSegments(build, storeys, netKindOutlines);
-    if (outlines.owner.length) {
-      L.outlines = new LineSegments2(segGeometry(outlines), this.lineMaterial({width: 1.3}, LINE_BIAS.outlines, 'layer'));
-      L.outlines.renderOrder = 2;
     }
     const edges = edgeSegments(build, storeys);
     if (edges.owner.length) {
@@ -376,7 +360,7 @@ export class ShellScene {
       const lines = ghostSegments(build, storeys);
       if (lines.owner.length) L.ghostLines = new LineSegments2(segGeometry(lines), this.lineMaterial({width: 1.5, opacity: 0.55}, LINE_BIAS.none, 'layer'));
     }
-    for (const [name, o] of Object.entries(L)) if (o && name !== 'cellPick') this.content.add(o);
+    for (const o of Object.values(L)) if (o) this.content.add(o);
   }
 
   private applyVisibility(): void {
@@ -384,9 +368,7 @@ export class ShellScene {
     if (!t) return;
     const L = this.layers;
     for (const o of [L.solid, L.ground]) if (o) o.visible = t.layers.faces;
-    if (L.tint) L.tint.visible = t.layers.faces && t.highlightPartial;
     for (const o of [L.edges, L.defectCasing, L.defectCore]) if (o) o.visible = t.layers.edges;
-    if (L.outlines) L.outlines.visible = t.layers.cellOutlines;
     if (L.vertices) L.vertices.visible = t.layers.vertices;
     for (const o of [L.ghost, L.ghostLines]) if (o) o.visible = t.raw;
     // Journal decision 98, F5: in raw mode the shell's own faces turn translucent, so the removed parts show.
@@ -401,7 +383,7 @@ export class ShellScene {
 
   // ---- Picking -------------------------------------------------------------------------------------------------------
 
-  /** The nearest thing under the cursor, with the priority vertex, then Edge, then the surface's face and Cell. */
+  /** The nearest thing under the cursor, with the priority vertex, then Edge, then the surface's face and the point of it under the cursor. */
   pick(clientX: number, clientY: number): Hit | null {
     const t = this.toggles, build = this.build;
     if (!t || !build) return null;
@@ -418,7 +400,7 @@ export class ShellScene {
     if (t.layers.faces) {
       const hit = this.raycaster.intersectObjects([L.solid, L.ground].filter((o): o is Mesh => o !== undefined))[0];
       const id = hit ? ownerAt(hit.object === L.solid ? owners.solid : owners.ground, hit.faceIndex) : null;
-      if (hit && id !== null) face = {id, distance: hit.distance};
+      if (hit && id !== null) face = {id, distance: hit.distance, point: [hit.point.x, hit.point.y, hit.point.z]};
     }
     const unoccluded = (d: number): boolean => face === undefined || d <= face.distance + tol;
 
@@ -434,15 +416,7 @@ export class ShellScene {
         if (id !== null && unoccluded(hit.distance)) return {kind: 'edge', id};
       }
     }
-    let cell: number | null = null;
-    if ((t.layers.faces || t.layers.cellOutlines) && L.cellPick) {
-      for (const hit of this.raycaster.intersectObject(L.cellPick)) {
-        const id = ownerAt(owners.cellPick, hit.faceIndex);
-        if (id !== null && unoccluded(hit.distance)) { cell = id; break; }
-      }
-    }
-    const faceId = face?.id ?? (cell !== null ? build.shell.cells[cell].face : null);
-    return faceId === null ? null : {kind: 'surface', face: faceId, cell};
+    return face === undefined ? null : {kind: 'surface', face: face.id, point: face.point};
   }
 
   private onMove(e: PointerEvent): void {
@@ -468,7 +442,7 @@ export class ShellScene {
   }
 
   private setHover(hit: Hit | null): void {
-    const key = hit ? JSON.stringify(hit) : '';
+    const key = hit ? hitKey(hit) : '';
     if (key === this.hoverKey) return;
     this.hoverKey = key;
     this.hoverHit = hit;
@@ -510,9 +484,8 @@ export class ShellScene {
   }
 
   /**
-   * The emphasis for a hit, as outlines only (journal decision 105, L4): a white fill would read as the opt-in partial
-   * tint. A face is outlined along its loops and a Cell along its polygon, depth-tested with the Edges' bias so
-   * a face behind the building does not show through.
+   * The emphasis for a hit, as outlines only (journal decision 105, L4). A face is outlined along its loops,
+   * depth-tested with the Edges' bias so a face behind the building does not show through.
    */
   private highlightOf(hit: Hit, colour: number, width: number): Object3D[] {
     const build = this.build;
@@ -542,7 +515,6 @@ export class ShellScene {
       }
       case 'surface': {
         for (const l of build.shell.faces[hit.face].loops) loop(l, width * 0.7);
-        if (hit.cell !== null) loop(build.shell.cells[hit.cell].polygon, width * 0.55);
         break;
       }
     }

@@ -4,7 +4,7 @@
 // with `.output.json`, in the solve dump's directory, the seed always present. Ingestion pairs them by the stem before `.input.json` or `.output.json`, whatever dots it
 // holds; the subject is read from the input's provenance, never from the name. Browser-safe.
 import {RING_SIDES} from '../fixture.ts';
-import {CellSource, compareSources} from '../provenance.ts';
+import {SideSource, compareSources} from '../provenance.ts';
 import type {BuildingShell} from '../shell.ts';
 import {DiffReport, baselineReport, canonicalOfShell, diffReport} from './canonical.ts';
 import {readOutput} from './canonical-output-schema.ts';
@@ -41,10 +41,9 @@ export function listDumps(names: readonly string[]): DumpListing {
 
 /**
  * Journal decisions 140's Q3 note and 156, F1: a shell built from a file's fixture, its provenance naming the file's own
- * Rings and sides, never the fixture's compressed positions or its compass order. Every Cell's and face's source is
- * mapped through `adapted.modelIndices` and `adapted.sideSlots`, and each face's sources are sorted again, by model
- * index then side. Journal decisions 261 and 262: the report's dropped Rings are mapped through `adapted.modelIndices`
- * too, and sorted again.
+ * Rings and sides, never the fixture's compressed positions or its compass order. Every face's sources are mapped
+ * through `adapted.modelIndices` and `adapted.sideSlots`, and sorted again, by model index then side. Journal decisions
+ * 261 and 262: the report's dropped Rings are mapped through `adapted.modelIndices` too, and sorted again.
  */
 export function withFileModelIndices(shell: BuildingShell, adapted: Pick<AdaptedInput, 'modelIndices' | 'sideSlots'>): BuildingShell {
   const modelIndex = (position: number): number => {
@@ -52,7 +51,7 @@ export function withFileModelIndices(shell: BuildingShell, adapted: Pick<Adapted
     if (m === undefined) throw new Error(`the report drops Ring ${position}, which the file does not hold`);
     return m;
   };
-  const map = (s: CellSource): CellSource => {
+  const map = (s: SideSource): SideSource => {
     const ringModelIndex = adapted.modelIndices[s.ringModelIndex];
     const compass = RING_SIDES[s.side];
     const side = compass && adapted.sideSlots[s.ringModelIndex]?.[compass];
@@ -61,7 +60,6 @@ export function withFileModelIndices(shell: BuildingShell, adapted: Pick<Adapted
   };
   return {
     ...shell,
-    cells: shell.cells.map(c => ({...c, source: c.source && map(c.source)})),
     faces: shell.faces.map(f => ({...f, sources: f.sources.map(map).sort(compareSources)})),
     report: {...shell.report, droppedRings: shell.report.droppedRings.map(modelIndex).sort((a, b) => a - b)},
   };

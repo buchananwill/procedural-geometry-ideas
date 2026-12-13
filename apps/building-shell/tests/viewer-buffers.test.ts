@@ -1,17 +1,14 @@
 // The pure colour path: the draw buffers carry each record's own colour, in linear RGB (journal decision 98, Q6). Each
-// of the reviewer's four colour mutations must fail here: every face drawn as Wall, partial Cells untinted, every Edge
-// Ridge-red, and an sRGB/linear mix-up.
+// of the reviewer's colour mutations must fail here: every face drawn as Wall, every Edge Ridge-red, and an sRGB/linear
+// mix-up.
 import {beforeAll, describe, expect, it} from 'vitest';
 import {fixtureByName} from '../src/fixture.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
-import type {Vec3} from '../src/tags.ts';
 import type {RGB} from '../src/viewer/colour-metrics.ts';
 import {
-  DrawBuffers, cellOutlineSegments, cellTriangles, edgeSegments, faceTriangles, ghostSegments, ghostTriangles, linearRGB, triangulatePolygon, vertexPoints,
+  DrawBuffers, edgeSegments, faceTriangles, ghostSegments, ghostTriangles, linearRGB, vertexPoints,
 } from '../src/viewer/buffers.ts';
-import {
-  EDGE_KIND_COLOUR, GHOST_LINE_COLOUR, OUTLINE_COLOUR, RAW_INTERNAL_GREY, SHELL_KIND_COLOUR, VERTEX_COLOUR, partialColour,
-} from '../src/viewer/palette.ts';
+import {EDGE_KIND_COLOUR, GHOST_LINE_COLOUR, RAW_INTERNAL_GREY, SHELL_KIND_COLOUR, VERTEX_COLOUR} from '../src/viewer/palette.ts';
 
 let b: ShellBuild;
 beforeAll(async () => { b = await buildShellDetailed(fixtureByName('NarrowUpperStorey')); }, 60_000);
@@ -80,26 +77,6 @@ describe('face colours', () => {
   });
 });
 
-describe('partial-Cell tint', () => {
-  it('tints only the partial Cells, in a lighter shade of the face colour, brighter on every channel', () => {
-    const tint = cellTriangles(b, ALL, 'tint');
-    expect(new Set(tint.owner).size).toBe(b.shell.report.partialCells);
-    for (let t = 0; t < tint.owner.length; t++) {
-      const cell = b.shell.cells[tint.owner[t]];
-      expect(cell.whole).toBe(false);
-      const kind = b.shell.faces[cell.face].tag.kind;
-      const got = colourOf(tint, t, 3);
-      expectColour(got, partialColour(kind), `Cell ${cell.id} (${kind})`);
-      const base = toLinear(SHELL_KIND_COLOUR[kind]);
-      for (let i = 0; i < 3; i++) expect(got[i], `Cell ${cell.id} channel ${i}`).toBeGreaterThan(base[i]);
-    }
-  });
-
-  it('is empty of whole Cells, and the pick buffer holds every Cell', () => {
-    expect(new Set(cellTriangles(b, ALL, 'pick').owner).size).toBe(b.shell.cells.length);
-  });
-});
-
 describe('Edge colours', () => {
   it('draws each Edge in its own kind colour at both ends, so "every Edge Ridge-red" cannot pass', () => {
     const buf = edgeSegments(b, ALL);
@@ -127,14 +104,7 @@ describe('Edge colours', () => {
   });
 });
 
-describe('outline, vertex and ghost colours', () => {
-  it('Cell outlines are one neutral colour, or their NetEdge\'s kind colour when asked', () => {
-    const neutral = cellOutlineSegments(b, ALL, false);
-    for (let s = 0; s < neutral.owner.length; s++) expectColour(colourOf(neutral, s, 2), OUTLINE_COLOUR, 'outline');
-    const byKind = cellOutlineSegments(b, ALL, true);
-    for (let s = 0; s < byKind.owner.length; s++) expectColour(colourOf(byKind, s, 2), EDGE_KIND_COLOUR[b.shell.netEdges[byKind.owner[s]].kind], 'net outline');
-  });
-
+describe('vertex and ghost colours', () => {
   it('vertices are drawn in the vertex colour', () => {
     const v = vertexPoints(b, ALL);
     expect(v.owner.length).toBe(b.shell.vertices.length);
@@ -161,8 +131,8 @@ describe('outline, vertex and ghost colours', () => {
 describe('storeys', () => {
   it('hiding every storey empties every layer, and hiding one shrinks the faces', () => {
     const none = new Set<number>();
-    for (const buf of [faceTriangles(b, none, false), faceTriangles(b, none, true), edgeSegments(b, none), cellTriangles(b, none, 'pick'),
-      cellTriangles(b, none, 'tint'), vertexPoints(b, none), cellOutlineSegments(b, none, false), ghostTriangles(b, none), ghostSegments(b, none)]) {
+    for (const buf of [faceTriangles(b, none, false), faceTriangles(b, none, true), edgeSegments(b, none),
+      vertexPoints(b, none), ghostTriangles(b, none), ghostSegments(b, none)]) {
       expect(buf.owner.length).toBe(0);
     }
     expect(faceTriangles(b, new Set([0]), false).owner.length).toBeLessThan(faceTriangles(b, ALL, false).owner.length);
@@ -172,29 +142,13 @@ describe('storeys', () => {
     expect(faceTriangles(b, ALL, false).owner.length + faceTriangles(b, ALL, true).owner.length).toBe(b.union.mesh.tris.length / 3);
   });
 
-  it('draws every Edge, vertex and NetEdge when every storey is shown', () => {
+  it('draws every Edge and vertex when every storey is shown', () => {
     expect(edgeSegments(b, ALL).owner.length).toBe(b.shell.edges.length);
     expect(vertexPoints(b, ALL).owner.length).toBe(b.shell.vertices.length);
-    expect(cellOutlineSegments(b, ALL, false).owner.length).toBe(b.shell.netEdges.length);
   });
 
   it('raw mode draws every raw part, and more triangles than the union keeps', () => {
     expect(new Set(ghostTriangles(b, ALL).owner).size).toBe(b.union.parts.length);
     expect(ghostTriangles(b, ALL).owner.length).toBeGreaterThan(b.union.mesh.tris.length / 3);
-  });
-});
-
-describe('polygon triangulation', () => {
-  it('triangulates a non-convex polygon wound about the face normal, covering its area', () => {
-    const L: Vec3[] = [[0, 0, 5], [2, 0, 5], [2, 1, 5], [1, 1, 5], [1, 2, 5], [0, 2, 5]];
-    const tris = triangulatePolygon(L, [0, 0, 1]);
-    let area = 0;
-    for (const [i, j, k] of tris) {
-      const cz = (L[j][0] - L[i][0]) * (L[k][1] - L[i][1]) - (L[j][1] - L[i][1]) * (L[k][0] - L[i][0]);
-      expect(cz).toBeGreaterThan(0);
-      area += cz / 2;
-    }
-    expect(area).toBeCloseTo(3);
-    expect(triangulatePolygon([...L].reverse(), [0, 0, -1]).length).toBe(tris.length);
   });
 });

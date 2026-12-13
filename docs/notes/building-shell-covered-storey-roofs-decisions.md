@@ -352,7 +352,7 @@ export interface ShellReport {
     A difference no prediction explains is recorded as a finding and is not re-exported until it is ruled on.
 49. **No fixture gains a Cheek, an Unclassified Edge, a surviving Internal face or a tuck, or changes genus.**
 50. **Stable: a single-storey fixture keeps every face identity and its plane, every face's area within 1 cm², every
-    Edge kind's total length within 0.1 cm, and every Cell.** A wedge that `buryDepth` now ends early changes only
+    Edge kind's total length within 0.1 cm.** A wedge that `buryDepth` now ends early changes only
     hidden geometry.
     - A rise with no limit slope rises above its own storey's hip roof the whole way, as BSA.D232's 75° case does, and
       keeps its far-wall gable.
@@ -383,7 +383,7 @@ export interface ShellReport {
 59. **`ShellReport.stranded` is empty on every fixture.** Any piece it names is a case the all-or-nothing cut misses,
     recorded as a finding.
 67. **Stable: a multi-storey fixture whose visible shell keeps every face identity, plane and area within 1 cm²,
-    every Edge kind's length within 0.1 cm and every Cell may change only its raw parts and hidden faces** (added
+    every Edge kind's length within 0.1 cm may change only its raw parts and hidden faces** (added
     2026-12-12, BSA.D372).
 68. **Changed: a storey whose plate Rings are fewer than the Rings standing on it changes shape over its plate Rings'
     plan, and nowhere else** (added 2026-12-12, BSA.D372). The `Court` fixtures are of this class.

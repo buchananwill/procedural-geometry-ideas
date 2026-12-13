@@ -4,9 +4,9 @@ import {beforeAll, describe, expect, it} from 'vitest';
 import {fixtureByName} from '../src/fixture.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
 import {legendEntries} from '../src/viewer/legend.ts';
-import {AXIS_COLOURS, EDGE_KIND_COLOUR, GHOST_LINE_COLOUR, HOVER_COLOUR, OUTLINE_COLOUR, PIN_COLOUR, RAW_INTERNAL_GREY, SHELL_KIND_COLOUR} from '../src/viewer/palette.ts';
-import {Hit, cellLines, edgeLines, faceLines, fmtPoint, readoutSections, sourceLabel, vertexLines} from '../src/viewer/readout.ts';
-import {ToggleState, makeToggles, setHighlightPartial, setLayer, setNetKindOutlines, setRaw, setStorey} from '../src/viewer/toggles.ts';
+import {AXIS_COLOURS, EDGE_KIND_COLOUR, GHOST_LINE_COLOUR, HOVER_COLOUR, PIN_COLOUR, RAW_INTERNAL_GREY, SHELL_KIND_COLOUR} from '../src/viewer/palette.ts';
+import {Hit, edgeLines, faceLines, fmtPoint, readoutSections, sourceLabel, vertexLines} from '../src/viewer/readout.ts';
+import {ToggleState, makeToggles, setLayer, setRaw, setStorey} from '../src/viewer/toggles.ts';
 import {found} from './test-builds.ts';
 import {RISE_FRONT_CM2} from './narrow-upper.ts';
 
@@ -60,22 +60,6 @@ describe('readout text, whole lines', () => {
     expect(faceLines(b, ground.id)[1]).toBe('storey 0');
   });
 
-  it('a whole Cell on the Gable: every side a gable lattice line or the wall plate, since the 200 cm fronts have no Cell well inside them', () => {
-    const c = found(b.shell.cells.find(x => x.whole && b.shell.faces[x.face].tag.kind === 'Gable'), 'whole Cell on the Gable');
-    const sides = c.sides.map(s => b.shell.netEdges[s].kind);
-    expect(cellLines(b, c.id)).toEqual([
-      `Cell ${c.id}: lattice (${c.lattice[0]}, ${c.lattice[1]}), whole`,
-      `on face ${c.face}: Gable, storey 0`,
-      `sides ${sides.join(', ')}`,
-    ]);
-    expect(sides.every(k => k === 'GableHorizontal' || k === 'GableVertical' || k === 'WallPlate')).toBe(true);
-  });
-
-  it('a partial Cell reads partial', () => {
-    const c = found(b.shell.cells.find(x => !x.whole), 'partial Cell');
-    expect(cellLines(b, c.id)[0]).toBe(`Cell ${c.id}: lattice (${c.lattice[0]}, ${c.lattice[1]}), partial`);
-  });
-
   it('the Ridge: kind, 100 cm, both ends and both Roof faces', () => {
     const ridge = found(b.shell.edges.find(e => e.kind === 'Ridge'), 'Ridge');
     const lines = edgeLines(b, ridge.id);
@@ -97,25 +81,22 @@ describe('readout text, whole lines', () => {
     expect(faceTexts.some(l => l.includes('storey 0'))).toBe(true);
   });
 
-  it('the apex vertex: position and the kinds of its four incident Edges', () => {
+  it('the apex vertex: position, the kinds of the three ShellEdges that end there and its face count', () => {
     const v = found(b.shell.vertices.find(x => Math.abs(x.p[0] - 100) < 0.01 && Math.abs(x.p[1]) < 0.01 && Math.abs(x.p[2] - APEX_Z) < 0.01), 'apex vertex');
     const lines = vertexLines(b, v.id);
     expect(lines[0]).toBe(`Vertex ${v.id}`);
     expect(lines[1]).toBe(`position (100, 0, ${round2(APEX_Z)}) cm`);
-    expect(lines[2]).toBe(`incident Edges (${v.edges.length}): ${v.edges.map(n => b.shell.netEdges[n].kind).join(', ')}`);
-    expect(lines[2]).toContain('Ridge');
-    expect(lines[3]).toBe(`${v.faces.length} faces, ${v.cells.length} Cells`);
+    expect(lines[2]).toBe('incident Edges (3): Verge, Verge, Ridge');
+    expect(lines[3]).toBe('3 faces');
   });
 
-  it('a hit reads as a vertex, else an Edge, else the face with its Cell', () => {
+  it('a hit reads as a vertex, else an Edge, else its face', () => {
     const f = b.shell.faces[0];
-    const cell = found(b.shell.cells.find(c => c.face === f.id), 'Cell on the first face');
     const vertex: Hit = {kind: 'vertex', id: 0};
     const edge: Hit = {kind: 'edge', id: 0};
     expect(readoutSections(b, vertex)).toEqual([vertexLines(b, 0)]);
     expect(readoutSections(b, edge)).toEqual([edgeLines(b, 0)]);
-    expect(readoutSections(b, {kind: 'surface', face: f.id, cell: cell.id})).toEqual([faceLines(b, f.id), cellLines(b, cell.id)]);
-    expect(readoutSections(b, {kind: 'surface', face: f.id, cell: null})).toEqual([faceLines(b, f.id)]);
+    expect(readoutSections(b, {kind: 'surface', face: f.id, point: [0, 0, 0]})).toEqual([faceLines(b, f.id)]);
   });
 });
 
@@ -147,11 +128,10 @@ describe('legend', () => {
     expect(hidden.filter(x => x.group === 'Faces' || x.group === 'Edges')).toEqual([]);
   });
 
-  it('lists the two magenta defects, ShellEdges and NetEdges counted separately, and Internal triangles', () => {
+  it('lists the two magenta defects, ShellEdges and Internal triangles counted', () => {
     const defects = entries(base()).filter(x => x.group === 'Defects');
     expect(defects.map(d => d.label)).toEqual(['Unclassified Edge (drawn heavy, white-cased)','Surviving Internal face']);
     expect(defects[0].count).toBe(b.shell.report.unclassifiedEdges);
-    expect(defects[0].netCount).toBe(b.shell.netEdges.filter(n => n.kind === 'Unclassified').length);
     expect(defects[1].count).toBe(b.shell.report.survivingInternal);
     expect(defects.every(d => d.colour === 0xff00ff)).toBe(true);
   });
@@ -160,23 +140,6 @@ describe('legend', () => {
     const e = entries(base());
     expect(e.filter(x => x.group === 'Interaction').map(x => [x.label, x.colour])).toEqual([['Hovered (outline)', HOVER_COLOUR], ['Pinned (outline)', PIN_COLOUR]]);
     expect(e.filter(x => x.group === 'Orientation').map(x => x.colour)).toEqual([AXIS_COLOURS.x, AXIS_COLOURS.y, AXIS_COLOURS.z]);
-  });
-
-  it('lists the partial-Cell tint only when the highlight is on', () => {
-    expect(entries(base()).some(x => x.group === 'Partial Cells')).toBe(false);
-    const tint = entries(setHighlightPartial(base(), true)).filter(x => x.group === 'Partial Cells');
-    expect(tint.reduce((s, x) => s + (x.count ?? 0), 0)).toBe(b.shell.report.partialCells);
-  });
-
-  it('lists the neutral outline colour when Cell outlines are on, and NetEdge kinds when they are coloured by kind', () => {
-    expect(entries(base()).some(x => x.label === 'Cell outline')).toBe(false);
-    const on = setLayer(base(), 'cellOutlines', true);
-    expect(entries(on).find(x => x.label === 'Cell outline')?.colour).toBe(OUTLINE_COLOUR);
-    const byKind = entries(setNetKindOutlines(on, true));
-    expect(byKind.some(x => x.label === 'Cell outline')).toBe(false);
-    const netOnly = new Set(b.shell.netEdges.map(n => n.kind));
-    for (const e of b.shell.edges) netOnly.delete(e.kind);
-    for (const k of netOnly) if (k !== 'Unclassified') expect(byKind.some(x => x.group === 'Edges' && x.label === k), k).toBe(true);
   });
 
   it('lists the raw ghosts only in raw mode, the Internal one as "raw Internal face" in grey, not magenta', () => {

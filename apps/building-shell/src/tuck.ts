@@ -10,7 +10,7 @@
 //   closed.
 // - **Labelled.** After the re-tag pass, every triangle of either layer whose centroid lies in the tuck takes the kind
 //   `Tuck`, its storey, wall, plane and part kept. The rest of each real face keeps its own tag.
-// Step 4 then lays no Cells on a Tuck face and reads each rim Edge through the tuck (`edges.ts`).
+// Step 4 then reads each rim Edge through the tuck (`edges.ts`).
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {Boundary, IMPRINT_SIDE_CM, IMPRINT_TOLERANCE_CM, CutResult, cutAlongBoundaries} from './imprint.ts';
 import type {ShellMesh} from './mesh.ts';

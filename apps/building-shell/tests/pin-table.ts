@@ -25,10 +25,7 @@ export type DefectCause =
   | 'roof-gable algorithm B, Cheek class'
   | "decision 132's cut rule exposes algorithm B's Cheek class (a regression)"
   | 'roof-gable algorithm B, cut-piece overshoot'
-  | 'partial face-to-face contact of two storeys on one plane (Court25 class)'
-  | 'edge contact between opposite coplanar faces (U8 class)'
   | 'cleanMesh stuck cap'
-  | "a Cell corner in no triangle of its face's fan"
   | "a Gable-Wall edge, Unclassified (SplitCourt9 class)";
 
 /** One pinned residue whose cause `causeOf` reads from its signature: its cause and its exact outcome. */
@@ -60,10 +57,7 @@ export const CAUSE_CLASSES: CauseClasses = {
   'roof-gable algorithm B, Cheek class': 'algorithm-B Cheek',
   "decision 132's cut rule exposes algorithm B's Cheek class (a regression)": 'algorithm-B Cheek',
   'roof-gable algorithm B, cut-piece overshoot': 'algorithm-B cut-piece overshoot',
-  'partial face-to-face contact of two storeys on one plane (Court25 class)': 'partial coplanar contact of two storeys',
-  'edge contact between opposite coplanar faces (U8 class)': 'edge contact between opposite coplanar faces',
   'cleanMesh stuck cap': 'cleanMesh stuck cap',
-  "a Cell corner in no triangle of its face's fan": 'Cell outside its face fan',
   'a Gable-Wall edge, Unclassified (SplitCourt9 class)': 'Gable-Wall edge Unclassified',
 };
 
@@ -80,11 +74,8 @@ const REGRESSIONS_132 = new Set(['s1/Court14', 's6/Court23']);
 export function causeOf(key: string, outcome: PinOutcome): DefectCause | null {
   const [first = ''] = outcome;
   const seedCase = key.replace(/h\d+\//, '/');
-  if (/lies in no triangle of its face's fan/.test(first)) return "a Cell corner in no triangle of its face's fan";
   if (/^cheeks /.test(first)) return REGRESSIONS_132.has(seedCase) ? "decision 132's cut rule exposes algorithm B's Cheek class (a regression)" : 'roof-gable algorithm B, Cheek class';
   if (/^survivingInternal /.test(first) && outcome.some(l => /Unclassified Edges/.test(l))) return 'roof-gable algorithm B, cut-piece overshoot';
-  if (/reads ShellEdge \d+, its NetEdge -1/.test(first)) return 'partial face-to-face contact of two storeys on one plane (Court25 class)';
-  if (/two Cells run the same way along one NetEdge/.test(first)) return 'edge contact between opposite coplanar faces (U8 class)';
   if (/cleanMesh: cap .* can neither flip nor merge/.test(first)) return 'cleanMesh stuck cap';
   if (/^\d+ Unclassified Edges/.test(first) && outcome.length === 1) return "a Gable-Wall edge, Unclassified (SplitCourt9 class)";
   return null;

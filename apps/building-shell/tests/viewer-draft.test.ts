@@ -2,9 +2,12 @@
 // round trips, and the hash. Plain values in, plain values out, as `viewer-toggles.test.ts`.
 import {describe, expect, it} from 'vitest';
 import {
-  EXPORTED_FIXTURES, FixtureRing, GABLE_SETTING_FIXTURES, RING_SIDES, RISE_FACINGS, RISE_FIXTURES, SHELL_FIXTURES, ShellFixture, SideRun, ring,
+  EXPORTED_FIXTURES, FixtureRing, GABLE_SETTING_FIXTURES, RING_SIDES, RISE_FACINGS, RISE_FIXTURES, SHELL_FIXTURES, ShellFixture, SideRun, fixtureByName, ring,
 } from '../src/fixture.ts';
+import type {ShellFace} from '../src/faces.ts';
 import {RISE_MIN_CAP_CM} from '../src/rise.ts';
+import type {ShellBuild} from '../src/shell.ts';
+import type {Vec3} from '../src/tags.ts';
 import {canonicalFixture, settledSettings} from '../src/viewer/edit.ts';
 import {BuildingShellInputV1, WIRE_GABLE_ONLY_DEG} from '../src/wire/input-types.ts';
 import {readInput, writeInput} from '../src/wire/input-adapter.ts';
@@ -641,40 +644,49 @@ describe('the storey toggles of a rebuilt draft (decision 11)', () => {
     expect([...visibleStoreys(next)].sort()).toEqual([0, 3]);
   });
 
-  it('leaves layers, raw and the outline options as they were', () => {
-    const t = {...makeToggles([0]), raw: true, highlightPartial: true, netKindOutlines: true};
+  it('leaves layers and raw as they were', () => {
+    const t = {...makeToggles([0]), raw: true};
     const next = keepStoreys(t, [0, 1]);
-    expect([next.layers, next.raw, next.highlightPartial, next.netKindOutlines]).toEqual([t.layers, true, true, true]);
+    expect([next.layers, next.raw]).toEqual([t.layers, true]);
   });
 });
 
-describe('ringOfHit: the Ring a clicked face\'s provenance names (decision 15)', () => {
+describe('ringOfHit: the Ring a clicked face\'s provenance names (decision 15, Cell removal decisions 33 to 35)', () => {
   const build = memoBuilds();
-  const fixture = SHELL_FIXTURES.find(f => f.name === 'SingleStoreyT') as ShellFixture;
 
-  it('names the Ring of a Wall or Gable Cell, for every such Cell', async () => {
-    const b = await build(fixture);
-    const named = new Set<number>();
-    b.shell.cells.forEach((c, i) => {
-      if (!c.source) return;
-      expect(ringOfHit(b, {kind: 'surface', face: c.face, cell: i})).toBe(c.source.ringModelIndex);
-      named.add(c.source.ringModelIndex);
-    });
-    expect([...named].sort()).toEqual([0, 1]);
+  /** The Wall face of storey 0 on the vertical plane with outward normal `normal` through `point`. */
+  const wallThrough = (b: ShellBuild, normal: Vec3, point: Vec3): ShellFace => {
+    const d = normal[0] * point[0] + normal[1] * point[1];
+    const face = b.shell.faces.find(f => f.tag.kind === 'Wall' && f.tag.storey === 0 && f.normal.every((v, i) => Math.abs(v - normal[i]) < 1e-9) && Math.abs(f.offset - d) <= 1e-6);
+    if (!face) throw new Error(`no Wall face through (${point})`);
+    return face;
+  };
+
+  it('names the Ring of the Wall face under the hit point, on each Ring of SingleStoreyT', async () => {
+    const b = await build(fixtureByName('SingleStoreyT'));
+    expect(ringOfHit(b, {kind: 'surface', face: wallThrough(b, [0, -1, 0], [500, 0, 0]).id, point: [500, 0, 100]})).toBe(0);
+    expect(ringOfHit(b, {kind: 'surface', face: wallThrough(b, [0, -1, 0], [1200, 150, 0]).id, point: [1200, 150, 100]})).toBe(1);
   });
 
-  it('names the lowest-index source of a face hit with no Cell under it', async () => {
-    const b = await build(fixture);
-    const face = b.shell.faces.find(f => f.sources.length > 0);
-    expect(face).toBeDefined();
-    if (face) expect(ringOfHit(b, {kind: 'surface', face: face.id, cell: null})).toBe(face.sources[0].ringModelIndex);
+  it('names the Ring either side of the boundary between two sources of one face', async () => {
+    const b = await build(fixtureByName('FlushRingConflict'));
+    const face = wallThrough(b, [0, -1, 0], [0, 0, 0]);
+    expect(face.sources).toEqual([{ringModelIndex: 0, side: 0}, {ringModelIndex: 1, side: 0}]);
+    expect(ringOfHit(b, {kind: 'surface', face: face.id, point: [499, 0, 100]})).toBe(0);
+    expect(ringOfHit(b, {kind: 'surface', face: face.id, point: [501, 0, 100]})).toBe(1);
+  });
+
+  it('names the lowest-index source of a point outside every span', async () => {
+    const b = await build(fixtureByName('FlushRingConflict'));
+    const face = wallThrough(b, [0, -1, 0], [0, 0, 0]);
+    expect(ringOfHit(b, {kind: 'surface', face: face.id, point: [5000, 0, 100]})).toBe(face.sources[0].ringModelIndex);
   });
 
   it('names no Ring for a Roof face, an Edge or a vertex: they carry no provenance', async () => {
-    const b = await build(fixture);
+    const b = await build(fixtureByName('SingleStoreyT'));
     const roof = b.shell.faces.find(f => f.tag.kind === 'Roof');
     expect(roof).toBeDefined();
-    if (roof) expect(ringOfHit(b, {kind: 'surface', face: roof.id, cell: null})).toBeNull();
+    if (roof) expect(ringOfHit(b, {kind: 'surface', face: roof.id, point: [500, 250, 300]})).toBeNull();
     expect(ringOfHit(b, {kind: 'edge', id: 0})).toBeNull();
     expect(ringOfHit(b, {kind: 'vertex', id: 0})).toBeNull();
   });

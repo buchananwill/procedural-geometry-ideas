@@ -261,7 +261,7 @@ export const PORT_FIXTURES: ShellFixture[] = (() => {
  *   the S gable, so the S wall's slope limits the N rise.
  * - `GableOnSharedWall`: Ring 0's E side carries a 60 degree gable run over y [100, 400], and Ring 1 abuts that whole
  *   side, so the run lies on no union wall and its line holds none (journal decisions 243, rule 3, and 244). It is built
- *   all the same: a gable standing on the shared wall between the two Rings, above both 30 degree roofs, its Cells naming
+ *   all the same: a gable standing on the shared wall between the two Rings, above both 30 degree roofs, its face naming
  *   Ring 0's E side. It looks odd, and is what the inputs ask for.
  */
 export const RISE_FIXTURES: readonly ShellFixture[] = (() => {

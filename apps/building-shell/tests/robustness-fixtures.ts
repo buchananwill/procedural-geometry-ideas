@@ -79,8 +79,7 @@ export type CornerOwner = typeof CORNER_OWNERS[number];
 const COURTYARD_PITCHES: readonly number[] = [30, 37, 45, 52.5];
 
 /**
- * A split Ring's buried shared wall: the world line `axis = at` (`x` for a band split across, `y` for a wing). Not
- * cells.ts's `SplitLine`, a lattice square's split (journal decision 155, N2).
+ * A split Ring's buried shared wall: the world line `axis = at` (`x` for a band split across, `y` for a wing).
  */
 export interface SplitWallLine { axis: 'x' | 'y'; at: number }
 
@@ -537,8 +536,8 @@ const tuckC = (h: number): TuckCase => ({span: 300, fixture: shellFixture(`TuckS
 ], h)});
 
 /**
- * The tuck inputs whose Cell laying throws one of the two Cell-laying errors when the tuck is not labelled Tuck
- * (BSA.F87, journal decision 272), and their storey heights.
+ * The tuck inputs that threw one of the two Cell-laying errors when the tuck was not labelled Tuck (BSA.F87, journal
+ * decision 272), and their storey heights.
  */
 export const THROWING_TUCK_CASES: readonly TuckCase[] = [
   tuckA(250), tuckA(263), tuckA(300),

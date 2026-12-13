@@ -1,20 +1,19 @@
 // Spec decision 29: the toggle state, as pure transitions.
 import {describe, expect, it} from 'vitest';
 import {
-  LAYER_KEYS, makeToggles, setHighlightPartial, setLayer, setNetKindOutlines, setRaw, setStorey, visibleStoreys, withStoreys,
+  LAYER_KEYS, makeToggles, setLayer, setRaw, setStorey, visibleStoreys, withStoreys,
 } from '../src/viewer/toggles.ts';
 
 describe('toggle state', () => {
-  it('starts with faces and Edges on, vertices, Cell outlines and raw off, every storey shown', () => {
+  it('starts with faces and Edges on, vertices and raw off, every storey shown', () => {
     const t = makeToggles([0, 1, 2]);
-    expect(t.layers).toEqual({faces: true, edges: true, vertices: false, cellOutlines: false});
+    expect(t.layers).toEqual({faces: true, edges: true, vertices: false});
     expect(t.raw).toBe(false);
-    expect(t.highlightPartial).toBe(false);
     expect([...visibleStoreys(t)].sort()).toEqual([0, 1, 2]);
   });
 
-  it('has a switch for each of faces, Edges, vertices and Cell outlines', () => {
-    expect([...LAYER_KEYS].sort()).toEqual(['cellOutlines', 'edges', 'faces', 'vertices']);
+  it('has a switch for each of faces, Edges and vertices', () => {
+    expect([...LAYER_KEYS].sort()).toEqual(['edges', 'faces', 'vertices']);
   });
 
   it('sets each layer on its own and leaves the others', () => {
@@ -46,11 +45,8 @@ describe('toggle state', () => {
     expect(setStorey(t, 5, false)).toBe(t);
   });
 
-  it('switches raw mode and the outline colouring', () => {
-    const t = makeToggles([0]);
-    expect(setRaw(t, true).raw).toBe(true);
-    expect(setNetKindOutlines(t, true).netKindOutlines).toBe(true);
-    expect(setHighlightPartial(t, true).highlightPartial).toBe(true);
+  it('switches raw mode', () => {
+    expect(setRaw(makeToggles([0]), true).raw).toBe(true);
   });
 
   it('a new fixture keeps the layer choices and shows every one of its storeys', () => {

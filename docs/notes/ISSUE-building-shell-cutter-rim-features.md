@@ -26,8 +26,8 @@ Each asserts the correct result: a clean build, every invariant. None is a pin o
 | Test | Case | What it reads |
 |---|---|---|
 | pitch sweep, 300 and 250 cm | `P45.258u` | 2 Unclassified Edges, at (400, 0, base) to (400, 200, ·) and to (500, 100, ·) |
-| pitch ends | `G5h250u`, `G5h260u`, `G5h270u`, `G5h280u`, `G5h290u`, `G5h300u` | a Cells throw on the hip diagonal (50, 50) to (100, 99.9971) |
-| pitch ends | `G6.015h250u`, `G6.015h300u`, `G6.57h250u`, `G6.9h250u` | pinned before, signature moved by a float32 hair; the pin is removed |
+| pitch ends | `G5h250u`, `G5h260u`, `G5h270u`, `G5h280u`, `G5h290u`, `G5h300u` | 1 Unclassified Edge, vertical at (400, 200), from the lower roof up to the upper storey's plate |
+| pitch ends | `G6.015h250u`, `G6.015h300u`, `G6.57h250u`, `G6.9h250u` | pinned before, signature moved by a float32 hair; the pin is removed; now 1 Unclassified Edge, vertical at (400, 200), where the Cells' throw was |
 | widened pitch sweep | `BridgeOverBlock@22.5`, `@22.5/7r`, `/30r`, `/45r`, `/60r`, `/75r` | `cleanMesh`: cap 42 can neither flip nor merge its apex into its long edge, at (200, 200, 332.84) |
 | widened pitch sweep | `BridgeOverBlock@44`, `@49`, `@63`, `@64` | pinned before, SoffitJunction ends moved by 1/1024 cm; the pin is removed (the genus is the old defect) |
 | nudges at 250 cm | `RidgeEdge5` | pinned before, 2 Unclassified Edges, now 1; the pin is removed |
@@ -43,8 +43,10 @@ Each asserts the correct result: a clean build, every invariant. None is a pin o
   its long edge from that vertex to the wall's top corner and the kink as its apex, 0.003 cm off the edge, which is a cap the
   cleaning's flip and merge both refuse.
 - **`G5h250u` to `G5h300u`.** The hip diagonal ends at a vertex (200, 199.9935, 267.4975), 0.0065 cm from the island's corner
-  (200, 200, 267.498): two vertices apart by more than the cleaning merges and less than the shell resolves. The Cells interpolate
-  along the diagonal to (100, 99.997), which lies on no ShellEdge. It is the family `PITCH_END_DEFECTS` pins as a low-pitch pocket.
+  (200, 200, 267.498): two vertices apart by more than the cleaning merges and less than the shell resolves. The Cells interpolated
+  along the diagonal to (100, 99.997), which lay on no ShellEdge, and threw; the Cell removal (BSA.D398) deleted that throw and the
+  Edge remains: 1 Unclassified Edge, vertical at (400, 200), from the lower roof (z 267.498 in `G5h250u` to 321.074 in `G6.015h300u`)
+  up to the upper storey's plate at twice the storey height. It is the family `PITCH_END_DEFECTS` pinned as a low-pitch pocket.
 
 No inset or start tried clears all of them (0.5, 2 and 3 cm for both lengths each move the members and none clears the set).
 

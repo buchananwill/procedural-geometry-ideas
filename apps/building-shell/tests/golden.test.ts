@@ -134,7 +134,7 @@ describe("the golden additions: decisions 156's F3 and 161's rule oracles, and 1
     expect(doc.rings.map(r => [r.ringIndex, r.modelIndex, r.corners[0]])).toEqual([[0, 7, {x: 1000, y: 0}], [1, 20, {x: 1000, y: 800}]]);
     const shell = JSON.parse(committed('AsymmetricLScrambled.json')) as BuildingShell;
     expect(shell.faces.filter(x => x.tag.kind === 'Gable').map(x => x.sources)).toEqual([[{ringModelIndex: 7, side: 2}]]);
-    const models = new Set(shell.cells.flatMap(c => (c.source ? [c.source.ringModelIndex] : [])));
+    const models = new Set(shell.faces.flatMap(x => x.sources.map(s => s.ringModelIndex)));
     expect([...models].sort((a, b) => a - b)).toEqual([7, 20]);
   });
 

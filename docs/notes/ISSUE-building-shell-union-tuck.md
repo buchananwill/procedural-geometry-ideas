@@ -6,7 +6,7 @@ status: resolved
 date: 2026-11-14
 verified_by:
   - apps/building-shell/tests/tuck.test.ts
-  - "ISSUE-building-shell-union-tuck.md: the split-band courtyards a tuck made throw in Cell laying build"
+  - "ISSUE-building-shell-union-tuck.md: the split-band courtyards a tuck once made throw build"
   - "ISSUE-building-shell-union-tuck.md: the pinned cases the tuck pass cured are clean"
 ---
 
@@ -18,7 +18,7 @@ WP-C1 (BSA.D268) and both are now resolved.
 
 ## What threw
 
-Cell laying in [cells.ts](../../apps/building-shell/src/cells.ts) threw one of two errors:
+Cell laying (`cells.ts`, deleted by the Cell removal) threw one of two errors:
 
 ```
 cell <id>: side <a>-<b> (<x>, <y>, <z>) to (<x>, <y>, <z>) reads ShellEdge <n>, its NetEdge -1
@@ -64,10 +64,10 @@ The tuck is **labelled, not removed**. No triangle is deleted and nothing is wel
   the same genus.
 - **Labelled.** After the re-tag, every triangle of either layer that lies in the tuck takes the new face kind `Tuck`.
   It keeps its storey, wall, plane and part. The rest of each real face keeps its own kind, identity and provenance.
-- **No Cells.** No Cells are laid on a `Tuck` face, as none are laid on `Ground` or `Internal`.
+- **No Cells.** The shell lays no Cells on any face (Cell removal decision 1); the tuck's two layers carry no ShellEdge.
 - **Rims read through.** On a rim line, one layer meets a real face X and the other meets a real face Y. The true
   building has one edge there, X against Y. That edge is one ShellEdge with faces X and Y and the kind the Edge table
-  gives the pair, so the Cells of X and Y share its NetEdges. A rim where both layers meet the same face is not an edge,
+  gives the pair. A rim where both layers meet the same face is not an edge,
   and neither is the fold. Both are in [edges.ts](../../apps/building-shell/src/edges.ts).
 - **Guarded.** A fold left between two faces that are not both `Tuck` is a hard error that names its place and faces.
 - **Reported.** `ShellReport.tucks` counts the tucks, and the viewer draws `Tuck` in its own colour.
@@ -134,7 +134,7 @@ twins):
 - No prevention is clearly cheap. Embedding, trimming or pushing a part each adds faces to tag and moves the contact to
   the upper plate, a known tuck site; burying the contact again would change spec decision 2's outline.
 
-**Accepted as labelled artefacts (BSA.D384).** The tuck pass already labels both layers `Tuck` and lays no Cells on
+**Accepted as labelled artefacts (BSA.D384).** The tuck pass already labels both layers `Tuck` and
 them, which covers all 97 builds, so no prevention is made. The rise from 4 to 97 tucked builds is a known cost for the
 Cell-free unit and for the MCF reading of the shell.
 

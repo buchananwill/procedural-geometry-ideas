@@ -272,23 +272,23 @@ describe('decision 11: a line extent holding a stretch that stands apart is not 
 
 // ---- Decisions 1, 2 and 12 to 14: the settings in memory and on the wire ------------------------------------------
 
-/** A whole shell, exactly: the union's mesh and tags, and step 4's faces, Edges and Cells. */
+/** A whole shell, exactly: the union's mesh and tags, and step 4's faces with their sources, and Edges. */
 const shellKey = (b: ShellBuild): string => JSON.stringify([
   Array.from(b.union.mesh.positions), Array.from(b.union.mesh.tris), b.union.triTags,
-  b.shell.faces.map(x => [x.tag, x.area, x.sources ?? null]), b.shell.edges.map(e => e.kind), b.shell.cells.map(c => [c.face, c.whole, c.source]),
+  b.shell.faces.map(x => [x.tag, x.area, x.sources ?? null]), b.shell.edges.map(e => e.kind),
 ]);
 
-/** A shell's structure, triangulation aside: faces by kind, plane and area (0.1 cm²), Edge kinds, Cells and their sources. */
+/** A shell's structure, triangulation aside: faces by kind, plane and area (0.1 cm²), their sources, and Edge kinds. */
 const shellShape = (b: ShellBuild): string => JSON.stringify({
-  faces: b.shell.faces.map(faceSignature).sort(),
-  edges: b.shell.edges.map(e => e.kind).sort(), cells: b.shell.cells.map(c => `${b.shell.faces[c.face].tag.kind}|${c.whole}|${JSON.stringify(c.source)}`).sort(),
+  faces: b.shell.faces.map(f => `${faceSignature(f)}|${JSON.stringify(f.sources)}`).sort(),
+  edges: b.shell.edges.map(e => e.kind).sort(),
 });
 
 describe('decision 2: every default reproduces today\'s roof (WP-S1.1, L3: whole shells)', () => {
   /** A fixture with every gable run's settings but `maxHeight`, which has no default to spell, spelt at their defaults. */
   const spelt = (f: ShellFixture): ShellFixture => ({...f, name: `${f.name}Spelt`, rings: f.rings.map(r => ({...r, sides: Object.fromEntries(Object.entries(r.sides ?? {}).map(([k, s]) => [k,
     s.runs ? {...s, runs: s.runs.map(x => (x.form === 'gable' ? {...x, limit: 'ridgeSlope' as const, facing: 'centreLine' as const, apart: false} : x))} : s]))}))});
-  it.each(RISE_FIXTURES.map(f => [f.name, f] as const))('%s: builds the same shell, mesh, tags, faces, Edges and Cells, with every default spelt', async (_, f) => {
+  it.each(RISE_FIXTURES.map(f => [f.name, f] as const))('%s: builds the same shell, mesh, tags, faces, Edges and sources, with every default spelt', async (_, f) => {
     expect(shellKey(await buildShellDetailed(spelt(f)))).toBe(shellKey(await build(f)));
   });
 

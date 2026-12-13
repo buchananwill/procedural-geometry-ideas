@@ -1,9 +1,8 @@
-// Step 4 end to end on every fixture: decision 32's WP3 invariants, the net's own invariants (journal decisions 58 to
-// 60), the report (decision 33), and each fixture's own assertions (decisions 34 to 40).
+// Step 4 end to end on every fixture: decision 32's WP3 invariants, the vertex set, the report (decision 33), and each
+// fixture's own assertions (decisions 34 to 40). The vertex rules are `vertices.test.ts`'s.
 import {beforeAll, describe, expect, it} from 'vitest';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {EdgeKind, ShellEdge, ShellVertex, snapPoint} from '../src/edges.ts';
-import type {Vec2} from 'manifold-3d';
 import {errorMessage} from '../src/errors.ts';
 import {ShellFace, facePlane, loopArea} from '../src/faces.ts';
 import {FixtureRing, RingSides, SHELL_FIXTURES, STOREY_HEIGHT_CM, ShellFixture, fixtureByName, ring} from '../src/fixture.ts';
@@ -11,17 +10,14 @@ import {getManifold} from '../src/manifold.ts';
 import {tanDeg} from '../src/ring-forms.ts';
 import {CASES} from '../src/roof/cases.ts';
 import {Rect, Sel, buildFromRects} from '../src/roof/model.ts';
-import {
-  CONVENTION_CHEEK, CONVENTION_CORNER_BY_GEOMETRY, CONVENTION_ROOF_LINES_CUT, CONVENTION_UNDERSIDE_ROOF_INTERIOR, ROOF_LINE_KINDS,
-  ShellBuild, ShellReport, buildShellDetailed, buildShellFromUnion,
-} from '../src/shell.ts';
+import {CONVENTION_CHEEK, CONVENTION_CORNER_BY_GEOMETRY, ShellBuild, ShellReport, buildShellDetailed, buildShellFromUnion} from '../src/shell.ts';
 import {planChecked} from '../src/storey.ts';
 import {FaceTag, Vec3, clusterKeyOf} from '../src/tags.ts';
 import {unionPlans} from '../src/union.ts';
-import {cross2} from '../src/vec3.ts';
 import {SNAP_STEPS_PER_CM} from '../src/weld.ts';
-import {AREA_TOL, SNAP_MOVE, dist, faceLoopViolations, planHolds, tagPlaneViolations} from './shell-invariants.ts';
+import {AREA_TOL, dist, faceLoopViolations, planHolds, tagPlaneViolations} from './shell-invariants.ts';
 import {RISE_FRONTS_CM2, UPPER_GABLE_CM2, UPPER_ROOF_CM2, UPPER_WALL_ON_SIDE_CM2, UPPER_WALL_ON_Y0_CM2} from './narrow-upper.ts';
+import {HIP_TOUCH_OFF, HIP_TOUCH_ON} from './test-builds.ts';
 
 const TAN30 = Math.tan(Math.PI / 6);
 const TAN60 = Math.sqrt(3);
@@ -40,18 +36,8 @@ const U_PROBE: ShellFixture = {name: 'UProbe', cellSize: 50, storeyHeight: STORE
 async function buildUProbe(): Promise<ShellBuild> {
   const wasm = await getManifold();
   const plan = planChecked(U_PROBE.name, 0, 0, STOREY_HEIGHT_CM, buildFromRects(U_RECTS, U_SELS, tanDeg(45)));
-  return buildShellFromUnion(wasm, U_PROBE, unionPlans(wasm, U_PROBE.name, [plan]));
+  return buildShellFromUnion(U_PROBE, unionPlans(wasm, U_PROBE.name, [plan]));
 }
-
-/**
- * The correctness reviewer's hip-touch probes (journal decision 96, F1 and F2): storey 1 stands on storey 0's 45
- * degree hip with one corner on the hip line x = y, at (70, 70) off the lattice and at (100, 100) on it.
- */
-const hipTouch = (name: string, upper: Rect): ShellFixture => ({
-  name, cellSize: 50, storeyHeight: STOREY_HEIGHT_CM, rings: [ring([0, 0, 600, 600], 0, 1, 45), ring(upper, 1, 1, 45)],
-});
-const HIP_TOUCH_OFF = hipTouch('HipTouchOffLattice', [30, 70, 70, 170]);
-const HIP_TOUCH_ON = hipTouch('HipTouchOnLattice', [50, 100, 100, 200]);
 
 /** One fixture's build, or the error it threw (journal decision 100, N6). */
 type BuildOutcome = ShellBuild | Error;
@@ -109,22 +95,6 @@ function vertexNear(b: ShellBuild, p: Vec3): ShellVertex {
 // ---- Decision 32's WP3 invariants -------------------------------------------------------------------------------
 
 describe('decision 32 invariants (WP3 part)', () => {
-  it.each(ALL)('%s: every Cell polygon lies on its face', name => {
-    const b = get(name);
-    for (const c of b.shell.cells) {
-      const f = b.shell.faces[c.face];
-      for (const p of c.polygon) {
-        expect(Math.abs(f.normal[0] * p[0] + f.normal[1] * p[1] + f.normal[2] * p[2] - f.offset)).toBeLessThanOrEqual(SHELL_TOLERANCE_CM);
-      }
-      // Within the face's region: the lattice frame's projection, read as in plan for a plan face, else in (u, z).
-      const fr = b.frames[c.face];
-      if (!fr) throw new Error(`cell ${c.id} on face ${c.face}, which has no lattice`);
-      const flat = (p: Vec3): Vec3 => [p[fr.s], p[fr.t], 0];
-      const projected: ShellFace = {...f, loops: f.loops.map(l => l.map(flat))};
-      for (const p of c.polygon) expect(planHolds(projected, p[fr.s], p[fr.t]), `cell ${c.id} corner (${p})`).toBe(true);
-    }
-  });
-
   // Spec decision 32 as amended (journal decisions 110 and 122, F-E): each face's loops against its own triangles.
   it.each(ALL)("%s: every ShellFace's loops lie within tolerance of its triangles' boundary, by Hausdorff distance", name => {
     expect(faceLoopViolations(get(name))).toEqual([]);
@@ -134,59 +104,11 @@ describe('decision 32 invariants (WP3 part)', () => {
   it.each(ALL)("%s: every output triangle lies on its tag's generating plane", name => {
     expect(tagPlaneViolations(get(name))).toEqual([]);
   });
-
-  it.each(ALL)('%s: each face\'s Cells tile its lattice projection', name => {
-    const b = get(name);
-    const byFace = new Map<number, number>();
-    for (const c of b.shell.cells) {
-      const fr = b.frames[c.face];
-      if (!fr) throw new Error(`cell ${c.id} has no frame`);
-      const n: Vec3 = [0, 0, 0];
-      n[3 - fr.s - fr.t] = 1;
-      byFace.set(c.face, (byFace.get(c.face) ?? 0) + Math.abs(loopArea(c.polygon.map(p => [p[fr.s], p[fr.t], 0]), [0, 0, 1])));
-    }
-    b.frames.forEach((fr, f) => {
-      if (!fr) return;
-      const face = b.shell.faces[f];
-      const r = 3 - fr.s - fr.t;
-      // Cells stand on the 1/1024 cm grid and the face's loops on the manifold's float32 positions: snapping moves a
-      // vertex at most SNAP_MOVE, so the two areas may part by up to SNAP_MOVE times the face's perimeter.
-      const perimeter = face.loops.reduce((s, l) => s + l.reduce((t, p, i) => t + dist(p, l[(i + 1) % l.length]), 0), 0);
-      expect(Math.abs((byFace.get(f) ?? 0) - face.area * Math.abs(face.normal[r])), `face ${f}`).toBeLessThan(AREA_TOL + SNAP_MOVE * perimeter);
-    });
-  });
 });
 
-// ---- The net's invariants ---------------------------------------------------------------------------------------
+// ---- Vertices and Edges -----------------------------------------------------------------------------------------
 
-describe('the net (journal decisions 58 to 60)', () => {
-  it.each(ALL)('%s: NetEdges pair Cell sides one to one', name => {
-    const b = get(name);
-    const {cells, netEdges, edges} = b.shell;
-    for (const n of netEdges) {
-      if (n.shellEdge < 0) {
-        expect(n.cells, `interior NetEdge ${n.id}`).toHaveLength(2);
-        expect(cells[n.cells[0]].face).toBe(cells[n.cells[1]].face);
-      } else {
-        const faces = edges[n.shellEdge].faces.filter(f => b.frames[f] !== null);
-        expect(n.cells.length, `NetEdge ${n.id} on ShellEdge ${n.shellEdge}`).toBe(faces.length);
-        expect(n.cells.map(c => cells[c].face).sort()).toEqual([...faces].sort());
-      }
-    }
-    for (const c of cells) {
-      c.sides.forEach((s, i) => {
-        const n = netEdges[s];
-        expect(n.cells).toContain(c.id);
-        expect([...n.v].sort()).toEqual([c.corners[i], c.corners[(i + 1) % c.corners.length]].sort());
-      });
-    }
-  });
-
-  it.each(ALL)('%s: every Cell winds counter-clockwise seen from outside', name => {
-    const b = get(name);
-    for (const c of b.shell.cells) expect(loopArea(c.polygon, b.shell.faces[c.face].normal)).toBeGreaterThan(0);
-  });
-
+describe('vertices and Edges (journal decision 58)', () => {
   it.each(ALL)('%s: vertices are unique grid points, and ShellEdge ends are vertices', name => {
     const b = get(name);
     const keys = new Set(b.shell.vertices.map(v => v.p.join(',')));
@@ -196,49 +118,6 @@ describe('the net (journal decisions 58 to 60)', () => {
       expect(b.shell.vertices[e.v[0]].p).toEqual(snapPoint(e.a));
       expect(b.shell.vertices[e.v[1]].p).toEqual(snapPoint(e.b));
     }
-    for (const c of b.shell.cells) c.corners.forEach((v, i) => expect(b.shell.vertices[v].p).toEqual(c.polygon[i]));
-  });
-
-  it.each(ALL)("%s: each vertex lists its NetEdges and Cells in the Cells' counter-clockwise order", name => {
-    const b = get(name);
-    const {cells, vertices, netEdges} = b.shell;
-    for (const v of vertices) {
-      const m = v.edges.length;
-      let last = -1;
-      for (const cid of v.cells) {
-        const c = cells[cid];
-        const i = c.corners.indexOf(v.id);
-        const out = c.sides[i], into = c.sides[(i - 1 + c.corners.length) % c.corners.length];
-        const j = v.edges.indexOf(out);
-        expect(j, `vertex ${v.id} cell ${cid}`).toBeGreaterThan(last);
-        expect(v.edges[(j + 1) % m], `vertex ${v.id} cell ${cid}`).toBe(into);
-        last = j;
-      }
-      // Every incidence is listed exactly once.
-      expect([...v.edges].sort((x, y) => x - y)).toEqual(netEdges.filter(n => n.v.includes(v.id)).map(n => n.id));
-      expect([...v.cells].sort((x, y) => x - y)).toEqual(cells.filter(c => c.corners.includes(v.id)).map(c => c.id));
-    }
-  });
-
-  it.each(ALL)('%s: at a lattice corner inside a face, the NetEdges turn counter-clockwise seen from outside', name => {
-    const b = get(name);
-    const {vertices, netEdges, faces} = b.shell;
-    let checked = 0;
-    for (const v of vertices) {
-      if (v.faces.length !== 1 || v.edges.length !== 4 || v.cells.length !== 4) continue;
-      const n = faces[v.faces[0]].normal;
-      const dir = (e: number): Vec3 => {
-        const o = vertices[netEdges[e].v[0] === v.id ? netEdges[e].v[1] : netEdges[e].v[0]].p;
-        return [o[0] - v.p[0], o[1] - v.p[1], o[2] - v.p[2]];
-      };
-      for (let i = 0; i < 4; i++) {
-        const d0 = dir(v.edges[i]), d1 = dir(v.edges[(i + 1) % 4]);
-        const cr: Vec3 = [d0[1] * d1[2] - d0[2] * d1[1], d0[2] * d1[0] - d0[0] * d1[2], d0[0] * d1[1] - d0[1] * d1[0]];
-        expect(cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2]).toBeGreaterThan(0);
-      }
-      checked++;
-    }
-    expect(checked).toBeGreaterThan(0);
   });
 
   it("orders a ground corner's faces counter-clockwise from outside: y = 0 wall, x = 0 wall, Ground", () => {
@@ -255,62 +134,34 @@ describe('the net (journal decisions 58 to 60)', () => {
     const id = (f: number): string => b.faces.identities[f];
     expect(b.shell.edges.filter(e => id(e.faces[0]) === id(e.faces[1])).map(e => e.id)).toEqual([]);
   });
-
-  it.each(ALL)('%s: a NetEdge on a ShellEdge takes its kind, an interior one its face\'s (decision 25)', name => {
-    const b = get(name);
-    const {netEdges, edges, cells, faces, vertices} = b.shell;
-    for (const n of netEdges) {
-      if (n.shellEdge >= 0) { expect(n.kind).toBe(edges[n.shellEdge].kind); continue; }
-      const kind = faces[cells[n.cells[0]].face].tag.kind;
-      const level = Math.abs(vertices[n.v[0]].p[2] - vertices[n.v[1]].p[2]) <= SHELL_TOLERANCE_CM;
-      const want: Record<string, EdgeKind> = {
-        Wall: level ? 'WallHorizontal' : 'WallVertical', Gable: level ? 'GableHorizontal' : 'GableVertical',
-        Cheek: level ? 'GableHorizontal' : 'GableVertical', Underside: 'RoofInterior', Roof: 'RoofInterior',
-      };
-      expect(n.kind).toBe(want[kind]);
-    }
-  });
-
-  it.each(ALL)('%s: Cells lie on every Wall, Gable, Cheek, Roof and Underside face, and on no Ground face', name => {
-    const b = get(name);
-    const withCells = new Set(b.shell.cells.map(c => c.face));
-    for (const f of b.shell.faces) {
-      const laid = ['Wall', 'Gable', 'Cheek', 'Roof', 'Underside'].includes(f.tag.kind);
-      expect(withCells.has(f.id), `face ${f.id} ${b.faces.identities[f.id]}`).toBe(laid);
-    }
-  });
 });
 
 // ---- The report (decision 33) ---------------------------------------------------------------------------------------
 
 /** A fixture's report as measured: its conflict count (union.test.ts pins the strings) and the rest exactly. */
-type ReportPin = Pick<ShellReport, 'partialCells' | 'newEdgeKinds' | 'newConventions'> & {conflicts: number};
+type ReportPin = Pick<ShellReport, 'newEdgeKinds' | 'newConventions'> & {conflicts: number};
 type KindsPin = Pick<ShellReport, 'newEdgeKinds' | 'newConventions'>;
-// Every fixture with a Hip cuts a Roof Cell exactly (journal decision 96, F5). DefaultChalet has none, and its one
-// Ridge runs on the Cell line y = 500, so it lists no convention at all.
-const SOFFIT: KindsPin = {newEdgeKinds: ['SoffitEdge', 'SoffitJunction'], newConventions: [CONVENTION_UNDERSIDE_ROOF_INTERIOR, CONVENTION_ROOF_LINES_CUT]};
-const PLAIN: KindsPin = {newEdgeKinds: [], newConventions: [CONVENTION_ROOF_LINES_CUT]};
-const CORNERED: KindsPin = {newEdgeKinds: [], newConventions: [CONVENTION_CORNER_BY_GEOMETRY, CONVENTION_ROOF_LINES_CUT]};
+// The shell's conventions are the Cheek's and the corner's (Cell removal decisions 6 and 7).
+const SOFFIT: KindsPin = {newEdgeKinds: ['SoffitEdge', 'SoffitJunction'], newConventions: []};
 const NONE: KindsPin = {newEdgeKinds: [], newConventions: []};
-// Re-measured at 250 cm storeys (journal decision 102): OverhangApexOnEave 84 -> 70 (redesigned footprints) and
-// ValleyWingsPierced 116 -> 124; every other count is unchanged.
+const CORNERED: KindsPin = {newEdgeKinds: [], newConventions: [CONVENTION_CORNER_BY_GEOMETRY]};
 const REPORTS: Record<string, ReportPin> = {
   // NarrowUpperStorey's 60 degree gable would stand through the storey above, so decision 14 clips its covered stretch and no
   // Wall over Gable conflict stands. TallerUpper's 30 degree gable stays under it and is kept whole; the rim the cut leaves of it under
   // the flush wall above is Internal (covered-storey roofs decision 23, BSA.F132), so its one conflict is cured.
-  NarrowUpperStorey: {conflicts: 0, partialCells: 108, ...PLAIN},
-  NarrowUpperStoreyGabled: {conflicts: 0, partialCells: 104, ...PLAIN},
-  TallerUpper: {conflicts: 0, partialCells: 66, ...PLAIN},
-  Overhang: {conflicts: 0, partialCells: 90, ...SOFFIT},
-  OverhangApexOnEave: {conflicts: 0, partialCells: 70, ...SOFFIT},
-  Bridge: {conflicts: 0, partialCells: 48, ...SOFFIT},
-  BridgeOverBlock: {conflicts: 0, partialCells: 96, ...SOFFIT},
-  ValleyWings: {conflicts: 0, partialCells: 54, ...CORNERED},
-  ValleyWingsPierced: {conflicts: 0, partialCells: 124, ...CORNERED},
-  SingleStoreyT: {conflicts: 0, partialCells: 42, ...CORNERED},
-  DefaultChalet: {conflicts: 0, partialCells: 56, ...NONE},
-  // Journal decision 115: the courtyard's four inner corners are InternalCorners, and its hips cut Roof Cells.
-  Courtyard: {conflicts: 0, partialCells: 48, ...CORNERED},
+  NarrowUpperStorey: {conflicts: 0, ...NONE},
+  NarrowUpperStoreyGabled: {conflicts: 0, ...NONE},
+  TallerUpper: {conflicts: 0, ...NONE},
+  Overhang: {conflicts: 0, ...SOFFIT},
+  OverhangApexOnEave: {conflicts: 0, ...SOFFIT},
+  Bridge: {conflicts: 0, ...SOFFIT},
+  BridgeOverBlock: {conflicts: 0, ...SOFFIT},
+  ValleyWings: {conflicts: 0, ...CORNERED},
+  ValleyWingsPierced: {conflicts: 0, ...CORNERED},
+  SingleStoreyT: {conflicts: 0, ...CORNERED},
+  DefaultChalet: {conflicts: 0, ...NONE},
+  // Journal decision 115: the courtyard's four inner corners are InternalCorners.
+  Courtyard: {conflicts: 0, ...CORNERED},
 };
 
 describe('the report (decision 33)', () => {
@@ -319,7 +170,7 @@ describe('the report (decision 33)', () => {
   });
 
   it.each(SHELL_FIXTURES.map(f => f.name))('%s: matches its measured report', name => {
-    const {report, cells} = get(name).shell;
+    const {report} = get(name).shell;
     const want = REPORTS[name];
     expect(report.conflicts).toHaveLength(want.conflicts);
     expect(report.survivingInternal).toBe(0);
@@ -327,36 +178,18 @@ describe('the report (decision 33)', () => {
     expect(report.cheeks).toBe(0);
     expect(report.newEdgeKinds).toEqual(want.newEdgeKinds);
     expect(report.newConventions).toEqual(want.newConventions);
-    expect(report.partialCells).toBe(cells.filter(c => !c.whole).length);
-    expect(report.partialCells).toBe(want.partialCells);
   });
 
   it.each(ALL)('%s: lists the corner convention exactly when an InternalCorner is emitted (journal decision 90)', name => {
     const {report, edges} = get(name).shell;
     expect(report.newConventions.includes(CONVENTION_CORNER_BY_GEOMETRY)).toBe(edges.some(e => e.kind === 'InternalCorner'));
   });
-
-  it.each(ALL)('%s: a whole Cell is its full lattice square', name => {
-    const b = get(name);
-    for (const c of b.shell.cells) {
-      const fr = b.frames[c.face];
-      if (!fr) throw new Error(`cell ${c.id} has no frame`);
-      const a = Math.abs(loopArea(c.polygon.map(p => [p[fr.s], p[fr.t], 0]), [0, 0, 1]));
-      expect(c.whole).toBe(2500 - a <= SHELL_TOLERANCE_CM * 50);
-      if (c.whole) {
-        for (const p of c.polygon) {
-          expect(p[fr.s]).toBeGreaterThanOrEqual(c.lattice[0] * 50 - SHELL_TOLERANCE_CM);
-          expect(p[fr.s]).toBeLessThanOrEqual(c.lattice[0] * 50 + 50 + SHELL_TOLERANCE_CM);
-        }
-      }
-    }
-  });
 });
 
 // ---- A surviving Cheek (journal decision 77) --------------------------------------------------------------------
 
 describe('a surviving Cheek reads as a Gable (UProbe)', () => {
-  it('has one Cheek face, every Edge of it classified, and Cells with Gable interior sides', () => {
+  it('has one Cheek face and every Edge of it classified', () => {
     const b = get(U_PROBE.name);
     const {shell} = b;
     expect(shell.report.cheeks).toBe(1);
@@ -369,9 +202,6 @@ describe('a surviving Cheek reads as a Gable (UProbe)', () => {
     for (const e of around) expect(e.kind).not.toBe('Unclassified');
     // The Cheek stands on the band end x = 200 beside the arm wall's Gable: a flat vertical GableVertical between them.
     expect(around.map(e => e.kind)).toContain('GableVertical');
-    const interior = shell.netEdges.filter(n => n.shellEdge < 0 && n.cells.some(c => shell.cells[c].face === cheeks[0].id));
-    expect(interior.length).toBeGreaterThan(0);
-    for (const n of interior) expect(['GableVertical', 'GableHorizontal']).toContain(n.kind);
   });
 });
 
@@ -588,8 +418,8 @@ describe('SingleStoreyT (decision 40)', () => {
   });
 
   // Interpretation, reported to the arc lead: "its report is empty" is read as empty of findings. Taken literally it
-  // cannot hold: exact roof cuts give partial Cells (42), and its two InternalCorners list journal decision 90's
-  // convention, which the spec says is not a defect. Both are pinned in REPORTS above.
+  // cannot hold: its two InternalCorners list journal decision 90's convention, which the spec says is not a defect. It
+  // is pinned in REPORTS above.
   it('has a report empty of findings: no conflict, no surviving Internal, no Unclassified Edge, no Cheek, no new kind', () => {
     const {report} = get('SingleStoreyT').shell;
     expect({conflicts: report.conflicts, survivingInternal: report.survivingInternal, unclassifiedEdges: report.unclassifiedEdges,
@@ -635,15 +465,13 @@ describe('DefaultChalet (decision 40, journal decision 103)', () => {
 
 // ---- The degenerate twins: decision 32's invariants plus their measured topology -----------------------------------
 
-/** Faces per kind and storey, ShellEdges per kind, and the net's counts, as measured. */
-interface TwinTopology { faces: Record<string, number>; edges: Record<string, number>; vertices: number; netEdges: number; cells: number }
+/** Faces per kind and storey, ShellEdges per kind, and the vertex count, as measured. */
+interface TwinTopology { faces: Record<string, number>; edges: Record<string, number>; vertices: number }
 const TWIN_TOPOLOGY: Record<string, TwinTopology> = {
   OverhangApexOnEave: {
     faces: {Ground0: 1, Roof0: 3, Roof1: 4, Underside1: 1, Wall0: 4, Wall1: 5},
     edges: {Eaves: 8, ExternalCorner: 8, FloorLine: 2, GroundLine: 4, Hip: 6, RingJunction: 2, SoffitEdge: 3, SoffitJunction: 1},
-    // Re-measured on the redesigned footprints at 250 cm storeys (journal decision 102): faces and Edges unchanged,
-    // vertices 853 -> 596, NetEdges 1722 -> 1205, Cells 870 -> 610.
-    vertices: 596, netEdges: 1205, cells: 610,
+    vertices: 18,
   },
   // Re-measured under journal decision 96's plane identity: the L's two collinear walls on y = 0 and on x = 1000 are
   // now one face each (Wall0 8 -> 6), so their flat WallVertical seams go (2 -> 0) and the Eaves and GroundLines they
@@ -651,9 +479,7 @@ const TWIN_TOPOLOGY: Record<string, TwinTopology> = {
   ValleyWingsPierced: {
     faces: {Gable0: 2, Ground0: 1, Roof0: 4, Roof1: 4, Wall0: 6, Wall1: 6},
     edges: {Eaves: 10, ExternalCorner: 9, GroundLine: 6, Hip: 5, InternalCorner: 1, Ridge: 2, RingJunction: 6, Valley: 5, Verge: 4, WallPlate: 2},
-    // Re-measured at 250 cm storeys (journal decision 102): faces and Edges unchanged, vertices 971 -> 873, NetEdges
-    // 1896 -> 1702, Cells 926 -> 830.
-    vertices: 873, netEdges: 1702, cells: 830,
+    vertices: 29,
   },
 };
 
@@ -668,8 +494,7 @@ describe.each(Object.keys(TWIN_TOPOLOGY))('%s (degenerate twin)', name => {
     const b = get(name);
     expect(count(b.shell.faces.map(f => `${f.tag.kind}${f.tag.storey}`))).toEqual(TWIN_TOPOLOGY[name].faces);
     expect(count(b.shell.edges.map(e => e.kind))).toEqual(TWIN_TOPOLOGY[name].edges);
-    const {vertices, netEdges, cells} = TWIN_TOPOLOGY[name];
-    expect({vertices: b.shell.vertices.length, netEdges: b.shell.netEdges.length, cells: b.shell.cells.length}).toEqual({vertices, netEdges, cells});
+    expect(b.shell.vertices.length).toBe(TWIN_TOPOLOGY[name].vertices);
   });
 });
 
@@ -687,23 +512,6 @@ describe('OverhangApexOnEave pinch (decision 37)', () => {
 
 // ---- The correctness review's findings (journal decision 96) ------------------------------------------------------
 
-describe('F1: a ShellEdge end inside another ShellEdge is a vertex of both', () => {
-  it("splits storey 0's hip at storey 1's corner (70, 70, 320), off the lattice, and pairs both sides there", () => {
-    const b = get(HIP_TOUCH_OFF.name);
-    const X: Vec3 = [70, 70, STOREY_HEIGHT_CM + 70];
-    const x = vertexNear(b, X);
-    const hips = b.shell.edges.filter(e => e.kind === 'Hip' && e.faces.every(f => is('Roof', 0)(tagOf(b, f)))
-      && Math.abs(e.a[0] - e.a[1]) <= SHELL_TOLERANCE_CM && Math.abs(e.b[0] - e.b[1]) <= SHELL_TOLERANCE_CM);
-    const through = hips.filter(e => !near(e.a, X) && !near(e.b, X) && Math.min(e.a[0], e.b[0]) < 70 && Math.max(e.a[0], e.b[0]) > 70);
-    expect(through).toHaveLength(1);
-    // X ends other ShellEdges, and the hip's NetEdges meet there from both roof faces.
-    expect(b.shell.edges.filter(e => e.v.includes(x.id)).length).toBeGreaterThan(0);
-    const atX = b.shell.netEdges.filter(n => n.shellEdge === through[0].id && n.v.includes(x.id));
-    expect(atX).toHaveLength(2);
-    for (const n of atX) expect(n.cells).toHaveLength(2);
-  });
-});
-
 describe('F2: a hole touching its face\'s outer loop is two simple loops', () => {
   it("gives storey 0's west roof face an outer loop and storey 1's footprint as a hole touching it at (100, 100, 350)", () => {
     const b = get(HIP_TOUCH_ON.name);
@@ -719,60 +527,6 @@ describe('F2: a hole touching its face\'s outer loop is two simple loops', () =>
     expect(hole).toHaveLength(4);
     for (const c of corners) expect(hole.some(p => near(p, c))).toBe(true);
     expect(outer.some(p => near(p, [100, 100, H + 100]))).toBe(true);
-  });
-});
-
-describe('F3: a face meeting a vertex twice', () => {
-  it("names storey 0's pinched west roof face twice at (70, 70, 320), in fan order", () => {
-    const b = get(HIP_TOUCH_OFF.name);
-    const x = vertexNear(b, [70, 70, STOREY_HEIGHT_CM + 70]);
-    const west = facesWhere(b, is('Roof', 0)).filter(f => near(f.normal, [-Math.SQRT1_2, 0, Math.SQRT1_2]));
-    expect(west).toHaveLength(1);
-    expect(x.faces.filter(f => f === west[0].id)).toHaveLength(2);
-  });
-});
-
-describe('F4: every Cell\'s lattice index', () => {
-  it.each(ALL)('%s: matches the square its polygon lies in, on both axes', name => {
-    const b = get(name);
-    for (const c of b.shell.cells) {
-      const fr = b.frames[c.face];
-      if (!fr) throw new Error(`cell ${c.id} has no frame`);
-      const pts: Vec2[] = c.polygon.map(p => [p[fr.s], p[fr.t]]);
-      // The polygon's area centroid lies strictly inside the one square holding the whole polygon.
-      let a = 0, cs = 0, ct = 0;
-      pts.forEach((p, i) => {
-        const q = pts[(i + 1) % pts.length];
-        const w = cross2(p, q);
-        a += w; cs += (p[0] + q[0]) * w; ct += (p[1] + q[1]) * w;
-      });
-      const centroid = [cs / (3 * a), ct / (3 * a)];
-      expect([Math.floor(centroid[0] / 50), Math.floor(centroid[1] / 50)], `cell ${c.id}`).toEqual(c.lattice);
-      for (const p of pts) {
-        for (const ax of [0, 1]) {
-          expect(p[ax]).toBeGreaterThanOrEqual(c.lattice[ax] * 50 - SHELL_TOLERANCE_CM);
-          expect(p[ax]).toBeLessThanOrEqual(c.lattice[ax] * 50 + 50 + SHELL_TOLERANCE_CM);
-        }
-      }
-    }
-  });
-});
-
-describe('F5: the exact roof cut is a new convention', () => {
-  const box = (name: string, depth: number): ShellFixture => ({
-    name, cellSize: 50, storeyHeight: STOREY_HEIGHT_CM, rings: oneStoreyRings([[0, 0, 400, depth]], 45, [{W: {form: 'gable'}, E: {form: 'gable'}}]),
-  });
-
-  it('is not listed for a gabled box whose only roof line, its Ridge, runs on a Cell line', async () => {
-    const {shell} = await buildShellDetailed(box('RidgeOnLattice', 300));
-    expect(shell.edges.filter(e => ROOF_LINE_KINDS.includes(e.kind)).map(e => e.kind)).toEqual(['Ridge']);
-    expect(shell.report.newConventions).not.toContain(CONVENTION_ROOF_LINES_CUT);
-  });
-
-  it('is listed once its Ridge runs off the Cell lines', async () => {
-    const {shell} = await buildShellDetailed(box('RidgeOffLattice', 250));
-    expect(shell.edges.filter(e => ROOF_LINE_KINDS.includes(e.kind)).map(e => e.kind)).toEqual(['Ridge']);
-    expect(shell.report.newConventions).toContain(CONVENTION_ROOF_LINES_CUT);
   });
 });
 
@@ -796,8 +550,7 @@ describe('F6: the shell does not depend on how the plan was split into Rings', (
     });
     expect(three.shell.faces.map(f => faceSig(three, f)).sort()).toEqual(one.shell.faces.map(f => faceSig(one, f)).sort());
     expect(three.shell.edges.map(e => edgeSig(three, e)).sort()).toEqual(one.shell.edges.map(e => edgeSig(one, e)).sort());
-    const counts = (b: ShellBuild): number[] => [b.shell.vertices.length, b.shell.netEdges.length, b.shell.cells.length];
-    expect(counts(three)).toEqual(counts(one));
+    expect(three.shell.vertices.length).toBe(one.shell.vertices.length);
   });
 
   it("gives Bridge's storey 2 one Wall face per wall plane and no flat WallVertical seam", () => {

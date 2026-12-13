@@ -202,7 +202,6 @@ export const ShellReportSchema = z.strictObject({
   unclassifiedEdges: z.number(),
   cheeks: z.number(),
   tucks: z.number().int().nonnegative(),
-  partialCells: z.number(),
   newEdgeKinds: z.array(z.enum(EDGE_KINDS)),
   newConventions: z.array(z.string()),
   droppedRings: z.array(z.number().int().nonnegative()),
@@ -214,7 +213,6 @@ export const ShellReportSchema = z.strictObject({
 export const LIVE_RESIDUE_CLASSES = [
   'algorithm-B Cheek',
   'sub-tolerance roof feature',
-  'low-pitch pocket',
   'roof meets the floor above',
   'near-touching islands',
 ] as const;
@@ -238,7 +236,7 @@ export const RETIRED_BY_RING_DROP = ['courtyard cut collinear with a jutting wal
 
 /**
  * Journal decision 272 (WP-C3): the residue class the tuck pass leaves with no member. Every case pinned to the U8 class
- * is one tuck Manifold's union leaves (BSA.F87), labelled Tuck and given no Cells; each builds clean.
+ * is one tuck Manifold's union leaves (BSA.F87), labelled Tuck; each builds clean.
  */
 export const RETIRED_BY_TUCKS = ['edge contact between opposite coplanar faces'] as const;
 
@@ -251,10 +249,17 @@ export const RETIRED_BY_TUCKS = ['edge contact between opposite coplanar faces']
 export const RETIRED_BY_HOLED_ROOF = ['algorithm-B cut-piece overshoot'] as const;
 
 /**
+ * Cell removal decision 52: the residue class the Cell removal leaves with no member. Every case pinned to the low-pitch
+ * pocket built clean once Cells were gone: the pocket was a Cell laying's throw, and the one golden member, `G5.86h250`,
+ * is a clean golden under its own name (`CELL_REMOVAL_PROMOTIONS`).
+ */
+export const RETIRED_BY_CELL_REMOVAL = ['low-pitch pocket'] as const;
+
+/**
  * Every residue class the golden set records as emptied, whatever emptied it: no golden case is of one. Each keeps its
  * name in `RESIDUE_CLASS_NAMES`, so the manifest's schema still accepts it.
  */
-export const RETIRED_RESIDUE_CLASSES = [...RETIRED_BY_GABLE_RISES, ...RETIRED_BY_RING_DROP, ...RETIRED_BY_TUCKS, ...RETIRED_BY_HOLED_ROOF] as const;
+export const RETIRED_RESIDUE_CLASSES = [...RETIRED_BY_GABLE_RISES, ...RETIRED_BY_RING_DROP, ...RETIRED_BY_TUCKS, ...RETIRED_BY_HOLED_ROOF, ...RETIRED_BY_CELL_REMOVAL] as const;
 
 /**
  * Journal decision 161 (Info): every residue class, live and retired, by a stable name. A residue's violation strings
@@ -333,7 +338,7 @@ export type GoldenEntry = z.output<typeof GoldenEntrySchema>;
 export const MANIFEST_FILE = 'manifest.json';
 
 /** The manifest's schema tag. */
-export const GOLDEN_SCHEMA = 'building-shell/golden@1';
+export const GOLDEN_SCHEMA = 'building-shell/golden@2';
 
 /** The manifest: every named fixture, in the golden set's order. */
 export const GoldenManifestSchema = z.strictObject({schema: z.literal(GOLDEN_SCHEMA), fixtures: z.array(GoldenEntrySchema)});

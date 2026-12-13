@@ -1,5 +1,4 @@
-// Spec decision 32's invariants and the net's own (journal decisions 58 to 60), as one function returning every
-// violation found, so a sweep of hundreds of builds reports each failing case by name rather than one expect at a time.
+// Spec decision 32's invariants as the Cell removal leaves them, as one function returning every violation found, so a sweep of hundreds of builds reports each failing case by name rather than one expect at a time.
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {snapPoint} from '../src/edges.ts';
 import {ShellFace, loopArea, meshPoint} from '../src/faces.ts';
@@ -293,50 +292,6 @@ export function tagPlaneViolations(b: ShellBuild): string[] {
 }
 
 /**
- * Journal decision 60 (and 110, C3): each vertex lists its NetEdges and Cells in its Cells' counter-clockwise order,
- * each Cell between the side it leaves by and the one it arrives by, and every incidence exactly once. The lists are
- * runs in turn: a run either ends at a gap, or closes on its own first NetEdge, as each sheet's fan does at a pinch
- * (journal decision 110, C1), and a single closed fan is one such run.
- */
-export function cyclicOrderViolations(b: ShellBuild): string[] {
-  const {cells, vertices, netEdges} = b.shell;
-  const out: string[] = [];
-  const edgesAt: number[][] = vertices.map(() => []), cellsAt: number[][] = vertices.map(() => []);
-  for (const n of netEdges) for (const v of n.v) edgesAt[v].push(n.id);
-  for (const c of cells) for (const v of c.corners) cellsAt[v].push(c.id);
-  const sorted = (xs: number[]): string => [...xs].sort((x, y) => x - y).join(',');
-  for (const v of vertices) {
-    let last = -1;
-    let runStart = 0;
-    let arrivedAt = -1;
-    for (const cid of v.cells) {
-      const c = cells[cid];
-      const i = c.corners.indexOf(v.id);
-      const leaving = c.sides[i], arriving = c.sides[(i - 1 + c.corners.length) % c.corners.length];
-      const j = v.edges.indexOf(leaving);
-      if (j !== arrivedAt) runStart = j; // a new run starts after a gap or a closed run
-      const next = v.edges[j + 1] === arriving ? j + 1 : v.edges[runStart] === arriving ? -1 : -2;
-      if (j <= last || next === -2) { out.push(`vertex ${v.id} lists cell ${cid} out of order`); break; }
-      last = j;
-      arrivedAt = next;
-    }
-    if (sorted(v.edges) !== sorted(edgesAt[v.id])) out.push(`vertex ${v.id} does not list each NetEdge once`);
-    if (sorted(v.cells) !== sorted(cellsAt[v.id])) out.push(`vertex ${v.id} does not list each Cell once`);
-  }
-  return out;
-}
-
-/**
- * Every violation of spec decision 32 and of the net's invariants in one build, as text; empty when it passes.
- * - decision 32: Manifold's status OK; closed, with the expected genus; `survivingInternal` 0; `cheeks` as expected;
- *   every Cell's polygon on its face's plane and inside its region; each face's area accounted for (C5); every
- *   output triangle on its tag's plane and wholly in its winning region (WP3.5's `winningRegionViolations`), no
- *   Unclassified Edge, and no ShellEdge joining two faces of one identity (C3);
- * - the net: each face's Cells tile its lattice projection; NetEdges pair Cell sides one to one; every Cell winds
- *   counter-clockwise from outside; vertices are distinct grid points; every vertex names only real faces, and lists
- *   its NetEdges and Cells in decision 60's cyclic order.
- */
-/**
  * Journal decision 156, F8: a roof rising into the floor above names its edges. Every Roof-Underside ShellEdge (F52,
  * `SoffitJunction` by decision 146) as one line with its ends, so a pin on such a shell carries where they are; none
  * when the shell has none.
@@ -347,6 +302,15 @@ export function roofUndersideLines(b: Pick<ShellBuild, 'shell'>): string[] {
   return met.length ? [`${met.length} Roof-Underside Edges: ${places(met.map(e => `${e.kind} ${segmentText(e.a, e.b)}`))}`] : [];
 }
 
+/**
+ * Every violation of spec decision 32 as the Cell removal leaves it, in one build, as text; empty when it passes.
+ * - Manifold's status OK; closed, with the expected genus per component; no near contact; `survivingInternal` 0; `cheeks`
+ *   as expected;
+ * - each face's loops and area accounted for (C5); every output triangle on its tag's plane and wholly in its winning
+ *   region (WP3.5's `winningRegionViolations`); no Unclassified Edge, and no ShellEdge joining two faces of one
+ *   identity (C3);
+ * - vertices are distinct grid points, and every vertex names only real faces.
+ */
 export function invariantViolations(b: ShellBuild, want: ShellExpectation): string[] {
   const out: string[] = [];
   const {union: u, shell} = b;
@@ -367,22 +331,6 @@ export function invariantViolations(b: ShellBuild, want: ShellExpectation): stri
     out.push(`cheeks ${shell.report.cheeks}, expected ${want.cheeks}${at.length ? `, at ${places(at)}` : ''}`);
   }
 
-  const tiled = new Map<number, number>();
-  for (const c of shell.cells) {
-    const f = shell.faces[c.face];
-    const fr = b.frames[c.face];
-    if (!fr) { out.push(`cell ${c.id} on face ${c.face}, which has no lattice`); continue; }
-    for (const p of c.polygon) {
-      const off = Math.abs(dot3(f.normal, p) - f.offset);
-      if (off > SHELL_TOLERANCE_CM) out.push(`cell ${c.id} corner (${p}) lies ${off} off its face's plane`);
-    }
-    const flat = (p: Vec3): Vec3 => [p[fr.s], p[fr.t], 0];
-    const projected: ShellFace = {...f, loops: f.loops.map(l => l.map(flat))};
-    for (const p of c.polygon) if (!planHolds(projected, p[fr.s], p[fr.t])) out.push(`cell ${c.id} corner (${p}) lies outside its face`);
-    const area = loopArea(c.polygon.map(flat), [0, 0, 1]);
-    if (loopArea(c.polygon, f.normal) <= 0) out.push(`cell ${c.id} winds clockwise from outside`);
-    tiled.set(c.face, (tiled.get(c.face) ?? 0) + Math.abs(area));
-  }
   out.push(...faceLoopViolations(b), ...tagPlaneViolations(b), ...winningRegionViolations(u));
   if (shell.report.unclassifiedEdges !== 0) {
     const at = shell.edges.filter(e => e.kind === 'Unclassified').map(e => segmentText(e.a, e.b));
@@ -391,37 +339,11 @@ export function invariantViolations(b: ShellBuild, want: ShellExpectation): stri
   for (const e of shell.edges) {
     if (b.faces.identities[e.faces[0]] === b.faces.identities[e.faces[1]]) out.push(`ShellEdge ${e.id} joins two faces of one identity`);
   }
-  b.frames.forEach((fr, f) => {
-    if (!fr) return;
-    const face = shell.faces[f];
-    const r = 3 - fr.s - fr.t;
-    const perimeter = face.loops.reduce((s, l) => s + l.reduce((t, p, i) => t + dist(p, l[(i + 1) % l.length]), 0), 0);
-    const gap = Math.abs((tiled.get(f) ?? 0) - face.area * Math.abs(face.normal[r]));
-    if (gap >= AREA_TOL + SNAP_MOVE * perimeter) out.push(`face ${f}'s Cells miss its projection by ${gap}`);
-  });
-
-  for (const n of shell.netEdges) {
-    if (n.shellEdge < 0) {
-      if (n.cells.length !== 2 || shell.cells[n.cells[0]].face !== shell.cells[n.cells[1]].face) out.push(`interior NetEdge ${n.id} borders cells ${n.cells}`);
-      continue;
-    }
-    const faces = shell.edges[n.shellEdge].faces.filter(f => b.frames[f] !== null).sort();
-    const got = n.cells.map(c => shell.cells[c].face).sort();
-    if (got.join(',') !== faces.join(',')) out.push(`NetEdge ${n.id} on ShellEdge ${n.shellEdge} borders faces ${got}, expected ${faces}`);
-  }
-  for (const c of shell.cells) {
-    c.sides.forEach((s, i) => {
-      const n = shell.netEdges[s];
-      const ends = [c.corners[i], c.corners[(i + 1) % c.corners.length]].sort().join(',');
-      if (!n.cells.includes(c.id) || [...n.v].sort().join(',') !== ends) out.push(`cell ${c.id} side ${i} is not its NetEdge ${s}`);
-    });
-  }
   const keys = new Set(shell.vertices.map(v => v.p.join(',')));
   if (keys.size !== shell.vertices.length) out.push('two vertices share a position');
   for (const v of shell.vertices) {
     if (snapPoint(v.p).join(',') !== v.p.join(',')) out.push(`vertex ${v.id} is off the grid`);
     if (v.faces.some(f => !Number.isInteger(f) || f < 0 || f >= shell.faces.length)) out.push(`vertex ${v.id} names faces ${v.faces}`);
   }
-  out.push(...cyclicOrderViolations(b));
   return out;
 }

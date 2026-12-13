@@ -66,9 +66,14 @@ describe('parseDefectCases', () => {
     }
     const withInput = cases.find(c => c.input !== undefined);
     expect(withInput?.input).toBe(`${withInput?.name}.input.json`);
-    const throws = cases.filter(c => c.error !== undefined);
-    expect(throws.length).toBeGreaterThan(0);
-    for (const c of throws) expect(c.violations).toEqual([]);
+  });
+
+  // Cell removal decisions 53 and 61: no golden throws, so the Defect cases group holds no throwing case; the manifest
+  // schema keeps its `error` variant, and an entry with one parses as a case with that error and no violations.
+  it('lists no throwing case, and parses a manifest entry with an error as a case with that error and no violations', () => {
+    expect(cases.filter(c => c.error !== undefined)).toEqual([]);
+    const [thrown] = parseDefectCases({fixtures: [{fixture: 'Thrown', clean: false, residueClass: 'a class', error: 'a build error'}]});
+    expect(thrown).toMatchObject({name: 'Thrown', residueClass: 'a class', error: 'a build error', violations: []});
   });
 
   it('leaves a non-replayable case with no input file and says why', () => {

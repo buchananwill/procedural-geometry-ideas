@@ -3,11 +3,11 @@ import {wallLabel} from '../roof/model.ts';
 import type {ShellBuild} from '../shell.ts';
 import type {FaceTag, Vec3} from '../tags.ts';
 
-/** What the cursor is over (journal decision 97, N1): a vertex, an Edge, or a surface, which carries its face and, when a Cell lies there, the Cell. */
+/** What the cursor is over (journal decision 97, N1): a vertex, an Edge, or a surface, which carries its face and the point of it under the cursor. */
 export type Hit =
   | {kind: 'vertex'; id: number}
   | {kind: 'edge'; id: number}
-  | {kind: 'surface'; face: number; cell: number | null};
+  | {kind: 'surface'; face: number; point: Vec3};
 
 const fmt = (v: number): string => (Math.round(v * 100) / 100).toString();
 export const fmtPoint = (p: Readonly<Vec3>): string => `(${p.map(fmt).join(', ')})`;
@@ -45,16 +45,6 @@ export function faceLines(build: ShellBuild, id: number): string[] {
   ];
 }
 
-export function cellLines(build: ShellBuild, id: number): string[] {
-  const c = build.shell.cells[id];
-  const f = build.shell.faces[c.face];
-  return [
-    `Cell ${id}: lattice (${c.lattice[0]}, ${c.lattice[1]}), ${c.whole ? 'whole' : 'partial'}`,
-    `on face ${c.face}: ${f.tag.kind}, storey ${f.tag.storey}`,
-    `sides ${c.sides.map(s => build.shell.netEdges[s].kind).join(', ')}`,
-  ];
-}
-
 export function edgeLines(build: ShellBuild, id: number): string[] {
   const e = build.shell.edges[id];
   const [fa, fb] = e.faces;
@@ -69,12 +59,12 @@ export function edgeLines(build: ShellBuild, id: number): string[] {
 
 export function vertexLines(build: ShellBuild, id: number): string[] {
   const v = build.shell.vertices[id];
-  const kinds = v.edges.map(n => build.shell.netEdges[n].kind);
+  const kinds = build.shell.edges.filter(e => e.v.includes(id)).map(e => e.kind);
   return [
     `Vertex ${id}`,
     `position ${fmtPoint(v.p)} cm`,
     `incident Edges (${kinds.length}): ${kinds.join(', ') || 'none'}`,
-    `${v.faces.length} faces, ${v.cells.length} Cells`,
+    `${v.faces.length} faces`,
   ];
 }
 
@@ -83,6 +73,6 @@ export function readoutSections(build: ShellBuild, h: Hit): string[][] {
   switch (h.kind) {
     case 'vertex': return [vertexLines(build, h.id)];
     case 'edge': return [edgeLines(build, h.id)];
-    case 'surface': return h.cell === null ? [faceLines(build, h.face)] : [faceLines(build, h.face), cellLines(build, h.cell)];
+    case 'surface': return [faceLines(build, h.face)];
   }
 }

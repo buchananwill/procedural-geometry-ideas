@@ -7,6 +7,7 @@ import {z} from 'zod';
 import {errorMessage} from '../errors.ts';
 import {RING_FORMS, RING_SIDES, RISE_FACINGS, RISE_LIMITS} from '../fixture.ts';
 import type {FixtureRing, RingForm, RingSide, RingSides, RiseFacing, ShellFixture, SideForm, SideRun} from '../fixture.ts';
+import {alongWall, reachesOut, sourceAt} from '../provenance.ts';
 import type {ShellBuild} from '../shell.ts';
 import {readInput, writeInput} from '../wire/input-adapter.ts';
 import type {AdaptedInput} from '../wire/input-adapter.ts';
@@ -489,14 +490,15 @@ export function keepStoreys(state: ToggleState, storeys: readonly number[]): Tog
 }
 
 /**
- * Decision 15 as amended: the Ring a hit's provenance names, or null when it names none. Only Wall and Gable Cells carry
- * one (`CellSource`, journal decision 156), so a click on a roof, floor or underside face, an Edge or a vertex selects no
- * Ring. A face hit with no Cell under it falls to the face's lowest-index source. For a draft the model index is the
- * Ring's index in `fixture.rings`, since the build is made from the fixture itself.
+ * Decision 15 as amended (BSA.D402; Cell removal decisions 33 to 35): the Ring a hit's provenance names, or null when it
+ * names none. Only Wall and Gable faces carry one (`SideSource`, journal decision 156): the source under the cursor, which
+ * `sourceAt` reads from the face's spans at the hit point, or the face's lowest-index source where that reads none. A
+ * click on a roof, floor or underside face, an Edge or a vertex selects no Ring. For a draft the model index is the Ring's
+ * index in `fixture.rings`, since the build is made from the fixture itself.
  */
 export function ringOfHit(build: ShellBuild, hit: Hit): number | null {
   if (hit.kind !== 'surface') return null;
-  const cell = hit.cell === null ? undefined : build.shell.cells[hit.cell];
-  if (cell?.source) return cell.source.ringModelIndex;
-  return build.shell.faces[hit.face].sources[0]?.ringModelIndex ?? null;
+  const face = build.shell.faces[hit.face];
+  const under = sourceAt(build.spans[hit.face], alongWall(face, hit.point), reachesOut(face));
+  return (under ?? face.sources[0])?.ringModelIndex ?? null;
 }

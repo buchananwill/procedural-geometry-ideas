@@ -1,5 +1,5 @@
 // Journal decision 272 (WP-C3), on the cause BSA.F87 found: a tuck Manifold's union leaves is labelled, not removed.
-// Both layers are labelled Tuck, no Cell lies on them, each rim is one ShellEdge between the two real faces that meet
+// Both layers are labelled Tuck, no ShellEdge names them, each rim is one ShellEdge between the two real faces that meet
 // there in the true building, and a fold left unlabelled is a hard error.
 //
 // The covered-storey roofs spec cured every `Tuck*` reproducer (BSA.D378): a covered stretch of wall top keeps its gable
@@ -84,45 +84,16 @@ async function overlapArea(b: ShellBuild, face: ShellFace): Promise<number> {
   }
 }
 
-/**
- * Every pair of Cells, on any faces, that cover the same ground: Cells on one plane, of either orientation, whose
- * polygons overlap by more than `AREA_TOL`, as readable strings.
- */
-async function overlappingCells(s: BuildingShell): Promise<string[]> {
-  const wasm = await getManifold();
-  const groups: {face: ShellFace; cells: number[]}[] = [];
-  for (const c of s.cells) {
-    const f = s.faces[c.face];
-    const plane = {n: f.normal, d: f.offset};
-    let g = groups.find(x => samePlane({n: x.face.normal, d: x.face.offset}, plane) || samePlane({n: x.face.normal, d: x.face.offset}, flipPlane(plane)));
-    if (!g) { g = {face: f, cells: []}; groups.push(g); }
-    g.cells.push(c.id);
-  }
-  const out: string[] = [];
-  for (const g of groups) {
-    const polys = g.cells.map(c => planPolygon(s.cells[c].polygon, g.face.normal));
-    const each = polys.map(p => { const x = new wasm.CrossSection([p], 'Positive'); const a = x.area(); x.delete(); return a; });
-    const all = new wasm.CrossSection(polys, 'NonZero');
-    const union = all.area();
-    all.delete();
-    const sum = each.reduce((t, a) => t + a, 0);
-    if (sum - union > AREA_TOL) out.push(`Cells on face ${g.face.id}'s plane overlap by ${(sum - union).toFixed(3)}`);
-  }
-  return out;
-}
-
-/** No two Cells of a face's plane overlap, and every ShellEdge has a kind. */
-async function expectCellsOnce(b: ShellBuild): Promise<void> {
-  expect(await overlappingCells(b.shell)).toEqual([]);
+/** Every ShellEdge has a kind. */
+function expectEdgesClassified(b: ShellBuild): void {
   expect(b.shell.edges.filter(e => e.kind === 'Unclassified')).toEqual([]);
 }
 
-/** The two layers of every tuck leave no Cell, and no ShellEdge names one: what the labelling promises of a build that has a tuck. */
-async function expectTucksLabelled(b: ShellBuild): Promise<void> {
+/** No ShellEdge names a Tuck face, and every ShellEdge has a kind: what the labelling promises of a build that has a tuck. */
+function expectTucksLabelled(b: ShellBuild): void {
   const tucks = new Set(tuckFaces(b.shell).map(f => f.id));
-  expect(b.shell.cells.filter(cell => tucks.has(cell.face))).toEqual([]);
   expect(b.shell.edges.filter(e => e.faces.some(f => tucks.has(f)))).toEqual([]);
-  await expectCellsOnce(b);
+  expectEdgesClassified(b);
 }
 
 // The covered-storey roofs spec, decision 14 as BSA.D375 amends it, cures every reproducer (BSA.D378): the gable under the
@@ -137,8 +108,8 @@ describe.each(ALL_CASES.map(c => [c.fixture.name, c] as const))('covered-storey 
     expect(b.shell.report.unclassifiedEdges).toBe(0);
   });
 
-  it('lays its Cells once, and every ShellEdge has a kind', async () => {
-    await expectCellsOnce(await build(c.fixture));
+  it('has a kind on every ShellEdge', async () => {
+    expectEdgesClassified(await build(c.fixture));
   });
 });
 
@@ -162,8 +133,8 @@ describe('journal decision 272 on U8Seed6h300, the labelling control (BSA.D378):
     }
   });
 
-  it('lays no Cell on a Tuck face, no two Cells cover the same ground, and no ShellEdge names a Tuck face', async () => {
-    await expectTucksLabelled(await build(U8_SEED_6_H300));
+  it('names no Tuck face on any ShellEdge, and gives every ShellEdge a kind', async () => {
+    expectTucksLabelled(await build(U8_SEED_6_H300));
   });
 });
 
@@ -217,10 +188,6 @@ describe.each(Object.entries(RIMS))('journal decision 272: %s, each edge where i
     const [edge] = covering;
     expect(edge.kind).toBe(line.kind);
     expect(edge.faces.map(f => shell.faces[f].tag.kind).sort()).toEqual([...line.faces].sort());
-    // Every NetEdge on it carries one Cell of each of its two faces: the Cell net reads it as one edge.
-    const nets = shell.netEdges.filter(n => n.shellEdge === edge.id);
-    expect(nets.length).toBeGreaterThan(0);
-    for (const n of nets) expect(n.cells.map(x => shell.cells[x].face).sort((p, q) => p - q)).toEqual([...edge.faces].sort((p, q) => p - q));
   });
 });
 
@@ -234,7 +201,7 @@ describe.each(MIRRORED.map(c => [c.fixture.name, c] as const))('journal decision
     expect(mirrorDifferences(tucked.shell, clean.shell, c.span).differences).toEqual([]);
   });
 
-  it('every Roof face has the same area, boundary ShellEdges and Cells as its mirror', async () => {
+  it('every Roof face has the same area, boundary ShellEdges as its mirror', async () => {
     const tucked = (await build(c.fixture)).shell;
     const clean = (await build(mirrorFixture(c.fixture, c.span))).shell;
     const roofs = (s: BuildingShell): number => s.faces.filter(f => f.tag.kind === 'Roof').length;
@@ -271,7 +238,7 @@ describe('journal decision 272 on a holed island (ISSUE-building-shell-all-gable
 
   // The regression the issue records: with a holed island's hip solid bottomed at the plate (holed roof decision 25),
   // Manifold's union left a tuck on y = 800 between the N band's gable piece and the E wing's covered rise, which split
-  // the Roof on the x = 1000 wall's plane into two faces of one identity, and Cells were laid across the tuck's line.
+  // the Roof on the x = 1000 wall's plane into two faces of one identity.
   // Standing from the floor, as under the cut (journal decision 132), the union leaves no tuck.
   it('the all-gable split band H450-550B100S460D30g leaves no tuck, and its Roof on the x = 1000 wall\'s plane is one face across y = 800', async () => {
     const G = {form: 'gable'} as const;
@@ -337,14 +304,13 @@ describe('journal decision 272: a fold between two faces that are not both Tuck 
   // On `U8Seed6h300`, which tucks (BSA.F126): with the labelling taken off, the build throws, naming the fold and its faces,
   // exactly when the labelling found a tuck. A build with no tuck has no fold to leave unlabelled.
   it('fires on U8Seed6h300 with the labelling taken off, where the labelling found a tuck', async () => {
-    const wasm = await getManifold();
     const f = U8_SEED_6_H300;
     const u = await unionShell(f);
     const labelled = u.triTags.some(t => t.kind === 'Tuck');
     // The same cut mesh, its tags as the re-tag pass gives them, before the tuck pass labels the layers.
     const {triTags} = retagPass(u.label, u.mesh, makeRegionModel(u.parts, u.tags));
     expect(triTags.some(t => t.kind === 'Tuck')).toBe(false);
-    const unlabelled = (): ShellBuild => buildShellFromUnion(wasm, f, {...u, triTags});
+    const unlabelled = (): ShellBuild => buildShellFromUnion(f, {...u, triTags});
     if (labelled) expect(unlabelled).toThrow(/^a fold from \([-\d., ]+\) to \([-\d., ]+\) between face \d+ \(\w+\|\d+\|[^)]*\) and face \d+ \(\w+\|\d+\|[^)]*\): a tuck left unlabelled$/);
     else expect(unlabelled).not.toThrow();
   });

@@ -279,10 +279,7 @@ function hipSolid(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, ci: number, 
 /** A stretch of a wall-line plane, `[lo, hi]` along the line, over which a face is Gable with `wall`, or Internal where `internal` (a face a cut island's wall covers). */
 export interface GableZone { wall: number; lo: number; hi: number; internal?: boolean }
 
-/**
- * Which world coordinate runs along a vertical plane: 0 (x) or 1 (y). Not cells.ts's `LatticeAxis`, which names a
- * face's own lattice axis, s or t (journal decision 155, N1): the two share values, not meaning.
- */
+/** Which world coordinate runs along a vertical plane: 0 (x) or 1 (y). */
 export type AlongAxis = 0 | 1;
 
 /** A vertical plane's Gable zones, in priority order, and the coordinate they are measured along. */

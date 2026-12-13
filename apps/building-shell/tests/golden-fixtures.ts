@@ -32,7 +32,7 @@ import {
 import {rosterGenus} from './roster-genus.ts';
 import {PinOutcome, PinRecord, ResiduePin, pinClass, throwsOutcome} from './pin-table.ts';
 import {
-  COURTYARD_DEFECTS, GAP_DEFECTS, NUDGE_DEFECTS, PITCH_END_DEFECTS, ROSTER_PITCH_DEFECTS, SPLIT_COURTYARD_DEFECTS, SeededKey,
+  COURTYARD_DEFECTS, GAP_DEFECTS, NUDGE_DEFECTS, ROSTER_PITCH_DEFECTS, SPLIT_COURTYARD_DEFECTS, SeededKey,
   seededKey,
 } from './residue-pins.ts';
 import {componentGenera, invariantViolations, roofUndersideLines} from './shell-invariants.ts';
@@ -248,7 +248,7 @@ export const RING_DROP_ORACLES: readonly CleanGolden[] = [cleanGolden(namedCase(
  * - U8 (edge contact between opposite coplanar faces): s6h300 U8, until journal decision 272 (WP-C3) labelled its tuck,
  *   emptying the class; the case is kept as a clean tuck oracle (`TUCK_ORACLES`);
  * - a δ-nudge (decision 122's G5): ApexEdge5;
- * - a pitch-end throw (decision 143): G5.86h250;
+ * - a pitch-end throw (decision 143): G5.86h250, until the Cell removal (BSA.D398) cured it: it is now `CELL_REMOVAL_PROMOTIONS`;
  * - Courtyard at content's 22.5° and 45°, laid by side axis (decision 148, F3): its cut-piece overshoot;
  * - BridgeOverBlock at 45° (F52): its block's roof meeting the bridge's floor, genus 2 against 1, with its
  *   Roof-Underside edges' ends, as its pin carries them;
@@ -271,7 +271,6 @@ export const RING_DROP_ORACLES: readonly CleanGolden[] = [cleanGolden(namedCase(
 export const RESIDUE_CLASSES: readonly ResidueGolden[] = [
   seededResidue(randomSplitCourtyardFixtures, SPLIT_COURTYARD_DEFECTS, 1, 'SplitCourt1', 250, [1]),
   residueGolden(namedCase(nudgeFixtures(), 'ApexEdge5'), [0], NUDGE_DEFECTS, 'ApexEdge5'),
-  residueGolden(namedCase(pitchEndFixtures(), 'G5.86h250'), [0], PITCH_END_DEFECTS, 'G5.86h250'),
   rosterPitchResidue('BridgeOverBlock@45', 'BridgeOverBlockAt45'),
 ];
 
@@ -291,6 +290,12 @@ export const HOLED_ROOF_PROMOTIONS: readonly CleanGolden[] = [
     return cleanGolden(named(c.fixture, 'CourtyardAt22.5-45s'), rosterGenus('Courtyard'));
   })(),
 ];
+
+/**
+ * Cell removal decision 52: the residue golden the Cell removal cured, promoted to a clean golden under its name. G5.86h250,
+ * the low-pitch pocket class's one golden, threw only in Cell laying, and builds clean without Cells.
+ */
+export const CELL_REMOVAL_PROMOTIONS: readonly CleanGolden[] = [cleanGolden(namedCase(pitchEndFixtures(), 'G5.86h250'), [0])];
 
 /**
  * Journal decision 272 (WP-C3): the tuck oracle. s6h300 U8, once the U8 class's representative, builds clean with its
@@ -342,6 +347,7 @@ export const GOLDEN_FIXTURES: readonly GoldenFixture[] = [
   ...(['Aligned', 'Offset'] as const).map(kind => gapFixture(kind, 1)).map(f => residueGolden(f, [0, 0], GAP_DEFECTS, f.name)),
   ...RULE_ORACLES,
   ...HOLED_ROOF_PROMOTIONS,
+  ...CELL_REMOVAL_PROMOTIONS,
   ...RESIDUE_CLASSES,
   ...RING_DROP_ORACLES,
   ...TUCK_ORACLES,
