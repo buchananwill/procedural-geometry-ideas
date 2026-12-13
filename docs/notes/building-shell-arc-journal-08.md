@@ -689,6 +689,43 @@ session 3's own.
   - **Order from here:** revision 1 builds the design and these rulings; then the shape and safety reviewers review all
     of U3 (`5fd1a2a..`); then revision 2; then verification after warning MCF; then the golden re-export with every
     change attributed.
+- **422. The user, 2026-12-13: A roof must never leave or create a horizontal edge that is a local minimum between two
+  surfaces, since it pools water; a cricket is per se wrong if it leaves or creates one.** (the user, 2026-12-13, on
+  `NarrowUpperStorey-draft.input (11)` in the dev server: "Building #1 has a huge horizontal contact point when the
+  steep-pitch hipped roof descends into the shallower pitched roof of the taller storey! #1 is itself in need of a
+  cricket, and #3 shouldn't copy it at all! Looking through the corpus, this error repeats itself all over the place.")
+  - **The objective BSA.D380 set is withdrawn:** case #3 of `ColumnBesideTallGable` should not reproduce case #1. Case
+    #1 is itself a defect, a steep roof falling into a shallower roof of a taller storey along a level edge, and needs a
+    cricket. Covered-storey spec decision 75's equality test is wrong.
+  - The rule is wider than the spec's junctions, which are where a roof meets a wall: it reads every pair of output
+    surfaces, so a roof falling into another roof is in scope.
+  - The U3 revision is held until the rule is stated as a check, measured over the corpus, and the cricket decisions are
+    redesigned against it.
+- **423. The user, 2026-12-13: The cricket's purpose governs its rules: no horizontal edge may sit at the minimum
+  meeting of two falling surfaces. Ridges are naturally horizontal, but inverse ridges are prohibited as a pooling
+  hazard, and the six pitch rules are secondary to that principle.** (the user, 2026-12-13, answering the lead's three
+  questions)
+  - **A trough that drains off one end is still forbidden:** "it's still the hazard crickets are used to eliminate." In
+    a full UI the user could remove crickets at discretion; this prototype builds every one, to stress-test the
+    algorithm.
+  - **A roof-into-roof trough** (case #1 of `ColumnBesideTallGable`, where the 45° hip falls into the 22.5° roof of the
+    taller storey) is cured by a cricket that pulls a horizontal ridgeline up from the centre of the trough, its
+    surfaces falling to the trough's tips in each direction.
+  - **The 1 cm sink's stub at each anchor is accepted** (BSA.D420): "in real life a 1cm bit of trim wouldn't leak the
+    roof." A level edge no longer than the sink's stub is no trough under this rule.
+- **424. The crickets are re-specified around BSA.D422 and BSA.D423 before any further build. An Opus spec writer (1)
+  states the inverse-ridge rule as a check on the built shell, (2) measures it over the corpus at `58e4125` (before
+  crickets) and `80d4909` (the draft), and (3) amends the cricket decisions to cure every trough it finds.**
+  - The rule as a check: a horizontal output edge, longer than the sink's stub, whose two neighbouring surfaces both
+    fall toward it. It covers roof against wall, roof against roof, and troughs a cricket creates.
+  - The measurement sorts the troughs by kind and by fixture, and says how many the draft's crickets cure, leave or
+    create.
+  - The amendment replaces covered-storey spec decisions 26 to 35 and 71 to 75 where the principle needs it. Each pitch
+    rule is kept only where it serves the principle. Decision 75's equality test becomes "neither layout holds a
+    trough", and the check joins the standard invariants.
+  - It keeps what U2 and U3's diagnosis settled where they still serve: the ends, the clearance rule, the cut, the 1 cm
+    sink (BSA.D420), the burial bound, and the drainage-free cases.
+  - The lead approves the amendment under BSA.D401; the U3 revision builds it.
 
 ## Findings
 

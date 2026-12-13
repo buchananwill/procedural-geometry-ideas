@@ -390,6 +390,10 @@ session 3's own.
     crickets that protect it, so neither waits on the other.
   - A cricket against a wall standing out of a roof keeps the six rules unchanged.
   - Spec decisions 71 to 75 state it; draft 11 becomes the fixture `ColumnBesideTallGable`.
+  - **AMENDED by the user, 2026-12-13:** The user, 2026-12-13 (BSA.D422): its objective that case #3 match case #1 is
+    withdrawn. Case #1 holds a level trough where a steep roof falls into a shallower one and is itself a defect, so a
+    cricket must not copy it. Whether a cricket against a gable still follows that gable's rakes is re-decided against
+    BSA.D422's drainage rule.
 - **381. The user, 2026-12-12: The shell drops its Cells, or marks them non-normative, as a work unit of its own after
   this arc merges** (the user, 2026-12-12: "Yes, but that will be a follow up WU unless it's very cheap to do here"). It
   is not cheap here: every golden file, the viewer, `cells.ts` and its tests change. MCF's C++ stops reading Cells
