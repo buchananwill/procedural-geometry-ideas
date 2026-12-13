@@ -123,8 +123,9 @@ function apply(next: ToggleState): void {
 /** Decision 35 (BSA.D431): the crickets option is a build option, so changing it builds the fixture on show again, the camera kept. */
 function setCricketsAndRebuild(on: boolean): void {
   toggles = setCrickets(toggles, on);
+  keepView = true;
   if (showingDraft) void buildDraft();
-  else if (current && current.kind !== 'draft') void load(current, true);
+  else if (current && current.kind !== 'draft') void load(current);
 }
 
 function renderToggles(): void {
@@ -237,6 +238,7 @@ function renderCaseBox(c: DefectCase | undefined, outcome?: CaseOutcome): void {
   box.append(el('div', `residue class: ${c.residueClass}`, 'line'));
   // WP-V3: where the case is loaded from, as its selector label says.
   box.append(el('div', `Loaded: ${defectSourceText(c)}`, c.source.kind === 'none' ? 'line bad' : 'line dim'));
+  if (!toggles.crickets) box.append(el('div', 'Crickets are off: the manifest pins below were measured with them on.', 'line dim'));
   if (c.violations.length) {
     box.append(el('div', 'Pinned violations:', 'line dim'));
     const ul = el('ul');
@@ -245,6 +247,16 @@ function renderCaseBox(c: DefectCase | undefined, outcome?: CaseOutcome): void {
   } else box.append(el('div', c.error === undefined ? 'No violations pinned.' : 'No violations pinned: the entry pins a build error instead.', 'line dim'));
   if (c.error !== undefined) box.append(el('div', `Pinned build error: ${c.error}`, 'line bad'));
   if (outcome) box.append(el('div', outcome.text, outcome.bad ? 'line bad' : 'line dim'));
+}
+
+/**
+ * A case whose manifest entry pins a build error, and whose build succeeded. The pins were measured with crickets on, so with them off
+ * the success says nothing of the pin (covered-storey roofs decision 35).
+ */
+function builtAgainstPinnedError(crickets: boolean): CaseOutcome {
+  return crickets
+    ? {text: 'The build succeeded, though the manifest pins an error: the pin has moved.', bad: true}
+    : {text: 'The build succeeded with crickets off, and the manifest pins an error measured with them on.', bad: false};
 }
 
 /** A case with no source: not a failed build, so its message is shown as it stands. */
@@ -340,7 +352,7 @@ type LoadSelection = Exclude<Selection, {kind: 'draft'}>;
 /** A selection read from an `input@1` file: a defect case or an input file. */
 type FileBackedSelection = Extract<Selection, {kind: 'case' | 'file'}>;
 
-async function load(sel: LoadSelection, keepCamera = false): Promise<void> {
+async function load(sel: LoadSelection): Promise<void> {
   const mine = ++token;
   const name = selectionName(sel);
   const defect = sel.kind === 'case' ? sel.defect : undefined;
@@ -372,7 +384,7 @@ async function load(sel: LoadSelection, keepCamera = false): Promise<void> {
       if (mine !== token) return;
     }
     const t0 = performance.now();
-    const built = await buildShellDetailed(fixture, {crickets: toggles.crickets});
+    const built = await buildShellDetailed(fixture, toggles);
     if (mine !== token) return;
     const ms = Math.round(performance.now() - t0);
     build = built;
@@ -380,7 +392,7 @@ async function load(sel: LoadSelection, keepCamera = false): Promise<void> {
     pinned = null;
     hovered = null;
     toggles = withStoreys(toggles, storeysOf(fixture));
-    scene.setBuild(built, toggles, defect ? focusOfCase(defect) : sel.kind === 'pinned' ? pinnedFocus(sel.pinned) : undefined, {keepView: keepCamera});
+    scene.setBuild(built, toggles, defect ? focusOfCase(defect) : sel.kind === 'pinned' ? pinnedFocus(sel.pinned) : undefined, {keepView});
     renderToggles();
     renderLegend();
     renderReport(built);
@@ -388,7 +400,7 @@ async function load(sel: LoadSelection, keepCamera = false): Promise<void> {
     const s = built.shell;
     $('buildline').textContent = `${s.faces.length} faces, ${s.edges.length} Edges, ${s.vertices.length} vertices; built in ${ms} ms`;
     status.textContent = name;
-    renderCaseBox(defect, defect?.error === undefined ? undefined : {text: 'The build succeeded, though the manifest pins an error: the pin has moved.', bad: true});
+    renderCaseBox(defect, defect?.error === undefined ? undefined : builtAgainstPinnedError(toggles.crickets));
   } catch (e) {
     if (mine !== token) return;
     showFailure(e instanceof CaseUnloadable ? e.message : `${name}: ${stage}: ${errorMessage(e)}`, defect);
@@ -467,6 +479,7 @@ function show(sel: Selection): void {
     // The filter keeps what is on show (WP-V1), so the selector is refilled rather than only pointed at it.
     fillSelector();
     renderPanel();
+    keepView = false;
     void load(sel);
     return;
   }
@@ -534,7 +547,7 @@ let buildsInFlight = 0;
 let selectionToken = 0;
 /** Whether the draft is what the page shows. */
 let showingDraft = false;
-/** Whether the next build of the draft keeps the camera (decision 11); `keepNext` asks `show` to keep it for the draft it is about to show. */
+/** Whether the next build, of the draft or of a loaded selection, keeps the camera (decision 11); `keepNext` asks `show` to keep it for the draft it is about to show. */
 let keepView = false;
 let keepNext = false;
 /** What is on show, which "Edit" turns into a draft. */
@@ -721,7 +734,7 @@ async function buildDraft(): Promise<void> {
   saveDraft();
   try {
     const t0 = performance.now();
-    const built = await buildShellDetailed(fixture, {crickets: toggles.crickets});
+    const built = await buildShellDetailed(fixture, toggles);
     if (mine !== token) return;
     const ms = Math.round(performance.now() - t0);
     build = built;

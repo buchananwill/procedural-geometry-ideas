@@ -22,7 +22,7 @@ import type {BuildingShellInputV1, WireRun, WireVec2} from '../src/wire/input-ty
 import {planStorey, roofForms} from '../src/storey.ts';
 import {
   GOLDEN_FIXTURES, MODEL_ORDER_CONFLICTS, MODEL_ORDER_ORACLES, RESIDUE_CLASSES, RING_DROP_ORACLES, RULE_ORACLES, UNMOVED_BY_FILE_ORDER, fileReversedName,
-  goldenFiles, goldenInput,
+  GoldenBuilt, goldenBuilt, goldenFilesOf, goldenInput,
 } from './golden-fixtures.ts';
 import {ORDER_FLAG, multiRunDocument} from './wire-round-trip-cases.ts';
 import type {RunTuple} from './wire-round-trip-cases.ts';
@@ -45,16 +45,35 @@ type ReplayableEntry = Extract<GoldenEntry, {cppReplayable: true}>;
 /** Narrows a manifest entry to a replayable one (journal decision 163, N4: a type predicate in place of casts). */
 const isReplayableEntry = (e: GoldenEntry): e is ReplayableEntry => e.cppReplayable;
 
-let fresh: Map<string, string>;
-beforeAll(async () => { fresh = await goldenFiles(); }, 300_000);
-
 describe('the golden set (journal decisions 129 and 131): a fresh export is the committed bytes', () => {
-  it('holds exactly the files a fresh export writes', () => {
-    expect(COMMITTED).toEqual([...fresh.keys()].sort());
-  });
+  // The export is built in this block only, so no other test of the file waits on it. A fixture it refuses (`goldenBuilt` throws) is one
+  // red test of its own, and every other fixture is still compared.
+  describe('a fresh export', () => {
+    const refusals = new Map<string, string>();
+    let fresh = new Map<string, string>();
+    beforeAll(async () => {
+      const built: GoldenBuilt[] = [];
+      for (const g of GOLDEN_FIXTURES) {
+        try {
+          built.push(await goldenBuilt(g));
+        } catch (e) {
+          refusals.set(g.fixture.name, errorMessage(e));
+        }
+      }
+      fresh = goldenFilesOf(built);
+    }, 300_000);
 
-  it.each(COMMITTED)('%s: is byte-identical to a fresh export', name => {
-    expect(committed(name) === fresh.get(name), `${name} differs from a fresh export: re-export, and say why it moved`).toBe(true);
+    it.each(GOLDEN_FIXTURES.map(g => g.fixture.name))('%s: is written, and refused by nothing', name => {
+      expect(refusals.get(name)).toBeUndefined();
+    });
+
+    it('holds exactly the files a fresh export writes', () => {
+      expect(COMMITTED).toEqual([...fresh.keys()].sort());
+    });
+
+    it.each(COMMITTED)('%s: is byte-identical to a fresh export', name => {
+      expect(committed(name) === fresh.get(name), `${name} differs from a fresh export: re-export, and say why it moved`).toBe(true);
+    });
   });
 
   // Each entry holds its files or its error, never both and never neither: the schema's union, parsed above.

@@ -27,7 +27,7 @@ import type {BuildingShellInputV1} from '../src/wire/input-types.ts';
 import {
   CAP_CHAIN_SEED, DRAWS_PER_SEED, OFF_CENTRE_COURTYARD, F2_COURTYARDS, FULL_WINGS_PROBE, PINCH_SEEDS, RosterPitchName, UPPER_U_EDGE_CONTACT,
   courtyardJutFixtures, flushOverReflexFixture, gapFixture, nudgeFixtures, pitchEndFixtures, randomCourtyardFixtures, randomSplitCourtyardFixtures,
-  rosterPitchCases, seededFixture, splitBandFixture, U8_SEED_6_H300,
+  SeededGenerator, rosterPitchCases, seededFixture, splitBandFixture, U8_SEED_6_H300,
 } from './robustness-fixtures.ts';
 import {rosterGenus} from './roster-genus.ts';
 import {PinOutcome, PinRecord, ResiduePin, pinClass, throwsOutcome} from './pin-table.ts';
@@ -96,9 +96,6 @@ const named = (f: ShellFixture, name: string): ShellFixture => ({...f, name});
 
 /** A seeded case's golden name, `<name>Seed<seed>h<height>`: a file name, where its pin key holds `/`. */
 const seededName = (name: string, seed: number | string, h: number | string): string => `${name}Seed${seed}h${h}`;
-
-/** A seeded generator: `count` draws of `seed` at storey height `h`, named by the name type `N`. */
-type SeededGenerator<N extends string> = (seed: number, count: number, h: number) => NamedFixture<N>[];
 
 /**
  * One pinned case of a seeded generator, stated once (journal decision 160, N1): its fixture, renamed by `seededName`,
@@ -328,6 +325,9 @@ const HOLED_GENUS: Readonly<Record<string, GenusPerComponent>> = {
 };
 export const HOLED_GOLDENS: readonly CleanGolden[] = HOLED_FIXTURES.map(f => cleanGolden(f, HOLED_GENUS[f.name] ?? [1]));
 
+/** The near-touching pair `GAP_DEFECTS` still pins: its islands 1/1024 cm apart, offset. */
+const GAP_OFFSET_1 = gapFixture('Offset', 1);
+
 /**
  * Journal decision 129: every named fixture, the roster, the Ring-conflict pairs, the four Port fixtures and the
  * courtyard first, then every enrolled robustness fixture that builds, each at the storey heights its tests read, then
@@ -346,7 +346,7 @@ export const GOLDEN_FIXTURES: readonly GoldenFixture[] = [
   ...F2_COURTYARDS.map(f => cleanGolden(named(f, f.name.replace(/^s(\d)h(\d+)\/(.*)$/, (_, s: string, h: string, n: string) => seededName(n, s, h))), [1])),
   // BSA.D424: the crickets cured GapAligned1, whose pin is gone, so its golden asserts the correct result, two components, with no pin (BSA.D266).
   cleanGolden(gapFixture('Aligned', 1), [0, 0]),
-  residueGolden(gapFixture('Offset', 1), [0, 0], GAP_DEFECTS, 'GapOffset1'),
+  residueGolden(GAP_OFFSET_1, [0, 0], GAP_DEFECTS, GAP_OFFSET_1.name),
   ...RULE_ORACLES,
   ...HOLED_ROOF_PROMOTIONS,
   ...CELL_REMOVAL_PROMOTIONS,
@@ -366,54 +366,67 @@ function residueClassOf(g: GoldenFixture, outcome: PinOutcome): ResidueClass {
   return g.residueClass;
 }
 
+/** What one golden fixture writes: its files by name, with their text, and its manifest entry. */
+export interface GoldenBuilt { files: Map<string, string>; entry: GoldenEntry }
+
 /**
- * Every golden file by name, with its text: what the writer writes and the drift test compares byte for byte. Each
- * manifest entry is built as one member of `GoldenEntry`'s union (journal decision 155, B10), in the manifest's key
- * order: the fixture, its replayability, its expected and measured genus, whether it is clean and its class, then its
- * files, report and violations, or its input and error.
+ * One golden fixture built, and written as the set writes it. Each manifest entry is built as one member of `GoldenEntry`'s union
+ * (journal decision 155, B10), in the manifest's key order: the fixture, its replayability, its expected and measured genus, whether it
+ * is clean and its class, then its files, report and violations, or its input and error. Throws where the fixture cannot be written: a
+ * clean golden whose build measures a defect no pin enrols (`residueClassOf`).
  */
-export async function goldenFiles(): Promise<Map<string, string>> {
+export async function goldenBuilt(g: GoldenFixture): Promise<GoldenBuilt> {
   const files = new Map<string, string>();
-  const entries: GoldenEntry[] = [];
-  for (const g of GOLDEN_FIXTURES) {
-    const f = g.fixture, fixture = f.name, expectedGenus = [...g.expectedGenus], located = !g.clean && g.located;
-    const document = goldenInput(g), replay = cppReplayabilityOf(document), input = `${fixture}.input.json`;
-    // Decision 161, finding 1: a replayable fixture ships its input whether it builds or throws.
-    if (replay.cppReplayable) files.set(input, goldenText(document));
-    let b: ShellBuild;
-    try {
-      b = await buildShellDetailed(f);
-    } catch (e) {
-      const error = errorMessage(e), residueClass = residueClassOf(g, [throwsOutcome(error)]);
-      entries.push(replay.cppReplayable
-        ? {fixture, cppReplayable: true, expectedGenus, clean: false, residueClass, input, error}
-        : {fixture, cppReplayable: false, reasons: replay.reasons, expectedGenus, clean: false, residueClass, error});
-      continue;
-    }
-    const shell = `${fixture}.json`, union = `${fixture}.union.json`, measuredGenus = componentGenera(b.union.mesh);
-    // Decision 161, finding 3: a shell read from a document names the document's own Rings and sides, and so does its
-    // report's warning of dropped Rings (journal decisions 261 and 262), in the shell file and the manifest alike.
-    const out = g.file ? withFileModelIndices(b.shell, g.file.read) : b.shell;
-    // Measured as its pin is (decision 158, 3): a located residue names its Roof-Underside edges too.
-    const report = out.report, violations = [...invariantViolations(b, {genus: expectedGenus, cheeks: 0}), ...(located ? roofUndersideLines(b) : [])];
-    files.set(shell, goldenText(out));
-    files.set(union, goldenText(unionStages(fixture, b.union)));
-    if (replay.cppReplayable) {
-      entries.push(violations.length
-        ? {fixture, cppReplayable: true, expectedGenus, measuredGenus, clean: false, residueClass: residueClassOf(g, violations), shell, union, input, report, violations}
-        : {fixture, cppReplayable: true, expectedGenus, measuredGenus, clean: true, shell, union, input, report, violations: []});
-    } else {
-      const {reasons} = replay;
-      entries.push(violations.length
-        ? {fixture, cppReplayable: false, reasons, expectedGenus, measuredGenus, clean: false, residueClass: residueClassOf(g, violations), shell, union, report, violations}
-        : {fixture, cppReplayable: false, reasons, expectedGenus, measuredGenus, clean: true, shell, union, report, violations: []});
-    }
+  const f = g.fixture, fixture = f.name, expectedGenus = [...g.expectedGenus], located = !g.clean && g.located;
+  const document = goldenInput(g), replay = cppReplayabilityOf(document), input = `${fixture}.input.json`;
+  // Decision 161, finding 1: a replayable fixture ships its input whether it builds or throws.
+  if (replay.cppReplayable) files.set(input, goldenText(document));
+  let b: ShellBuild;
+  try {
+    b = await buildShellDetailed(f);
+  } catch (e) {
+    const error = errorMessage(e), residueClass = residueClassOf(g, [throwsOutcome(error)]);
+    const entry: GoldenEntry = replay.cppReplayable
+      ? {fixture, cppReplayable: true, expectedGenus, clean: false, residueClass, input, error}
+      : {fixture, cppReplayable: false, reasons: replay.reasons, expectedGenus, clean: false, residueClass, error};
+    return {files, entry};
   }
-  const manifest: GoldenManifest = {schema: GOLDEN_SCHEMA, fixtures: entries};
+  const shell = `${fixture}.json`, union = `${fixture}.union.json`, measuredGenus = componentGenera(b.union.mesh);
+  // Decision 161, finding 3: a shell read from a document names the document's own Rings and sides, and so does its
+  // report's warning of dropped Rings (journal decisions 261 and 262), in the shell file and the manifest alike.
+  const out = g.file ? withFileModelIndices(b.shell, g.file.read) : b.shell;
+  // Measured as its pin is (decision 158, 3): a located residue names its Roof-Underside edges too.
+  const report = out.report, violations = [...invariantViolations(b, {genus: expectedGenus, cheeks: 0}), ...(located ? roofUndersideLines(b) : [])];
+  files.set(shell, goldenText(out));
+  files.set(union, goldenText(unionStages(fixture, b.union)));
+  if (replay.cppReplayable) {
+    const entry: GoldenEntry = violations.length
+      ? {fixture, cppReplayable: true, expectedGenus, measuredGenus, clean: false, residueClass: residueClassOf(g, violations), shell, union, input, report, violations}
+      : {fixture, cppReplayable: true, expectedGenus, measuredGenus, clean: true, shell, union, input, report, violations: []};
+    return {files, entry};
+  }
+  const {reasons} = replay;
+  const entry: GoldenEntry = violations.length
+    ? {fixture, cppReplayable: false, reasons, expectedGenus, measuredGenus, clean: false, residueClass: residueClassOf(g, violations), shell, union, report, violations}
+    : {fixture, cppReplayable: false, reasons, expectedGenus, measuredGenus, clean: true, shell, union, report, violations: []};
+  return {files, entry};
+}
+
+/** Every golden file by name, with its text, from the fixtures built: their files in order, and the manifest of their entries last. */
+export function goldenFilesOf(built: readonly GoldenBuilt[]): Map<string, string> {
+  const files = new Map(built.flatMap(b => [...b.files]));
+  const manifest: GoldenManifest = {schema: GOLDEN_SCHEMA, fixtures: built.map(b => b.entry)};
   // The type cannot refuse an entry holding both files and an error, since some member of the union holds each key;
   // the schema does (decision 155, B10 and N5), so the writer never writes one. Its output is discarded: the text keeps
   // the entries' own key order.
   GoldenManifestSchema.parse(manifest);
   files.set(MANIFEST_FILE, `${JSON.stringify(manifest, null, 1)}\n`);
   return files;
+}
+
+/** Every golden file by name, with its text: what the writer writes and the drift test compares byte for byte. */
+export async function goldenFiles(): Promise<Map<string, string>> {
+  const built: GoldenBuilt[] = [];
+  for (const g of GOLDEN_FIXTURES) built.push(await goldenBuilt(g));
+  return goldenFilesOf(built);
 }

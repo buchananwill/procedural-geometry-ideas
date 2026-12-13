@@ -7,14 +7,15 @@ import {
   CRICKET_BOUNDS, CRICKET_BOUND_NAMES, CRICKET_EMBED_CM, CRICKET_SINK_CM, CRICKET_TOP_MARGIN_CM, CricketPiece, Junction, cricketPieces, cricketStubs, embedOf, storeyJunctions,
 } from '../src/cricket.ts';
 import {COVERED_STOREY_FIXTURES, ShellFixture, named, ring, storeysOf, towerThroughPlate} from '../src/fixture.ts';
+import {CRICKETS_OFF} from './cricket-free.ts';
 import {nudgeFixtures} from './robustness-fixtures.ts';
-import {BuildOptions, DEFAULT_BUILD_OPTIONS} from '../src/build-options.ts';
+import {DEFAULT_BUILD_OPTIONS} from '../src/build-options.ts';
 import {Wasm, getManifold} from '../src/manifold.ts';
 import {pointSinks} from '../src/point-sinks.ts';
 import {tanDeg} from '../src/ring-forms.ts';
 import {pieceRect, storeyPieces} from '../src/rise.ts';
 import {BBox, Pt, bboxOf} from '../src/roof/model.ts';
-import {ShellBuild, buildShell, buildShellDetailed, buildShellFromUnion} from '../src/shell.ts';
+import {ShellBuild, buildShellDetailed, buildShellFromUnion} from '../src/shell.ts';
 import {StoreyPlan, planStorey} from '../src/storey.ts';
 import {inverseRidges} from '../src/trough.ts';
 import {unionShellStaged} from '../src/union.ts';
@@ -303,21 +304,21 @@ describe('decision 36: the build unions twice, the second adding the crickets\' 
 });
 
 describe('decision 35 (BSA.D431): crickets have an off switch, a build option on by default', () => {
-  const OFF: BuildOptions = {crickets: false};
-
   it('DEFAULT_BUILD_OPTIONS turns crickets on', () => {
     expect(DEFAULT_BUILD_OPTIONS).toEqual({crickets: true});
   });
 
-  it('a build given the default options is the build given none, byte for byte', async () => {
+  it('a build given no options places FrontBlock\'s cricket, as one given `{crickets: true}` written out does, and not as one given crickets off does', async () => {
     const f = covered('FrontBlock');
-    const [plain, explicit] = await Promise.all([buildShell(f), buildShell(f, DEFAULT_BUILD_OPTIONS)]);
-    expect(JSON.stringify(explicit)).toBe(JSON.stringify(plain));
+    const [none, on, off] = await Promise.all([buildShellDetailed(f), buildShellDetailed(f, {crickets: true}), buildShellDetailed(f, CRICKETS_OFF)]);
+    expect(none.union.plans.flatMap(p => p.crickets ?? [])).toHaveLength(1);
+    expect(JSON.stringify(on.shell)).toBe(JSON.stringify(none.shell));
+    expect(JSON.stringify(off.shell)).not.toBe(JSON.stringify(none.shell));
   });
 
   it('off, a build places no cricket and is its first union: FrontBlock\'s shell is the cricket-free shell of the build with crickets', async () => {
     const f = covered('FrontBlock');
-    const [on, off] = await Promise.all([build(f), buildShellDetailed(f, OFF)]);
+    const [on, off] = await Promise.all([build(f), buildShellDetailed(f, CRICKETS_OFF)]);
     expect(off.union.plans.flatMap(p => p.crickets ?? [])).toEqual([]);
     expect(off.cricketFree).toBe(off.shell);
     expect(JSON.stringify(off.shell)).toBe(JSON.stringify(on.cricketFree));
@@ -326,22 +327,22 @@ describe('decision 35 (BSA.D431): crickets have an off switch, a build option on
 
   it('off, a build with no inverse ridge is the build with crickets', async () => {
     const f = shellFixture('HippedBox', [ring([0, 0, 1000, 600], 0, 1, 30)]);
-    const [on, off] = await Promise.all([build(f), buildShellDetailed(f, OFF)]);
+    const [on, off] = await Promise.all([build(f), buildShellDetailed(f, CRICKETS_OFF)]);
     expect(JSON.stringify(off.shell)).toBe(JSON.stringify(on.shell));
   });
 
   it('off, the first union reads no junction: `read` is never called and no cricket-free shell is returned', async () => {
     let reads = 0;
-    const staged = await unionShellStaged(covered('FrontBlock'), first => { reads++; return buildShellFromUnion(covered('FrontBlock'), first).shell; }, OFF);
+    const staged = await unionShellStaged(covered('FrontBlock'), first => { reads++; return buildShellFromUnion(covered('FrontBlock'), first).shell; }, CRICKETS_OFF);
     expect(reads).toBe(0);
     expect(staged.cricketFree).toBeUndefined();
     expect(staged.union.plans.flatMap(p => p.crickets ?? [])).toEqual([]);
   });
 
   it('invariantViolations leaves decision 76 out for a build whose options turn crickets off, and names the trough otherwise', async () => {
-    const off = await buildShellDetailed(covered('FrontBlock'), OFF);
+    const off = await buildShellDetailed(covered('FrontBlock'), CRICKETS_OFF);
     const want = {genus: 0, cheeks: 0};
-    expect(invariantViolations(off, want, OFF)).toEqual([]);
+    expect(invariantViolations(off, want, CRICKETS_OFF)).toEqual([]);
     expect(invariantViolations(off, want).filter(l => l.startsWith('inverse ridge'))).toHaveLength(1);
   });
 });
