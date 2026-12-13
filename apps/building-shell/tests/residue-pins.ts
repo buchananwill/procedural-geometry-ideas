@@ -157,13 +157,13 @@ export const SPLIT_COURTYARD_DEFECTS: CausedPinTable<SeededKey<SplitCourtName>> 
  * nudges of 0.5/1024 to 4/1024 cm, which C8's link check and the 0.005 cm move limit refused (F-C, G2), all build.
  */
 export const NUDGE_DEFECTS: ClassedPinTable<NudgeName> = {
+  // 'RidgeEdge5': its Unclassified Edges moved a float32 hair under U2's cut (BSA.F132), from two to one. Not re-pinned: it asserts the correct result and is red under ISSUE-building-shell-cutter-rim-features.md.
   'ApexEdge5': {residueClass: 'sub-tolerance roof feature', outcome: ["1 Unclassified Edges: (0, 500, 250) to (250, 250, 500.0048828125)","interior NetEdge 469 borders cells 214","interior NetEdge 537 borders cells 255","NetEdge 574 on ShellEdge 20 borders faces 8, expected 15,8","NetEdge 575 on ShellEdge 14 borders faces 8, expected 5,8","NetEdge 576 on ShellEdge 18 borders faces 9, expected 7,9","NetEdge 577 on ShellEdge 23 borders faces 9, expected 15,9","interior NetEdge 921 borders cells 450","interior NetEdge 924 borders cells 451"]},
   'ApexEdge8': {residueClass: 'sub-tolerance roof feature', outcome: ["4 Unclassified Edges: (0, 500, 250) to (250, 250, 500.0078125); (250, 0, 500) to (250, 249.9921875, 500); (250, 250, 500.0078125) to (250.00390625, 249.99609375, 500.00390625); (250, 250, 500.0078125) to (250.00390625, 250.00390625, 500.00390625)"]},
   'ApexEdge12': {residueClass: 'sub-tolerance roof feature', outcome: ["4 Unclassified Edges: (0, 500, 250) to (250, 250, 500.01171875); (250, 0, 500) to (250, 249.98828125, 500); (250, 250, 500.01171875) to (250.005859375, 249.994140625, 500.005859375); (250, 250, 500.01171875) to (250.005859375, 250.005859375, 500.005859375)"]},
   'OverhangApexOnEave5': {residueClass: 'sub-tolerance roof feature', outcome: ["1 Unclassified Edges: (0, 500, 250) to (250, 250, 500.0048828125)","interior NetEdge 469 borders cells 214","interior NetEdge 537 borders cells 255","NetEdge 574 on ShellEdge 20 borders faces 8, expected 14,8","NetEdge 575 on ShellEdge 14 borders faces 8, expected 5,8","NetEdge 686 on ShellEdge 18 borders faces 10, expected 10,7","NetEdge 687 on ShellEdge 23 borders faces 10, expected 10,14","interior NetEdge 1016 borders cells 494","interior NetEdge 1019 borders cells 495"]},
   'OverhangApexOnEave8': {residueClass: 'sub-tolerance roof feature', outcome: ["5 Unclassified Edges: (0, 500, 250) to (250, 250, 500.0078125); (250, 0, 500) to (250, 249.9921875, 500); (250, 250, 500.0078125) to (250.00390625, 249.99609375, 500.00390625); (250, 250, 500.0078125) to (250.00390625, 250.00390625, 500.00390625); (250, 250.0078125, 500) to (250, 500, 500)"]},
   'OverhangApexOnEave12': {residueClass: 'sub-tolerance roof feature', outcome: ["4 Unclassified Edges: (0, 500, 250) to (250, 250, 500.01171875); (250, 250, 500.01171875) to (250.005859375, 249.994140625, 500.005859375); (250, 250, 500.01171875) to (250.005859375, 250.005859375, 500.005859375); (250, 250.01171875, 500) to (250, 500, 500)"]},
-  'RidgeEdge5': {residueClass: 'sub-tolerance roof feature', outcome: ["2 Unclassified Edges: (450, 250, 500.0048828125) to (450.0048828125, 250, 500); (450, 250, 500.0048828125) to (700, 500, 250)"]},
   'RidgeEdge8': {residueClass: 'sub-tolerance roof feature', outcome: ["3 Unclassified Edges: (100, 250, 500) to (249.9921875, 250, 500); (450, 250, 500.0078125) to (450.00390625, 249.99609375, 500.00390625); (450, 250, 500.0078125) to (700, 500, 250)"]},
   'RidgeEdge12': {residueClass: 'sub-tolerance roof feature', outcome: ["3 Unclassified Edges: (100, 250, 500) to (249.98828125, 250, 500); (450, 250, 500.01171875) to (450.005859375, 249.994140625, 500.005859375); (450, 250, 500.01171875) to (700, 500, 250)"]},
 };
@@ -175,35 +175,18 @@ export const NUDGE_DEFECTS: ClassedPinTable<NudgeName> = {
  */
 export const PITCH_END_DEFECTS: ClassedPinTable<GridName> = {
   'G5.86h250': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 276: side 107-109 (450, 150, 265.3955078125) to (499.9970703125, 100, 260.263671875) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G5.86h250u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 201: side 109-111 (50, 50, 255.1318359375) to (100, 99.9970703125, 260.263671875) is neither on a ShellEdge, a lattice line nor a split line"]},
   'G5.86h300': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 316: side 111-113 (450, 150, 315.3955078125) to (499.9970703125, 100, 310.263671875) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G5.86h300u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 241: side 113-115 (50, 50, 305.1318359375) to (100, 99.9970703125, 310.263671875) is neither on a ShellEdge, a lattice line nor a split line"]},
   'G5.87h250': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 276: side 107-109 (450, 150, 265.421875) to (499.9970703125, 100, 260.28125) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G5.87h250u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 201: side 109-111 (50, 50, 255.140625) to (100, 99.9970703125, 260.28125) is neither on a ShellEdge, a lattice line nor a split line"]},
   'G5.87h300': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 316: side 111-113 (450, 150, 315.421875) to (499.9970703125, 100, 310.28125) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G5.87h300u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 241: side 113-115 (50, 50, 305.140625) to (100, 99.9970703125, 310.28125) is neither on a ShellEdge, a lattice line nor a split line"]},
   'G5.865h250': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 276: side 107-109 (450, 150, 265.4091796875) to (499.9970703125, 100, 260.2724609375) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G5.865h250u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 201: side 109-111 (50, 50, 255.13671875) to (100, 99.9970703125, 260.2724609375) is neither on a ShellEdge, a lattice line nor a split line"]},
   'G5.865h300': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 316: side 111-113 (450, 150, 315.4091796875) to (499.9970703125, 100, 310.2724609375) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G5.865h300u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 241: side 113-115 (50, 50, 305.13671875) to (100, 99.9970703125, 310.2724609375) is neither on a ShellEdge, a lattice line nor a split line"]},
   'G6.02h250': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 276: side 107-109 (450, 150, 265.8193359375) to (499.9970703125, 100, 260.5458984375) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G6.02h250u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 201: side 109-111 (50, 50, 255.2734375) to (100, 99.9970703125, 260.5458984375) is neither on a ShellEdge, a lattice line nor a split line"]},
   'G6.02h300': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 316: side 111-113 (450, 150, 315.8193359375) to (499.9970703125, 100, 310.5458984375) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G6.02h300u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 241: side 113-115 (50, 50, 305.2734375) to (100, 99.9970703125, 310.5458984375) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G6.9h250u': {residueClass: 'low-pitch pocket', outcome: ["2 Unclassified Edges: (400, 200, 274.203125) to (400, 200, 500); (400, 200, 274.203125) to (600, 400, 250)"]},
   'G6.015h250': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 276: side 107-109 (450, 150, 265.8056640625) to (499.9970703125, 100, 260.537109375) is neither on a ShellEdge, a lattice line nor a split line"]},
   'G6.15h250': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 276: side 107-109 (450, 150, 266.1630859375) to (499.9970703125, 100, 260.775390625) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G6.015h250u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 201: side 109-111 (50, 50, 255.2685546875) to (100, 99.9970703125, 260.537109375) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G6.15h250u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 201: side 109-111 (50, 50, 255.3876953125) to (100, 99.9970703125, 260.775390625) is neither on a ShellEdge, a lattice line nor a split line"]},
   'G6.015h300': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 316: side 111-113 (450, 150, 315.8056640625) to (499.9970703125, 100, 310.537109375) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G6.015h300u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 241: side 113-115 (50, 50, 305.2685546875) to (100, 99.9970703125, 310.537109375) is neither on a ShellEdge, a lattice line nor a split line"]},
   'G6.27h250': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 276: side 107-109 (450, 150, 266.4814453125) to (499.9970703125, 100, 260.9873046875) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G6.27h250u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 201: side 109-111 (50, 50, 255.494140625) to (100, 99.9970703125, 260.9873046875) is neither on a ShellEdge, a lattice line nor a split line"]},
   'G6.38h250': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 276: side 107-109 (450, 150, 266.7724609375) to (499.9970703125, 100, 261.181640625) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G6.38h250u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 201: side 109-111 (50, 50, 255.5908203125) to (100, 99.9970703125, 261.181640625) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G6.48h250u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 201: side 109-111 (50, 50, 255.6796875) to (100, 99.9970703125, 261.3583984375) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G6.57h250u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 201: side 109-111 (50, 50, 255.7587890625) to (100, 99.9970703125, 261.517578125) is neither on a ShellEdge, a lattice line nor a split line"]},
-  'G6.66h250u': {residueClass: 'low-pitch pocket', outcome: ["throws: cell 201: side 109-111 (50, 50, 255.8388671875) to (100, 99.9970703125, 261.6767578125) is neither on a ShellEdge, a lattice line nor a split line"]},
 };
 
 /**
@@ -242,11 +225,11 @@ export const GAP_DEFECTS: ClassedPinTable<GapName> = {
  *   is cured by the holed roof** (holed roof decision 48): no cut, so no cut piece; each is kept below as a comment.
  */
 export const ROSTER_PITCH_DEFECTS: ClassedPinTable<RosterPitchName> = {
+  // 'BridgeOverBlock@44', '@49', '@63', '@64': their SoffitJunction ends moved a float32 hair under U2's cut (BSA.F132). None is re-pinned: each asserts the correct result and is red under ISSUE-building-shell-cutter-rim-features.md.
   'BridgeOverBlock@40': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (297.9384765625, 297.9384765625, 500) to (297.9384765625, 302.0615234375, 500); SoffitJunction (297.9384765625, 297.9384765625, 500) to (702.0615234375, 297.9384765625, 500); SoffitJunction (297.9384765625, 302.0615234375, 500) to (702.0615234375, 302.0615234375, 500); SoffitJunction (702.0615234375, 297.9384765625, 500) to (702.0615234375, 302.0615234375, 500)"]},
   'BridgeOverBlock@41': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (287.591796875, 287.591796875, 500) to (287.591796875, 312.408203125, 500); SoffitJunction (287.591796875, 287.591796875, 500) to (712.408203125, 287.591796875, 500); SoffitJunction (287.591796875, 312.408203125, 500) to (712.408203125, 312.408203125, 500); SoffitJunction (712.408203125, 287.591796875, 500) to (712.408203125, 312.408203125, 500)"]},
   'BridgeOverBlock@42': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (277.6533203125, 277.6533203125, 500) to (277.6533203125, 322.3466796875, 500); SoffitJunction (277.6533203125, 277.6533203125, 500) to (722.3466796875, 277.6533203125, 500); SoffitJunction (277.6533203125, 322.3466796875, 500) to (722.3466796875, 322.3466796875, 500); SoffitJunction (722.3466796875, 277.6533203125, 500) to (722.3466796875, 322.3466796875, 500)"]},
   'BridgeOverBlock@43': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (268.091796875, 268.091796875, 500) to (268.091796875, 331.908203125, 500); SoffitJunction (268.091796875, 268.091796875, 500) to (731.908203125, 268.091796875, 500); SoffitJunction (268.091796875, 331.908203125, 500) to (731.908203125, 331.908203125, 500); SoffitJunction (731.908203125, 268.091796875, 500) to (731.908203125, 331.908203125, 500)"]},
-  'BridgeOverBlock@44': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (258.8818359375, 258.8818359375, 500) to (258.8818359375, 341.1181640625, 500); SoffitJunction (258.8818359375, 258.8818359375, 500) to (741.1181640625, 258.8818359375, 500); SoffitJunction (258.8818359375, 341.1181640625, 500) to (741.1181640625, 341.1181640625, 500); SoffitJunction (741.1181640625, 258.8818359375, 500) to (741.1181640625, 341.1181640625, 500)"]},
   'BridgeOverBlock@45': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (250, 250, 500) to (250, 350, 500); SoffitJunction (250, 250, 500) to (750, 250, 500); SoffitJunction (250, 350, 500) to (750, 350, 500); SoffitJunction (750, 250, 500) to (750, 350, 500)"]},
   // Prediction 68 (spec decisions 1 and 2): the block is solved without the towers through it, so its hip rises into the tunnel and meets the bridge's floor, the `SoffitJunction` geometry of BSA.D153; a held Ring's pitch no longer shapes the roof, so the shell is the uniform @45's. A fact, not a defect. Was: clean.
   'BridgeOverBlock@45/7r': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (250, 250, 500) to (250, 350, 500); SoffitJunction (250, 250, 500) to (750, 250, 500); SoffitJunction (250, 350, 500) to (750, 350, 500); SoffitJunction (750, 250, 500) to (750, 350, 500)"]},
@@ -264,7 +247,6 @@ export const ROSTER_PITCH_DEFECTS: ClassedPinTable<RosterPitchName> = {
   'BridgeOverBlock@46': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (241.421875, 241.421875, 500) to (241.421875, 358.578125, 500); SoffitJunction (241.421875, 241.421875, 500) to (758.578125, 241.421875, 500); SoffitJunction (241.421875, 358.578125, 500) to (758.578125, 358.578125, 500); SoffitJunction (758.578125, 241.421875, 500) to (758.578125, 358.578125, 500)"]},
   'BridgeOverBlock@47': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (233.12890625, 233.12890625, 500) to (233.12890625, 366.87109375, 500); SoffitJunction (233.12890625, 233.12890625, 500) to (766.87109375, 233.12890625, 500); SoffitJunction (233.12890625, 366.87109375, 500) to (766.87109375, 366.87109375, 500); SoffitJunction (766.87109375, 233.12890625, 500) to (766.87109375, 366.87109375, 500)"]},
   'BridgeOverBlock@48': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (225.1015625, 225.1015625, 500) to (225.1015625, 374.8984375, 500); SoffitJunction (225.1015625, 225.1015625, 500) to (774.8984375, 225.1015625, 500); SoffitJunction (225.1015625, 374.8984375, 500) to (774.8984375, 374.8984375, 500); SoffitJunction (774.8984375, 225.1015625, 500) to (774.8984375, 374.8984375, 500)"]},
-  'BridgeOverBlock@49': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (217.322265625, 217.322265625, 500) to (217.322265625, 382.6787109375, 500); SoffitJunction (217.322265625, 217.322265625, 500) to (782.6787109375, 217.322265625, 500); SoffitJunction (217.322265625, 382.6787109375, 500) to (782.6787109375, 382.6787109375, 500); SoffitJunction (782.6787109375, 217.322265625, 500) to (782.6787109375, 382.6787109375, 500)"]},
   'BridgeOverBlock@50': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (209.7744140625, 209.7744140625, 500) to (209.7744140625, 390.2255859375, 500); SoffitJunction (209.7744140625, 209.7744140625, 500) to (790.2255859375, 209.7744140625, 500); SoffitJunction (209.7744140625, 390.2255859375, 500) to (790.2255859375, 390.2255859375, 500); SoffitJunction (790.2255859375, 209.7744140625, 500) to (790.2255859375, 390.2255859375, 500)"]},
   'BridgeOverBlock@51': {residueClass: 'roof meets the floor above', outcome: ["genus per component 2, expected 1: genus 2 at (0, 0, 0)","4 Roof-Underside Edges: SoffitJunction (202.4462890625, 202.4462890625, 500) to (202.4462890625, 397.5537109375, 500); SoffitJunction (202.4462890625, 202.4462890625, 500) to (797.5537109375, 202.4462890625, 500); SoffitJunction (202.4462890625, 397.5537109375, 500) to (797.5537109375, 397.5537109375, 500); SoffitJunction (797.5537109375, 202.4462890625, 500) to (797.5537109375, 397.5537109375, 500)"]},
   'BridgeOverBlock@52': {residueClass: 'roof meets the floor above', outcome: ["genus per component 0, expected 1: genus 0 at (0, 0, 0)","2 Roof-Underside Edges: SoffitJunction (200, 195.3212890625, 500) to (800, 195.3212890625, 500); SoffitJunction (200, 404.6787109375, 500) to (800, 404.6787109375, 500)"]},
@@ -290,8 +272,6 @@ export const ROSTER_PITCH_DEFECTS: ClassedPinTable<RosterPitchName> = {
   'BridgeOverBlock@60/75s': {residueClass: 'roof meets the floor above', outcome: ["genus per component 0, expected 1: genus 0 at (0, 0, 0)","2 Roof-Underside Edges: SoffitJunction (200, 144.337890625, 500) to (800, 144.337890625, 500); SoffitJunction (200, 455.662109375, 500) to (800, 455.662109375, 500)"]},
   'BridgeOverBlock@61': {residueClass: 'roof meets the floor above', outcome: ["genus per component 0, expected 1: genus 0 at (0, 0, 0)","2 Roof-Underside Edges: SoffitJunction (200, 138.5771484375, 500) to (800, 138.5771484375, 500); SoffitJunction (200, 461.4228515625, 500) to (800, 461.4228515625, 500)"]},
   'BridgeOverBlock@62': {residueClass: 'roof meets the floor above', outcome: ["genus per component 0, expected 1: genus 0 at (0, 0, 0)","2 Roof-Underside Edges: SoffitJunction (200, 132.927734375, 500) to (800, 132.927734375, 500); SoffitJunction (200, 467.072265625, 500) to (800, 467.072265625, 500)"]},
-  'BridgeOverBlock@63': {residueClass: 'roof meets the floor above', outcome: ["genus per component 0, expected 1: genus 0 at (0, 0, 0)","2 Roof-Underside Edges: SoffitJunction (200, 127.3818359375, 500) to (800, 127.3818359375, 500); SoffitJunction (200, 472.619140625, 500) to (800, 472.619140625, 500)"]},
-  'BridgeOverBlock@64': {residueClass: 'roof meets the floor above', outcome: ["genus per component 0, expected 1: genus 0 at (0, 0, 0)","2 Roof-Underside Edges: SoffitJunction (200, 121.93359375, 500) to (800, 121.93359375, 500); SoffitJunction (200, 478.06640625, 500) to (800, 478.06640625, 500)"]},
   'BridgeOverBlock@65': {residueClass: 'roof meets the floor above', outcome: ["genus per component 0, expected 1: genus 0 at (0, 0, 0)","2 Roof-Underside Edges: SoffitJunction (200, 116.5771484375, 500) to (800, 116.5771484375, 500); SoffitJunction (200, 483.4228515625, 500) to (800, 483.4228515625, 500)"]},
   'BridgeOverBlock@66': {residueClass: 'roof meets the floor above', outcome: ["genus per component 0, expected 1: genus 0 at (0, 0, 0)","2 Roof-Underside Edges: SoffitJunction (200, 111.3076171875, 500) to (800, 111.3076171875, 500); SoffitJunction (200, 488.6923828125, 500) to (800, 488.6923828125, 500)"]},
   'BridgeOverBlock@67': {residueClass: 'roof meets the floor above', outcome: ["genus per component 0, expected 1: genus 0 at (0, 0, 0)","2 Roof-Underside Edges: SoffitJunction (200, 106.119140625, 500) to (800, 106.119140625, 500); SoffitJunction (200, 493.880859375, 500) to (800, 493.880859375, 500)"]},
@@ -374,84 +354,6 @@ export const COURTYARD_JUT_DEFECTS: ClassedPinTable<CourtyardJutName> = {};
  * 5, 2 and 2.
  */
 export const GABLE_RISE_CONFLICTS: PinRecord<SeededKey<CourtName>, readonly string[]> = {
-  // Re-pinned by journal decision 220: was "n=(0.000000, 1.000000, 0.000000) d=200.000: Wall storey 1 wall 2 (part 8) over Gable storey 0 wall 14 (part 3)".
-  // Re-pinned by journal decisions 243 to 245 (WP-L2): 1 conflict to 2.
-  // Re-pinned by the holed roof (holed roof decision 48): 2 conflicts to 3, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (2 conflicts there, 3 here; BSA.D327): on y = 200, 1 row to 2, the Wall storey 1 and Gable storey 0 raw triangles overlap by 11,303.3 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  // Re-pinned by journal decision 220: was "... over Gable storey 0 wall 10 (part 3)".
-  // Re-pinned by journal decisions 243 to 245 (WP-L2): the same 1 conflict, read off other parts.
-  // Re-pinned by the holed roof (holed roof decision 48): 1 conflict to 2, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (1 conflict there, 2 here; BSA.D327): on y = 700, 0 rows to 1, the Wall storey 1 and Gable storey 0 raw triangles overlap by 2,500 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  's1h250/Court25': ["Court25: n=(1.000000, 0.000000, 0.000000) d=600.000: Wall storey 1 wall 3 (part 5) over Gable storey 0 wall 2 (part 3)"],
-  // Enrolled by journal decisions 243 to 245 (WP-L2): its Cell/ShellEdge throw is cured, and it is clean but for this conflict.
-  // Re-pinned by the holed roof (holed roof decision 48): 1 conflict to 2, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (1 conflict there, 2 here; BSA.D327): on y = 700, 0 rows to 1, the Wall storey 1 and Gable storey 0 raw triangles overlap by 2,500 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  // Re-pinned by journal decision 220, as s1h250.
-  // Re-pinned by journal decisions 243 to 245 (WP-L2): 1 conflict to 2.
-  // Re-pinned by the holed roof (holed roof decision 48): 2 conflicts to 3, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (2 conflicts there, 3 here; BSA.D327): on y = 200, 1 row to 2, the Wall storey 1 and Gable storey 0 raw triangles overlap by 11,303.3 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  // Re-pinned by journal decision 220, as s1h250.
-  // Re-pinned by journal decisions 243 to 245 (WP-L2): 1 conflict to 2.
-  // Re-pinned by the holed roof (holed roof decision 48): 2 conflicts to 3, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (2 conflicts there, 3 here; BSA.D327): on y = 200, 1 row to 2, the Wall storey 1 and Gable storey 0 raw triangles overlap by 11,303.3 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  // Re-pinned by journal decision 220, as s1h250.
-  // Re-pinned by journal decisions 243 to 245 (WP-L2): the same 1 conflict, read off other parts.
-  // Re-pinned by the holed roof (holed roof decision 48): 1 conflict to 2, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (1 conflict there, 2 here; BSA.D327): on y = 700, 0 rows to 1, the Wall storey 1 and Gable storey 0 raw triangles overlap by 2,500 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  // Enrolled by journal decision 220: 2 conflicts to 3.
-  // Re-pinned by journal decisions 243 to 245 (WP-L2): 3 conflicts to 2.
-  // Re-pinned by the holed roof (holed roof decision 48): its wall and part ids renumbered (holed roof decision 33), the same conflicts.
-  // Re-pinned by the holed hip solid standing from the floor (ISSUE-building-shell-all-gable-courtyard-tuck.md): the same conflicts; only a winning Wall's part id moved, the hip solid carrying the wall prism's Wall faces again (a part id is provenance only).
-  // Enrolled by journal decision 220: 2 conflicts to 3.
-  // Re-pinned by the holed roof (holed roof decision 48): 3 conflicts to 2, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (3 conflicts there, 2 here; BSA.D327): on x = 250, 1 row to 0, the Wall storey 1 and Gable storey 0 raw triangles overlap by 5,773.5 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  // Enrolled by journal decision 220: 1 conflict to 2.
-  // Re-pinned by the holed roof (holed roof decision 48): 2 conflicts to 1, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (2 conflicts there, 1 here; BSA.D327): on y = 250, 1 row to 0, the Wall storey 1 and Gable storey 0 raw triangles overlap by 8,477.5 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  's2h250/Court29': ["Court29: n=(0.000000, -1.000000, 0.000000) d=-50.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)"],
-  // Enrolled by journal decision 220: 2 conflicts to 3.
-  // Re-pinned by journal decisions 243 to 245 (WP-L2): 3 conflicts to 2.
-  // Re-pinned by the holed roof (holed roof decision 48): its wall and part ids renumbered (holed roof decision 33), the same conflicts.
-  // Re-pinned by the holed hip solid standing from the floor (ISSUE-building-shell-all-gable-courtyard-tuck.md): the same conflicts; only a winning Wall's part id moved, the hip solid carrying the wall prism's Wall faces again (a part id is provenance only).
-  // Enrolled by journal decision 220: 1 conflict to 2.
-  // Re-pinned by the holed roof (holed roof decision 48): 2 conflicts to 1, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (2 conflicts there, 1 here; BSA.D327): on y = 250, 1 row to 0, the Wall storey 1 and Gable storey 0 raw triangles overlap by 8,477.5 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  's2h300/Court29': ["Court29: n=(0.000000, -1.000000, 0.000000) d=-50.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)"],
-  // Enrolled by journal decision 264 (WP-C1): its 4 Cheeks are cured, and it is clean but for these conflicts (11 before, unpinned).
-  // Re-pinned by the holed roof (holed roof decision 48): its wall and part ids renumbered (holed roof decision 33), the same conflicts.
-  // Re-pinned by the holed hip solid standing from the floor (ISSUE-building-shell-all-gable-courtyard-tuck.md): the same conflicts; only a winning Wall's part id moved, the hip solid carrying the wall prism's Wall faces again (a part id is provenance only).
-  's5h250/Court34': ["Court34: n=(1.000000, 0.000000, 0.000000) d=600.000: Wall storey 2 wall 1 (part 6) over Gable storey 1 wall 6 (part 3)"],
-  // Enrolled by journal decision 264 (WP-C1): its 2 Cheeks are cured, and it is clean but for these conflicts (6 before, unpinned).
-  // Re-pinned by the holed roof (holed roof decision 48): its wall and part ids renumbered (holed roof decision 33), the same conflicts.
-  // Re-pinned by the holed hip solid standing from the floor (ISSUE-building-shell-all-gable-courtyard-tuck.md): 2 conflicts to 1, F69's count: each moved row's raw overlap is unmoved, measured, and the union's triangles on its plane are not.
-  // Measured against 9c0389a (2 conflicts there, 1 here; BSA.D327): on x = 600, 1 row to 0, the Wall storey 2 and Gable storey 1 raw triangles overlap by 13,032.2 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  // Enrolled by journal decision 264 (WP-C1), as s5h263.
-  // Re-pinned by the holed roof (holed roof decision 48): its wall and part ids renumbered (holed roof decision 33), the same conflicts.
-  // Re-pinned by the holed hip solid standing from the floor (ISSUE-building-shell-all-gable-courtyard-tuck.md): 2 conflicts to 1, F69's count: each moved row's raw overlap is unmoved, measured, and the union's triangles on its plane are not.
-  // Measured against 9c0389a (2 conflicts there, 1 here; BSA.D327): on x = 600, 1 row to 0, the Wall storey 2 and Gable storey 1 raw triangles overlap by 13,032.2 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  // Re-pinned by the holed roof (holed roof decision 48): 3 conflicts to 2, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (3 conflicts there, 2 here; BSA.D327): on y = 750, 1 row to 0, the Wall storey 1 and Gable storey 0 raw triangles overlap by 7,535.5 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  's7h250/Court22': ["Court22: n=(0.000000, 1.000000, 0.000000) d=750.000: Wall storey 1 wall 2 (part 5) over Gable storey 0 wall 6 (part 3)"],
-  // Re-pinned by the holed roof (holed roof decision 48): 2 conflicts to 2, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (2 conflicts there, 2 here; BSA.D327): on y = 100, 0 rows to 1, the Wall storey 1 and Gable storey 0 raw triangles overlap by 17,681.3 cm2 at both; on y = 750, 1 row to 0, the Wall storey 1 and Gable storey 0 raw triangles overlap by 7,535.5 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  's7h263/Court22': ["Court22: n=(0.000000, 1.000000, 0.000000) d=750.000: Wall storey 1 wall 2 (part 5) over Gable storey 0 wall 6 (part 3)"],
-  // Re-pinned by the holed roof (holed roof decision 48): 3 conflicts to 2, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (3 conflicts there, 2 here; BSA.D327): on y = 750, 1 row to 0, the Wall storey 1 and Gable storey 0 raw triangles overlap by 7,535.5 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  's7h300/Court22': ["Court22: n=(0.000000, 1.000000, 0.000000) d=750.000: Wall storey 1 wall 2 (part 5) over Gable storey 0 wall 6 (part 3)"],
-  // Re-pinned by journal decision 231 (and 233), at all three heights: 1 conflict more. Storey 1's rise [250, 500] on its
-  // y = 50 wall (part 17, capped at storey 2's wall top) lost its limit, the y = 150 wall being gabled along its whole
-  // length, so it runs on to that wall and stands above its gable there. Its back face is then coplanar with storey 2's
-  // wall 6 on y = 150, and the re-tag pass reports that Wall over it: F69's report, as for part 14 on the same plane.
-  // Re-pinned by journal decisions 243 to 245 (WP-L2): the same 15 conflicts, read off other parts.
-  // Re-pinned by the holed roof (holed roof decision 48): 15 conflicts to 16, F69's count read off the true roof's triangles, its ids renumbered.
-  // Re-pinned by the holed hip solid standing from the floor (ISSUE-building-shell-all-gable-courtyard-tuck.md): the same conflicts; only a winning Wall's part id moved, the hip solid carrying the wall prism's Wall faces again (a part id is provenance only).
-  // Measured against 9c0389a (15 conflicts there, 16 here; BSA.D327): on x = 100, 1 row to 2, the Wall storey 1 and Gable storey 0 raw triangles overlap by 13,032.2 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  // Re-pinned by the holed roof (holed roof decision 48): its wall and part ids renumbered (holed roof decision 33), the same conflicts.
-  // Re-pinned by journal decision 231, as s9h250.
-  // Re-pinned by journal decisions 243 to 245 (WP-L2): the same 11 conflicts, read off other parts.
-  // Re-pinned by the holed roof (holed roof decision 48): 11 conflicts to 15, F69's count read off the true roof's triangles, its ids renumbered.
-  // Re-pinned by the holed hip solid standing from the floor (ISSUE-building-shell-all-gable-courtyard-tuck.md): 15 conflicts to 11, as at 9c0389a, F69's count: each moved row's raw overlap is unmoved, measured, and the union's triangles on its plane are not.
-  's9h263/Court0': ["Court0: n=(-1.000000, 0.000000, 0.000000) d=-100.000: Wall storey 2 wall 7 (part 6) over Gable storey 1 wall 6 (part 4)"],
   // Re-pinned by the holed roof (holed roof decision 48): 1 conflict to 2, F69's count read off the true roof's triangles, its ids renumbered.
   // Measured against 9c0389a (1 conflict there, 2 here; BSA.D327): on y = 150, 0 rows to 1, the Wall storey 1 and Gable storey 0 raw triangles overlap by 15,625 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
   // Re-pinned by journal decision 231, as s9h250.
@@ -495,21 +397,6 @@ export const GABLE_RISE_CONFLICTS: PinRecord<SeededKey<CourtName>, readonly stri
  * read off other parts).
  */
 export const GABLE_RISE_SPLIT_CONFLICTS: PinRecord<SeededKey<SplitCourtName>, readonly string[]> = {
-  // Enrolled by journal decision 220: 4 conflicts to 5.
-  // Re-pinned by the holed roof (holed roof decision 48): 5 conflicts to 4, F69's count read off the true roof's triangles, its ids renumbered.
-  // Re-pinned by the holed hip solid standing from the floor (ISSUE-building-shell-all-gable-courtyard-tuck.md): 4 conflicts to 5, as at 9c0389a, F69's count: each moved row's raw overlap is unmoved, measured, and the union's triangles on its plane are not.
-  // Enrolled by journal decision 220: 1 conflict to 2.
-  // Re-pinned by journal decisions 243 to 245 (WP-L2): 2 conflicts to 3.
-  // Re-pinned by the holed roof (holed roof decision 48): 3 conflicts to 2, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (3 conflicts there, 2 here; BSA.D327): on y = 250, 2 rows to 1, the Wall storey 1 and Gable storey 0 raw triangles overlap by 11,774.3 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  // Enrolled by journal decision 220: 4 conflicts to 5.
-  // Re-pinned by the holed roof (holed roof decision 48): 5 conflicts to 4, F69's count read off the true roof's triangles, its ids renumbered.
-  // Re-pinned by the holed hip solid standing from the floor (ISSUE-building-shell-all-gable-courtyard-tuck.md): 4 conflicts to 5, as at 9c0389a, F69's count: each moved row's raw overlap is unmoved, measured, and the union's triangles on its plane are not.
-  // Enrolled by journal decision 220: 13 conflicts to 14.
-  // Re-pinned by journal decisions 243 to 245 (WP-L2): the same 14 conflicts, read off other parts.
-  // Re-pinned by the holed roof (holed roof decision 48): 14 conflicts to 13, F69's count read off the true roof's triangles, its ids renumbered.
-  // Measured against 9c0389a (14 conflicts there, 13 here; BSA.D327): on y = 600, 3 rows to 2, the Wall storey 1 and Gable storey 0 raw triangles overlap by 70,000 cm2 at both. Every raw part pair on the plane overlaps as it did, so only the listing by triangle centroid moved (BSA.F69).
-  's1h300/SplitCourt20': ["SplitCourt20: n=(-1.000000, 0.000000, 0.000000) d=-150.000: Wall storey 1 wall 11 (part 4) over Gable storey 0 wall 3 (part 2)"],
   // Enrolled by journal decision 264 (WP-C1), with its Cheek in SPLIT_COURTYARD_DEFECTS: 3 conflicts to 4.
   // Re-pinned by the holed roof (holed roof decision 48): its wall and part ids renumbered (holed roof decision 33), the same conflicts.
   // Enrolled by journal decision 264 (WP-C1), as s1h250.

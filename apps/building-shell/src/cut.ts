@@ -56,22 +56,29 @@ function readEdge(plan: StoreyPlan, above: StackAbove, lines: RoofLines, a: Pt, 
 const readLoops = (plan: StoreyPlan, above: StackAbove, lines: RoofLines, loops: readonly (readonly Pt[])[]): StretchReading[] =>
   loops.flatMap(loop => loop.flatMap((a, i) => readEdge(plan, above, lines, a, loop[(i + 1) % loop.length])));
 
+/** Whether every stretch's roof stands no higher than the stack there, within `SHELL_TOLERANCE_CM` (BSA.D392). */
+const underStack = (readings: readonly StretchReading[]): boolean => readings.every(r => r.roof <= r.stack + SHELL_TOLERANCE_CM);
+
 /**
  * Decisions 22 to 24 over a stack: the islands of the plan over `plan` (`above.plans[0]`, storey n + 1's outline of every
  * Ring standing on it) that cut storey n's roof parts. An island cuts only if its outline stands over storey n's kept
  * roof (an overhang above a gap cuts nothing, decision 24), and the roof stands no higher there than the stack, within
- * `SHELL_TOLERANCE_CM` (BSA.D392), along the whole outline: all or nothing per island. Every stretch of the outline is
- * read between the places the roof changes plane, so no peak between two read points is missed (BSA.D388).
- * `PlanIsland.island` indexes the wall outline's islands, and `storey` is n + 1.
+ * `SHELL_TOLERANCE_CM` (BSA.D392), along the whole outline: all or nothing per island. So that every cut face lies inside
+ * the stack (decision 23), the roof must stand no higher than the stack along the cutter's own outline too, `CUTTER_INSET_CM`
+ * inside the island's: a steep roof can stand under the stack at the outline and through it a centimetre in, and the rim
+ * the cutter leaves would show its cut face above the storey over it (BSA.F132, `Seed11Fuzz10`). Every stretch of
+ * each outline is read between the places the roof changes plane, so no peak between two read points is missed
+ * (BSA.D388). `PlanIsland.island` indexes the wall outline's islands, and `storey` is n + 1.
  */
-export function cutIslandsOver(plan: StoreyPlan, above: StackAbove): PlanIsland[] {
+export function cutIslandsOver(wasm: Wasm, plan: StoreyPlan, above: StackAbove): PlanIsland[] {
   const over = above.plans[0];
   if (!over) return [];
   const lines = roofLines(plan, above);
   return over.comps.flatMap((comp, island): PlanIsland[] => {
-    const loops = compLoops(comp);
-    const readings = readLoops(plan, above, lines, loops);
-    return readings.length > 0 && readings.every(r => r.roof <= r.stack + SHELL_TOLERANCE_CM) ? [{storey: plan.storey + 1, island, loops}] : [];
+    const planIsland: PlanIsland = {storey: plan.storey + 1, island, loops: compLoops(comp)};
+    const outline = readLoops(plan, above, lines, planIsland.loops);
+    if (outline.length === 0 || !underStack(outline)) return [];
+    return underStack(readLoops(plan, above, lines, cutterLoops(wasm, planIsland))) ? [planIsland] : [];
   });
 }
 

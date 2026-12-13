@@ -3,11 +3,13 @@
 import {describe, expect, it} from 'vitest';
 import {CLEAN_MAX_MOVE_CM, CLEAN_TOLERANCE_CM, NO_CLEAN, cleanMesh, float32Ulp, meetMargin, meshOf} from '../src/clean.ts';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
-import {SHELL_FIXTURES, ShellFixture, internalRings, ring} from '../src/fixture.ts';
+import {SHELL_FIXTURES, ShellFixture, internalRings, ring, storeysOf} from '../src/fixture.ts';
 import {getManifold} from '../src/manifold.ts';
 import type {ShellMesh} from '../src/mesh.ts';
-import {planChecked, storeyForms} from '../src/storey.ts';
-import {ShellUnion, partManifold, triArea, unionPlans, unionShell} from '../src/union.ts';
+import {StoreyPlan, buildStoreyParts, makePartContext, planChecked, planStorey, storeyForms} from '../src/storey.ts';
+import {makeShellTags} from '../src/tags.ts';
+import {withDrops} from '../src/cover.ts';
+import {ShellUnion, partManifold, triArea, unionRawParts, unionShell} from '../src/union.ts';
 import {dist3, pointAt} from '../src/vec3.ts';
 import {SNAP_STEPS_PER_CM} from '../src/weld.ts';
 import {CAP_CHAIN_SEED, randomFixtures, seededFixture} from './robustness-fixtures.ts';
@@ -33,8 +35,24 @@ async function capUnion(): Promise<ShellUnion> {
     const rings = CAP.rings.flatMap((ring, index) => (ring.baseStorey <= n && n < ring.baseStorey + ring.storeys ? [{index, ring}] : []));
     return planChecked(CAP.name, n, n * CAP.storeyHeight, (n + 1) * CAP.storeyHeight, storeyForms(rings).building);
   });
-  return unionPlans(wasm, CAP.name, plans);
+  return unionUncut(CAP.name, plans);
 }
+
+/**
+ * `plans` unioned with no cut: the raw parts the pipeline built before covered-storey roofs decision 23. The cut removes the roof
+ * under a storey above, so it removes the near pairs and the cap these tests feed the cleaning; the cleaning's cases are built here
+ * as they were (BSA.F132).
+ */
+async function unionUncut(label: string, plans: StoreyPlan[]): Promise<ShellUnion> {
+  const wasm = await getManifold();
+  const tags = makeShellTags();
+  const ctx = makePartContext(wasm, tags);
+  const decided = withDrops(wasm, plans);
+  for (const plan of decided) buildStoreyParts(ctx, plan);
+  return unionRawParts(wasm, label, decided, ctx.parts, tags);
+}
+
+const unionFixtureUncut = (f: ShellFixture): Promise<ShellUnion> => unionUncut(f.name, storeysOf(f).map(n => planStorey(f, n)));
 
 /** The union's mesh before the cleaning, taken again from the parts `unionShell` kept. */
 async function rawUnion(u: ShellUnion): Promise<ShellMesh> {
@@ -84,7 +102,7 @@ describe('the cleaning tolerance (journal decision 101, F36)', () => {
 
   it("is beyond manifold-3d 3.2.1's own simplify, whose short-edge collapse stops at the mesh's float32 epsilon", async () => {
     const wasm = await getManifold();
-    const u = await unionShell(NEAR_PAIRS);
+    const u = await unionFixtureUncut(NEAR_PAIRS);
     const ms = u.parts.map(p => partManifold(wasm, p));
     const m = wasm.Manifold.union(ms);
     const s = m.simplify(CLEAN_TOLERANCE_CM);
@@ -101,7 +119,7 @@ describe('the cleaning tolerance (journal decision 101, F36)', () => {
 
 describe('cleanMesh', () => {
   it("merges the near-coincident pairs, leaving no edge under the tolerance and a closed manifold of the union's area", async () => {
-    const u = await unionShell(NEAR_PAIRS);
+    const u = await unionFixtureUncut(NEAR_PAIRS);
     const raw = await rawUnion(u);
     expect(Math.min(...edgeLengths(raw))).toBeLessThan(3e-4);
     expect(u.clean.merged).toBe(4);

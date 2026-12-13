@@ -252,16 +252,19 @@ describe("the wire format's pitch ends (journal decision 143): the sweep's box f
 // ---- Journal decision 122's reproducers, and decisions 135's and 140's ---------------------------------------------
 
 describe("journal decision 122's fresh-seed reproducers, each cured", () => {
+  // The cleaning's cures G1 and F-C (journal decision 122) were anchored here by a counter (`sheetTris`, `merged` above 0). Covered-storey
+  // roofs decision 23's cut moved the unions of `Seed12Fuzz17`, `Seed8Fuzz73` and `Seed5Fuzz89`, so none reaches its cleaning step now:
+  // each is held clean by every invariant, and the counter is dropped. `Seed5Fuzz46` still reaches it.
   it.each([[250], [263], [300]] as const)('G1: Seed5Fuzz46 at %i cm, its unfused pillow dropped as a zero-volume sheet', async h => {
     expect((await holds(seededFixture(5, 46, h))).union.clean.sheetTris).toBeGreaterThan(0);
   });
 
-  it.each([[12, 17, 250], [8, 73, 300]] as const)('G1: Seed%iFuzz%i at %i cm, its prism top and gable bottom left unfused, dropped and stitched', async (s, k, h) => {
-    expect((await holds(seededFixture(s, k, h))).union.clean.sheetTris).toBeGreaterThan(0);
+  it.each([[12, 17, 250], [8, 73, 300]] as const)('G1: Seed%iFuzz%i at %i cm, once its prism top and gable bottom left unfused, dropped and stitched', async (s, k, h) => {
+    await holds(seededFixture(s, k, h));
   });
 
-  it.each([[250], [263], [300]] as const)('F-C: Seed5Fuzz89 at %i cm, three vertices 1.2e-4 cm apart clustered, where the link check refused the collapse', async h => {
-    expect((await holds(seededFixture(5, 89, h))).union.clean.merged).toBeGreaterThan(0);
+  it.each([[250], [263], [300]] as const)('F-C: Seed5Fuzz89 at %i cm, once three vertices 1.2e-4 cm apart clustered, where the link check refused the collapse', async h => {
+    await holds(seededFixture(5, 89, h));
   });
 
   it('G3: Seed11Fuzz10 at 300 cm, a lattice square holding a hole of its Roof, split into pieces of one lattice index', async () => {
@@ -466,12 +469,14 @@ const CURED_BY_COVERED_STOREY_ROOFS: readonly SeededKey<CourtName>[] = [
   's2h300/Court14', 's5h263/Court34', 's5h300/Court34', 's9h250/Court0', 's9h250/Court27', 's9h263/Court27', 's9h300/Court0',
   's9h300/Court27', 's10h250/Court15', 's10h263/Court15', 's10h300/Court15', 's10h250/Court18', 's10h263/Court18',
   's10h300/Court18', 's11h250/Court35', 's11h263/Court35', 's11h300/Court35', 's12h250/Court2', 's12h263/Court2', 's12h300/Court2',
+  // Cured by covered-storey roofs decision 23 (BSA.F132): the rim a cut leaves of a gable under the storey above's flush wall is Internal, so it contests no wall's identity.
+  's1h250/Court25', 's2h250/Court29', 's2h300/Court29', 's5h250/Court34', 's7h250/Court22', 's7h263/Court22', 's7h300/Court22', 's9h263/Court0',
 ];
 
 const SPLITS_CURED_BY_COVERED_STOREY_ROOFS: readonly SeededKey<SplitCourtName>[] = [
   's1h250/SplitCourt13', 's1h250/SplitCourt14', 's1h300/SplitCourt13', 's1h250/SplitCourt1', 's1h300/SplitCourt1', 's2h250/SplitCourt11',
   's2h300/SplitCourt11', 's2h250/SplitCourt29', 's2h300/SplitCourt29', 's2h250/SplitCourt10', 's2h263/SplitCourt10', 's2h300/SplitCourt10',
-  's7h250/SplitCourt9', 's5h250/SplitCourt29', 's13h250/SplitCourt30',
+  's7h250/SplitCourt9', 's5h250/SplitCourt29', 's13h250/SplitCourt30', 's1h300/SplitCourt20',
 ];
 
 describe('the conflicts covered-storey roofs decision 14 cured (BSA.D375, BSA.D378)', () => {

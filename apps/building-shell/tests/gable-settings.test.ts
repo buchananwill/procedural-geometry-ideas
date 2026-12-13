@@ -367,11 +367,11 @@ describe('decision 12 (WP-S1.1, H1): a rise capped within RISE_MIN_CAP_CM of its
     expect(topAt(await build(capped('BoxAboveTop', 300, 500, 5.05)), 400, 2)).toBeCloseTo(5.05, 1);
   });
 
-  // The rule reads the lowest cap whatever its source: OverhangCappedRise's floor cap stands a storey height less FLOOR_CAP_GAP_CM above the plate.
-  it('applies to the floor cap too: a storey 4 cm tall caps the rise below the threshold, one 6.05 cm tall does not', () => {
-    const f = named(RISE_FIXTURES, 'OverhangCappedRise', 'RISE_FIXTURES');
+  // The rule reads the lowest cap whatever its source: SetBackCappedRise's wall-top cap is the storey height.
+  it('applies to the wall-top cap too: a storey 4 cm tall caps the rise below the threshold, one 6 cm tall does not', () => {
+    const f = named(RISE_FIXTURES, 'SetBackCappedRise', 'RISE_FIXTURES');
     expect(planStorey({...f, storeyHeight: 4}, 0).rises ?? []).toEqual([]);
-    expect(planStorey({...f, storeyHeight: 6.05}, 0).rises?.map(r => [r.cap, r.capCm])).toEqual([['floor', 5.05]]);
+    expect(planStorey({...f, storeyHeight: 6}, 0).rises?.map(r => [r.cap, r.capCm])).toEqual([['wallTop', 6]]);
   });
 });
 

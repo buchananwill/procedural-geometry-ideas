@@ -156,9 +156,9 @@ export function retagPass(label: string, mesh: ShellMesh, model: RegionModel): R
     const f = mesh.faceIDs[t];
     const own = table[f];
     if (!own) throw new Error(`${label}: output triangle ${t} carries faceID ${f}, which no raw part issued`);
-    if (own.kind === 'Internal') { triTags.push(own); continue; }
     const mean = (ax: number): number => (P[3 * mesh.tris[3 * t] + ax] + P[3 * mesh.tris[3 * t + 1] + ax] + P[3 * mesh.tris[3 * t + 2] + ax]) / 3;
     const held = model.holdersAt(f, [mean(0), mean(1), mean(2)]);
+    // An Internal triangle a real face holds is that face: the rim a cut leaves lies under the wall that covers it, so Manifold's pick of the coplanar overlap's faceID is no leak.
     const ranked = held.length ? held : [own];
     const winner = ranked[0];
     for (const loser of ranked.slice(1)) conflicts.add(`${label}: ${planeLabel(planes[f])}: ${tagLabel(winner)} over ${tagLabel(loser)}`);
@@ -294,7 +294,7 @@ export function unionRawParts(wasm: Wasm, label: string, plans: StoreyPlan[], pa
 export function unionPlans(wasm: Wasm, label: string, plans: StoreyPlan[]): ShellUnion {
   const tags = makeShellTags();
   const ctx: PartContext = makePartContext(wasm, tags);
-  const final = withCutsAndEnds(withDrops(wasm, plans));
+  const final = withCutsAndEnds(wasm, withDrops(wasm, plans));
   for (const plan of final) buildStoreyParts(ctx, plan);
   return unionRawParts(wasm, label, final, ctx.parts, tags);
 }

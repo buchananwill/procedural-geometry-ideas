@@ -138,8 +138,8 @@ export function endGaps(host: WedgeHost, depth: number): number[] {
 /**
  * Decision 19, the gap a section stands out of its host by: the most, over the section of `piece`, a wedge of storey `plan`,
  * at `depth` from its wall, by which it stands out of the host `above` makes; minus infinity where it stands nowhere. A section
- * is inside the host where this is at most `SHELL_TOLERANCE_CM`. The measure of every grazing case, a wedge's apex level with
- * the host's ridge.
+ * is inside the host where this is at most minus `SHELL_TOLERANCE_CM` (BSA.D396): a section on the host's surface, a wedge
+ * whose apex stands level with the host's ridge or whose planes are the host's own, stands out by 0 and is no burial.
  */
 export const buryExcess = (plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[], depth: number): number =>
   Math.max(-Infinity, ...endGaps(hostOf(plan, piece, above), depth));

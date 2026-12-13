@@ -296,10 +296,11 @@ const NONE: KindsPin = {newEdgeKinds: [], newConventions: []};
 // ValleyWingsPierced 116 -> 124; every other count is unchanged.
 const REPORTS: Record<string, ReportPin> = {
   // NarrowUpperStorey's 60 degree gable would stand through the storey above, so decision 14 clips its covered stretch and no
-  // Wall over Gable conflict stands. TallerUpper's 30 degree gable stays under it and is kept whole.
+  // Wall over Gable conflict stands. TallerUpper's 30 degree gable stays under it and is kept whole; the rim the cut leaves of it under
+  // the flush wall above is Internal (covered-storey roofs decision 23, BSA.F132), so its one conflict is cured.
   NarrowUpperStorey: {conflicts: 0, partialCells: 108, ...PLAIN},
   NarrowUpperStoreyGabled: {conflicts: 0, partialCells: 104, ...PLAIN},
-  TallerUpper: {conflicts: 1, partialCells: 66, ...PLAIN},
+  TallerUpper: {conflicts: 0, partialCells: 66, ...PLAIN},
   Overhang: {conflicts: 0, partialCells: 90, ...SOFFIT},
   OverhangApexOnEave: {conflicts: 0, partialCells: 70, ...SOFFIT},
   Bridge: {conflicts: 0, partialCells: 48, ...SOFFIT},

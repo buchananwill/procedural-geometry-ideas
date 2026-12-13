@@ -7,6 +7,7 @@
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {decideByStorey, stackOf, storeysOver} from './cover.ts';
 import {cutIslandsOver} from './cut.ts';
+import type {Wasm} from './manifold.ts';
 import {Interval, runsOf} from './numbers.ts';
 import {pieceFar} from './rise.ts';
 import type {Piece} from './roof/algoB.ts';
@@ -20,8 +21,11 @@ const MIN_SPAN_CM = 1e-6;
 /** The thinnest run of depths that counts as a run. */
 const MIN_RUN_CM = 1e-9;
 
-/** How far past the root of a gap a depth is taken as inside, so the gap there is within tolerance whatever the rounding. */
+/** How far past the root of a gap a depth is taken as inside, so the gap there is inside by the clearance whatever the rounding. */
 const ROOT_MARGIN_CM = 1e-6;
+
+/** The most a gap may be for the section to lie inside the host: a clearance, `SHELL_TOLERANCE_CM` under the host's surface (decision 19, BSA.D396). */
+const INSIDE_GAP_CM = -SHELL_TOLERANCE_CM;
 
 /** A gap that changes by less than this per cm of depth is level. */
 const LEVEL_SLOPE = 1e-12;
@@ -29,11 +33,11 @@ const LEVEL_SLOPE = 1e-12;
 /** The most a gap may differ from the straight line through two readings of it at a third depth between them. */
 const LINEAR_SLACK_CM = 1e-6;
 
-/** The depths at which a gap, the line through `v1` at depth `d1` and `v2` at `d2`, is within `SHELL_TOLERANCE_CM`: a half-line, every depth or none. */
-function withinTolerance(v1: number, v2: number, d1: number, d2: number): Interval {
+/** The depths at which a gap, the line through `v1` at depth `d1` and `v2` at `d2`, is inside (`INSIDE_GAP_CM`): a half-line, every depth or none. */
+function insideRoot(v1: number, v2: number, d1: number, d2: number): Interval {
   const slope = (v2 - v1) / (d2 - d1);
-  if (Math.abs(slope) <= LEVEL_SLOPE) return v1 > SHELL_TOLERANCE_CM ? {lo: Infinity, hi: -Infinity} : {lo: -Infinity, hi: Infinity};
-  const root = d1 + (SHELL_TOLERANCE_CM - v1) / slope;
+  if (Math.abs(slope) <= LEVEL_SLOPE) return v1 > INSIDE_GAP_CM ? {lo: Infinity, hi: -Infinity} : {lo: -Infinity, hi: Infinity};
+  const root = d1 + (INSIDE_GAP_CM - v1) / slope;
   return slope > 0 ? {lo: -Infinity, hi: root} : {lo: root, hi: Infinity};
 }
 
@@ -44,9 +48,9 @@ const common = (p: Interval, q: Interval): Interval => ({lo: Math.max(p.lo, q.lo
 const linearBetween = (g1: readonly number[], g2: readonly number[], gm: readonly number[]): boolean =>
   g1.length === g2.length && g1.length === gm.length && gm.every((v, k) => Math.abs(v - (g1[k] + g2[k]) / 2) <= LINEAR_SLACK_CM);
 
-/** Where every gap of two readings, `g1` at `d1` and `g2` at `d2`, is within `SHELL_TOLERANCE_CM` as straight lines of the depth, within (`a`, `b`). */
+/** Where every gap of two readings, `g1` at `d1` and `g2` at `d2`, is inside (`INSIDE_GAP_CM`) as straight lines of the depth, within (`a`, `b`). */
 function insideBetween(g1: readonly number[], g2: readonly number[], d1: number, d2: number, a: number, b: number): Interval[] {
-  const {lo, hi} = g1.map((v1, k) => withinTolerance(v1, g2[k], d1, d2)).reduce(common, {lo: a, hi: b});
+  const {lo, hi} = g1.map((v1, k) => insideRoot(v1, g2[k], d1, d2)).reduce(common, {lo: a, hi: b});
   const start = lo > a ? lo + ROOT_MARGIN_CM : lo;
   return hi - start > MIN_RUN_CM ? [{lo: start, hi}] : [];
 }
@@ -61,53 +65,46 @@ const joined = (runs: readonly Interval[]): Interval[] =>
  */
 export function insideWithin(host: WedgeHost, a: number, b: number): Interval[] {
   const width = b - a, mid = (a + b) / 2;
-  if (width <= MIN_SPAN_CM) return endGaps(host, mid).every(g => g <= SHELL_TOLERANCE_CM) ? [{lo: a, hi: b}] : [];
+  if (width <= MIN_SPAN_CM) return endGaps(host, mid).every(g => g <= INSIDE_GAP_CM) ? [{lo: a, hi: b}] : [];
   const d1 = a + width / 4, d2 = a + (3 * width) / 4;
   const g1 = endGaps(host, d1), g2 = endGaps(host, d2);
   if (linearBetween(g1, g2, endGaps(host, mid))) return insideBetween(g1, g2, d1, d2, a, b);
   return joined([...insideWithin(host, a, mid), ...insideWithin(host, mid, b)]);
 }
 
-/** A depth from which the section lies inside the host (`inside`) or stands out of it. */
-interface DepthRange { from: number; inside: boolean }
+/** The runs of depths within `events` at which the section lies inside the host, lowest first. */
+const insideRuns = (host: WedgeHost, events: readonly number[]): Interval[] =>
+  joined(events.slice(1).flatMap((hi, k) => insideWithin(host, events[k], hi)));
 
-/** The ranges of (`a`, `b`) the section is inside the host in, `runs`, and stands out of it in, in order. */
-function rangesOf(a: number, b: number, runs: readonly Interval[]): DepthRange[] {
-  const ranges: DepthRange[] = [];
-  let at = a;
-  for (const run of runs) {
-    if (run.lo - at > MIN_RUN_CM) ranges.push({from: at, inside: false});
-    ranges.push({from: run.lo, inside: true});
-    at = run.hi;
-  }
-  if (b - at > MIN_RUN_CM) ranges.push({from: at, inside: false});
-  return ranges;
-}
+/** Whether the section stands out of the host at some depth from the first of `events` to the last, given the `runs` it lies inside it in. */
+const standsOutBetween = (events: readonly number[], runs: readonly Interval[]): boolean =>
+  runs.length !== 1 || runs[0].lo - events[0] > MIN_RUN_CM || events[events.length - 1] - runs[0].hi > MIN_RUN_CM;
 
 /**
- * Decisions 17 to 19 (BSA.D388, BSA.D391): the depth from its wall at which a wedge's whole cross-section first lies inside its
- * host after it has first stood out of it. A wedge whose start is hidden has not yet stood out, so it runs on. Undefined where
- * the section stands out of the host from where it first does to the wedge's reach; 0 where it stands out nowhere, or is
- * inside again within `SHELL_TOLERANCE_CM` of the wall, so the wedge builds no part. `above` is the storeys over `plan`,
+ * Decisions 17 to 19 (BSA.D388, BSA.D391, BSA.D396): the depth from its wall at which a wedge's whole cross-section first lies
+ * inside its host, by the clearance, after it has first stood out of it. A wedge whose start is hidden has not yet stood out,
+ * so it runs on. Undefined where the section stands out of the host from where it first does to the wedge's reach, or never
+ * lies inside it by the clearance after standing out (a grazing or coplanar run is no burial); 0 where it stands out nowhere,
+ * or is inside again within `SHELL_TOLERANCE_CM` of the wall, so the wedge builds no part. `above` is the storeys over `plan`,
  * lowest first and each as cut and ended; the host is the plan's own hip roof and every part of them.
  *
  * The depth returned is the first at which the section is inside, found exactly: every gap is linear between two events, so a
  * run of inside depths is found however narrow, down to `ROOT_MARGIN_CM`, four orders under the shell's tolerance. A narrower
- * run, and an interval between events no wider than `MIN_SPAN_CM`, are read once.
+ * run, and an interval between events no wider than `MIN_SPAN_CM`, are read once. Where the run begins at a step, an event
+ * depth, the end is `SHELL_TOLERANCE_CM` past it, if the section stays inside by the clearance that far, so the end face lies
+ * inside the host and never coplanar with the step's wall.
  */
 export function buryDepth(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[]): number | undefined {
   const reach = pieceFar(plan.building, piece);
   if (!(reach > MIN_SPAN_CM)) return undefined;
   const host = hostOf(plan, piece, above);
   const events = eventDepths(host, reach);
-  let stoodOut = false;
-  for (let k = 0; k + 1 < events.length; k++) {
-    for (const {from, inside} of rangesOf(events[k], events[k + 1], insideWithin(host, events[k], events[k + 1]))) {
-      if (!inside) stoodOut = true;
-      else if (stoodOut) return from > SHELL_TOLERANCE_CM ? from : 0;
-    }
-  }
-  return stoodOut ? undefined : 0;
+  const runs = insideRuns(host, events);
+  const burial = runs.find((run, k) => k > 0 || run.lo - events[0] > MIN_RUN_CM);
+  if (!burial) return standsOutBetween(events, runs) ? undefined : 0;
+  if (burial.lo <= SHELL_TOLERANCE_CM) return 0;
+  const atStep = events.includes(burial.lo) && burial.hi - burial.lo >= SHELL_TOLERANCE_CM;
+  return atStep ? burial.lo + SHELL_TOLERANCE_CM : burial.lo;
 }
 
 /** `plan` with each wedge of its kept islands ended at its `buryDepth` below `above`: `farDist` the lesser of that depth and its own. */
@@ -129,7 +126,7 @@ function withEnds(plan: StoreyPlan, above: readonly StoreyPlan[]): StoreyPlan {
  * reads is final: each storey's cuts are read from its roof as solved (`cutIslandsOver`, over the unbroken stack of storeys
  * above it), then its wedges are ended against every storey over it, cut and ended.
  */
-export const withCutsAndEnds = (plans: readonly StoreyPlan[]): StoreyPlan[] => decideByStorey(plans, 'down', (plan, decided) => {
-  const cut: StoreyPlan = {...plan, cuts: cutIslandsOver(plan, stackOf(plan, storeysOver(plan, decided)))};
+export const withCutsAndEnds = (wasm: Wasm, plans: readonly StoreyPlan[]): StoreyPlan[] => decideByStorey(plans, 'down', (plan, decided) => {
+  const cut: StoreyPlan = {...plan, cuts: cutIslandsOver(wasm, plan, stackOf(plan, storeysOver(plan, decided)))};
   return withEnds(cut, [...decided].reverse());
 });

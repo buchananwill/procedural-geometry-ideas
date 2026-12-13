@@ -17,17 +17,22 @@ const kindOf = (kind: FaceTag['kind'], storey: number) => (t: FaceTag): boolean 
 /** Every robustness case, as the robustness gate runs them: the pitch sweep and seed 1's 80 random fixtures. */
 const robustnessCases = (h: number): ShellFixture[] => [...sweepFixtures(h), ...randomFixtures(1, 80, h)];
 
-/** The cases the imprint cuts, as measured: four at 300 cm, none at 250 cm and none among the fixtures. */
+/**
+ * The cases the imprint cuts: none. Four 300 cm sweep cases needed it (`P30.380u`, `P31.937u`, `P36.089u`, `P39.376u`) while a
+ * gable stood under the storey above's wall as raw faces that contested its identity; the rim a cut leaves of that gable is now
+ * Internal under the wall that covers it (covered-storey roofs decision 23, BSA.F132), so the contest, and the winner boundary
+ * the imprint cut along, are gone.
+ */
 const IMPRINTED: Record<number, string[]> = {
-  300: ['P30.380u', 'P31.937u', 'P36.089u', 'P39.376u'],
+  300: [],
   250: [],
 };
 
-/** The 300 cm cases the corner probe found mislabelled (journal decision 111) that still need the imprint. */
-const REGRESSIONS = ['P36.089u', 'P39.376u'];
-
-/** The cases that are cut by no imprint and straddle nothing without it: the corner probe's two that decision 14's clip cures, and Fuzz47, whose contested gable is a hip with a rise (journal decision 206). */
-const CURED_REGRESSIONS = ['P49.583u', 'P55.984u', 'Fuzz47'];
+/**
+ * The cases that are cut by no imprint and straddle nothing without it: the corner probe's four that decision 14's clip and the
+ * cut cure (journal decision 111), and Fuzz47, whose contested gable is a hip with a rise (journal decision 206).
+ */
+const CURED_REGRESSIONS = ['P36.089u', 'P39.376u', 'P49.583u', 'P55.984u', 'Fuzz47'];
 
 /** The region invariant's verdict on the same union with the imprint left out: cleaned, then re-tagged as it stands. */
 async function withoutImprint(u: ShellUnion): Promise<string[]> {
@@ -96,14 +101,6 @@ describe.each([REVIEWER_STOREY_HEIGHT_CM, STOREY_HEIGHT_CM])('the imprint on the
 
 describe('the corner probe\'s mislabelled cases (journal decision 111): named regressions at 300 cm', () => {
   const all = robustnessCases(REVIEWER_STOREY_HEIGHT_CM);
-  it.each(REGRESSIONS)('%s: straddles without the imprint; with it, is cut and every triangle lies within one region', async name => {
-    const u = await unionShell(named(all, name, 'the robustness cases'));
-    expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(true);
-    expect(u.imprint.split).toBeGreaterThan(0);
-    expect(u.closed).toBe(true);
-    expect(winningRegionViolations(u)).toEqual([]);
-  });
-
   it.each(CURED_REGRESSIONS)('%s: does not straddle without the imprint, is cut by none, and every triangle lies within one region', async name => {
     const u = await unionShell(named(all, name, 'the robustness cases'));
     expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(false);

@@ -127,10 +127,10 @@ describe('gable piece construction (decision 8)', () => {
     expect(Math.max(...vertices(gableOf(plan)).map(v => v[1]))).toBeCloseTo(1000, 6);
   });
 
-  it('with no height over its band is a hard error naming the fixture, storey and line', () => {
+  it('with no height over its band is a hard error naming the fixture, storey and line: a piece a thousandth of a centimetre deep, which `buildStoreyParts` still builds (one ended at depth 0 builds no part)', () => {
     const plan = planWithPiece('FlatProbe', RECT_400_300, b => {
       const w = wallOn(b, x => x.a.y === 0 && x.b.y === 0, 'on y = 0');
-      return {wall: w, bandLo: 0, bandHi: 400, farDist: 0, planes: [w.plane], label: 'line y=0 zero depth'};
+      return {wall: w, bandLo: 0, bandHi: 400, farDist: SHELL_TOLERANCE_CM / 10, planes: [w.plane], label: 'line y=0 zero depth'};
     });
     expect(() => gableOf(plan)).toThrow(/FlatProbe storey 0: gable piece 0 \(line y=0 zero depth\) is empty/);
   });

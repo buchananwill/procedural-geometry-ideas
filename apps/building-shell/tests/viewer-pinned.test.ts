@@ -39,6 +39,17 @@ const doublyPinned = pinnedCasesOf({
   conflict: {...PIN_TABLES.conflict, GABLE_RISE_CONFLICTS: [...PIN_TABLES.conflict.GABLE_RISE_CONFLICTS, [DOUBLY_PINNED_KEY, DOUBLY_PINNED_LINES]]},
 }).find(c => c.key === DOUBLY_PINNED_KEY);
 
+/**
+ * A conflict-only case of the test's own making: covered-storey roofs decision 23's rim (BSA.F132) cured the last conflict pin, so
+ * no table pins a case by conflicts alone. `s1h250/Court25` carried one, and is given a line here.
+ */
+const CONFLICT_ONLY_KEY = 's1h250/Court25';
+const CONFLICT_ONLY_LINES: PinOutcome = ['Court25: a conflict line added by this test'];
+const conflictOnly = pinnedCasesOf({
+  residue: PIN_TABLES.residue,
+  conflict: {...PIN_TABLES.conflict, GABLE_RISE_CONFLICTS: [...PIN_TABLES.conflict.GABLE_RISE_CONFLICTS, [CONFLICT_ONLY_KEY, CONFLICT_ONLY_LINES]]},
+}).find(c => c.key === CONFLICT_ONLY_KEY);
+
 /** The sweeps' draw count per seed (`PER_COURTYARD_SEED` in robustness.test.ts), which `seededCase` draws a key from. */
 const SWEEP_DRAWS = 40;
 
@@ -78,7 +89,7 @@ describe('the pinned cases', () => {
     const s7 = PINNED_CASES.find(x => x.key === 's1h250/SplitCourt1');
     expect(s7?.group).toBe(CAUSE_CLASSES['roof-gable algorithm B, Cheek class']);
     expect(PINNED_CASES.find(x => x.key === 'ApexEdge5')?.group).toBe(pins.NUDGE_DEFECTS.ApexEdge5?.residueClass);
-    expect(PINNED_CASES.find(x => x.key === 's1h250/Court25')).toMatchObject({kind: 'conflict', group: 'GABLE_RISE_CONFLICTS'});
+    expect(conflictOnly).toMatchObject({kind: 'conflict', group: 'GABLE_RISE_CONFLICTS'});
     expect(s7?.kind).toBe('residue');
     expect(pinnedGroupLabel({kind: 'residue', group: 'algorithm-B Cheek'})).toBe('Pinned: algorithm-B Cheek');
     expect(pinnedGroupLabel({kind: 'conflict', group: 'GABLE_RISE_CONFLICTS'})).toBe('Pinned conflicts: GABLE_RISE_CONFLICTS');
@@ -135,7 +146,6 @@ describe('a pinned case on the page', () => {
     const c = PINNED_CASES.find(x => x.key === 's1h250/SplitCourt1');
     if (!c) throw new Error('no s1h250/SplitCourt1');
     expect(pinnedFocus(c)?.centre).toEqual([250, 700, 400]);
-    const conflictOnly = PINNED_CASES.find(x => x.kind === 'conflict');
     if (!conflictOnly) throw new Error('no conflict-only case');
     expect(pinnedFocus(conflictOnly)).toBeUndefined();
   });
@@ -144,9 +154,7 @@ describe('a pinned case on the page', () => {
     const c = PINNED_CASES.find(x => x.key === 's1h250/SplitCourt1');
     if (!c) throw new Error('no s1h250/SplitCourt1');
     expect(pinnedNote(c)).toBe('Pinned case s1h250/SplitCourt1, built from its generator as the suite builds it. SPLIT_COURTYARD_DEFECTS: cheeks 1, expected 0, at (250, 700, 400)');
-    const conflicts = pins.GABLE_RISE_CONFLICTS['s1h250/Court25'] ?? [];
-    const conflictOnly = PINNED_CASES.find(x => x.key === 's1h250/Court25');
     if (!conflictOnly) throw new Error('no s1h250/Court25');
-    expect(pinnedNote(conflictOnly)).toBe(`Pinned case s1h250/Court25, built from its generator as the suite builds it. GABLE_RISE_CONFLICTS: ${conflicts[0]}`);
+    expect(pinnedNote(conflictOnly)).toBe(`Pinned case s1h250/Court25, built from its generator as the suite builds it. GABLE_RISE_CONFLICTS: ${CONFLICT_ONLY_LINES[0]}`);
   });
 });

@@ -11,7 +11,7 @@ import {PrismSide, extrudeLoops, horizontal, triangulateLoops} from './prism.ts'
 import {UnionWall, checkedRings, ringLoops, unionWallForms, wallSel} from './ring-forms.ts';
 import {BandClip, CoveredRise, RisePiece, claimedWalls, keepWhole, pieceRect, pieceFar, risePieces, storeyPieces} from './rise.ts';
 import {Piece, RoofParts, solveRoofParts} from './roof/algoB.ts';
-import {Building, Comp, Plane, Pt, Wall, buildFromLoops, ccwLoop, compLoops, planeAt} from './roof/model.ts';
+import {Building, Comp, Plane, Pt, Wall, buildFromLoops, ccwLoop, compLoops, norm, planeAt, sub} from './roof/model.ts';
 import {alongX, holdsSpan, spanOf} from './roof/wall-line.ts';
 import {relabelled} from './errors.ts';
 import {LocalTag, PartlessTag, Plane3, ShellTags, Vec3, addFace, samePlane} from './tags.ts';
@@ -276,8 +276,8 @@ function hipSolid(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, ci: number, 
   return finishPart(ctx, plan, 'hip', name, {positions, tris, faceIDs}, welded => cutHipSolid(cut, ctx.tags, id, partName(plan, name), welded));
 }
 
-/** A stretch of a wall-line plane, `[lo, hi]` along the line, over which a face is Gable with `wall`. */
-export interface GableZone { wall: number; lo: number; hi: number }
+/** A stretch of a wall-line plane, `[lo, hi]` along the line, over which a face is Gable with `wall`, or Internal where `internal` (a face a cut island's wall covers). */
+export interface GableZone { wall: number; lo: number; hi: number; internal?: boolean }
 
 /**
  * Which world coordinate runs along a vertical plane: 0 (x) or 1 (y). Not cells.ts's `LatticeAxis`, which names a
@@ -323,6 +323,7 @@ export function matchGenerating(partName: string, soup: TriSoup, t: number, gens
 /** The tag a face on `g` takes at `s` along its line: Gable with the first zone holding `s`'s wall, else `g.tag`. */
 function zoneTag(g: Generating, s: number, storey: number): PartlessTag {
   const z = g.along?.zones.find(zone => s >= zone.lo && s <= zone.hi);
+  if (z?.internal) return {kind: 'Internal', storey, wall: -1, plane: -1};
   return z ? {kind: 'Gable', storey, wall: z.wall, plane: -1} : g.tag;
 }
 
@@ -374,6 +375,22 @@ const vertexOf = (P: number[], i: number): Vec3 => [P[3 * i], P[3 * i + 1], P[3 
 const axisAlong = (p: Plane3): AlongAxis => (Math.abs(p.n[0]) > 0.5 ? 1 : 0);
 
 /**
+ * The stretches of the vertical plane `plane`, measured along axis `along`, over which a wall of a storey that cuts `plan` stands
+ * on it, facing the way the plane does (covered-storey roofs decision 23). The rim a cut leaves in a piece has its face there, and
+ * the storey above's wall covers it: the face is Internal, so it never contests the wall's identity.
+ */
+function coveredZones(plan: StoreyPlan, plane: Plane3, along: AlongAxis): GableZone[] {
+  return plan.cuts.flatMap(island => island.loops.flatMap(loop => loop.flatMap((a, i) => {
+    const b = loop[(i + 1) % loop.length];
+    const dir = norm(sub(b, a));
+    const n: Vec3 = [dir.y, -dir.x, 0];
+    if (!samePlane(plane, {n, d: n[0] * a.x + n[1] * a.y})) return [];
+    const [p, q] = along === 0 ? [a.x, b.x] : [a.y, b.y];
+    return [{wall: -1, lo: Math.min(p, q), hi: Math.max(p, q), internal: true}];
+  })));
+}
+
+/**
  * Spec decision 8 as amended (journal decisions 75 and 80): a gable piece's generating planes, each oriented out of
  * the part and listed once.
  * - A Roof plane for each piece plane.
@@ -414,7 +431,7 @@ export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number, cut
       const a = along === 0 ? o.a.x : o.a.y, c = along === 0 ? o.b.x : o.b.y;
       return {wall: o.id, lo: Math.min(a, c), hi: Math.max(a, c)};
     };
-    const zones: GableZone[] = [];
+    const zones: GableZone[] = coveredZones(plan, plane, along);
     for (const p of promoted) {
       if (samePlane(plane, wallPlane(p.wall))) zones.push({wall: p.wall.id, lo: p.bandLo, hi: p.bandHi});
     }
