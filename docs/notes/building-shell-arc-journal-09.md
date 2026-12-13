@@ -740,6 +740,19 @@ session 3's own.
     - S-F3: a refused-everything build returns its first union with cricket planes left in its tag table;
     - S-F4: a refused neighbour's trough could turn away a sound cricket;
     - T-F14: the end check reading a valley crossing at a different back-side depth.
+- **464. The audit fixes' revision (`1a96b35`) closes their review, and the branch goes to its final verification, the
+  merge gate's.**
+  - **Two unconfirmed findings were real and fixed:**
+    - S-F3: a build that refused every cricket returned a first union whose tag table held the crickets' planes (31
+      entries against 24). Every second union now builds on a fresh part context and tag table, and the test compares
+      with the crickets-off tables.
+    - T-F14: at the back end the end check missed a notch in the island behind (a section 1.9 cm over the roof on a hand
+      shell). It now reads either side of each step of the island's edge.
+  - **S-F4's rebuttal is upheld:** the guard refused no cricket over 1,859 builds. Where it could wrongly refuse one (a
+    refused neighbour's trough at a tip), it errs toward leaving a known trough, never toward building a defect.
+  - **The reviser's runs, a lead:** no golden moved (108 byte-identity tests green); the cricket sweep 1,772 passed and
+    56 red, every one classed; `golden.test.ts` 904 passed and 8 red, the four refused goldens.
+  - No MCF follow-on session is listed, so no heavy-run warning is owed (BSA.F150).
 
 ## Findings
 
