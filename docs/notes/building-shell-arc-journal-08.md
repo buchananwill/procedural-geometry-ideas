@@ -15,8 +15,14 @@ record_of: ["./building-shell-covered-storey-roofs-decisions.md", "./building-sh
 ## Reading order for a fresh context
 
 1. §2, §4 and §5 below, then §3 for the operational manual.
-2. Earlier decisions and findings only where this journal cites them, each with `journal.py show <id>`. **Do not read
-   any journal end to end**, this one included.
+2. The user's cricket rulings, each with `journal.py show`: BSA.D422, BSA.D423, BSA.D425, BSA.D429 and BSA.D430, and
+   BSA.D428 (superseded) for what not to do. Then the rebuild's measurement, BSA.F142, and the design it built,
+   BSA.D426.
+3. The spec, `building-shell-covered-storey-roofs-decisions.md`: its cricket decisions 26 to 36 and 70 to 77 as amended
+   in place (BSA.D424, BSA.D425), and decisions 17 to 19 (BSA.D396) for the burial the crickets reuse.
+4. **Do not read any journal end to end**, this one included; fetch only what §4 cites.
+5. Before any heavy CPU work, message MCF's lead session (BSA.D409; it answers "hold" or "clear"); `ListAgents` names
+   it.
 
 ## 1. The arc's charter
 
@@ -97,28 +103,41 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 
 ## 4. Next work
 
-**As at 2026-12-13, branch `feature/covered-storey-roofs`, nothing pushed or merged.** The lead has the steer for the
-rest of the arc (BSA.D401); merging into `main` and pushing stay the user's.
+**As at 2026-12-13, branch `feature/covered-storey-roofs`, head after `767c1b2`, nothing pushed or merged.** The lead
+has the steer for the rest of the arc (BSA.D401); merging into `main` and pushing stay the user's.
 
-**Done this session:** U2 closed at `3a1f058` (BSA.D407). The Cell removal closed at `fde018d` (BSA.D415). The Opus
-audit over `513b6c5..fde018d` was fixed and verified at `58e4125` (BSA.D418, BSA.F139): **9,584 passed of 9,615**, the
-reds being the 23 cutter-rim cases and the 8 baseline reds of BSA.F134.
+**Closed this session:** U2 at `3a1f058` (BSA.D407). The Cell removal at `fde018d` (BSA.D415). The Opus audit over
+`513b6c5..fde018d`, fixed and verified at `58e4125` (BSA.D418, BSA.F139): **9,584 passed of 9,615 at `58e4125`**, the
+reds being the 23 cutter-rim cases and the 8 baseline reds of BSA.F134. That is the last verified figure; nothing after
+`58e4125` has had a full suite.
 
-**U3, crickets, was re-specified mid-unit by the user's drainage principle (BSA.D422, BSA.D423, BSA.D425):** no
-horizontal edge may sit at the minimum meeting of two falling surfaces. The first draft `80d4909` (BSA.F140, diagnosed
-in BSA.F141, ruled BSA.D420 and BSA.D421) is superseded by the amendment BSA.D426 approved: one trough rule for every
-kind, the user's ridgeline-from-centre shape, a two-union build, an inverse-ridge invariant, and a point-sink warning.
+**U3, crickets, is open and unverified.** The user re-founded it mid-unit (BSA.D422, BSA.D423, BSA.D425, BSA.D429,
+BSA.D430). The rebuild `767c1b2` (BSA.F142) implements the trough-driven crickets of BSA.D426 and cures 2,213 of 2,222
+troughs. It breaks the user's later geometric rules, which it measured but did not build, and it has residual reds and a
+cost problem.
 
 **The work, in order:**
-1. **U3 rebuild,** with a Sonnet implementer under `Saved/u3/brief-rebuild.md`. Expect residual reds reported by class:
-   diagnose them as BSA.F132 and BSA.F141 were, rule, then run the review (shape and safety, all of U3 from `5fd1a2a`),
-   revision, verification after warning MCF, and the golden re-export with every change attributed. About 600 new
-   roof-into-roof crickets will move many goldens.
-2. **U4, the predictions and locality:** spec predictions 48 to 59, 67 and 68; locality 60 to 66 with the perturbation
+1. **Specify the crickets' geometry from BSA.D429 and BSA.D430,** with an Opus spec writer, before any further build:
+   - the ridge attaches to a gable's apex;
+   - it stands no higher than a roof's ridge;
+   - its ends meet an apex, a ridge or an existing vertical face;
+   - it creates no vertical face;
+   - its tips reach the gully's tips;
+   - the pitch bounds survive only where they serve these.
+
+   The user means to hunt the corpus for extreme gable cases where the apex rule should yield; ask before approving.
+   Measure against BSA.F142's counts. Draft 12 (`ColumnBesideGable35`) is the named case.
+2. **Rule the 5 s budget.** The rebuild raised Vitest's `testTimeout` to 120 s because placing crickets by bisecting
+   `buryDepth` takes up to 14 s a build. The arc has held a 5 s budget since session 4; prefer a closed form for
+   `buried` (or for the new geometry) over the raised limit.
+3. **Rebuild U3 to the new spec.** Then rule its residual reds by class, as BSA.F132 and BSA.F141 were (BSA.F142's
+   classes 1 to 6 are the starting list). Then review all of U3 from `5fd1a2a` with the shape and safety reviewers,
+   revise, verify after warning MCF, and re-export the goldens with every change attributed (`pointSinks` is a new
+   report field on every golden).
+4. **U4, the predictions and locality:** spec predictions 48 to 59, 67 and 68; locality 60 to 66 with the perturbation
    test; the six deleted replay inputs (BSA.D416); it may re-open BSA.D400.
-3. **The Opus audit over `fde018d..`** the merge head (BSA.D418).
-4. **The merge**, the user's: full suite, the audit cited, both specs set `completed` with `verified_by` in the merge
-   commit.
+5. **The Opus audit over `fde018d..`** the merge head (BSA.D418).
+6. **The merge**, the user's: full suite, the audit cited, both specs set `completed` with `verified_by`.
 
 **Briefs, working notes, reviews and diagnoses** live untracked under `Saved/` (`u2/`, `u3/`, `cell-removal/`,
 `audit-1/`, `Reviews/feature-covered-storey-roofs/`).
@@ -247,6 +266,12 @@ session 3's own.
 8. **Do not re-vendor this repo's goldens into the C++ repo before MCF's U4** (BSA.F135, BSA.D409): MCF's
    `LoadGoldenShell` reads `cells[]` and `netEdges[]`, and a sweep gates on `partialCells`, both of which the Cell
    removal drops. MCF's U4 deletes those checks with the C++ Cell step; any re-vendor is sequenced with MCF.
+9. **Added at the close of session 8:** the cricket residuals note (`ISSUE-building-shell-cricket-residuals.md`) and the
+   cutter-rim note hold U3's open reds (BSA.F142). Vitest's `testTimeout` stands at 120 s in `vitest.config.ts` at
+   `767c1b2`, unruled. BSA.F138's lost assertions (the C++ replay inputs for U4; F-C's link-refused clustering, held by
+   engineered tests only) are carried. Session 9 owes the user the extreme gable cases the user means to hunt for
+   BSA.D430 (a). The tooling gap of BSA.D392 is carried: no `Scripts/review.py` and no `journal.py cite-check`, so every
+   reviewer writes by hand.
 
 ## Decisions
 
@@ -971,3 +996,36 @@ session 3's own.
     `U1` and `U32` gain the same kind. F140's "any added raw part flips it" did not reproduce.
   - The two `FlushOverReflex` tests fail because a cricket now covers the RingJunction they assert; the builds are
     clean.
+- **F142. U3's rebuild (`767c1b2`) builds the trough-driven crickets of BSA.D426: over 5,376 builds, 2,222 troughs in
+  the cricket-free shells, 2,213 crickets, 5 troughs left, 4 created (all sub-tolerance, or troughs no pitch buries) and
+  78 point sinks; the goldens' and named fixtures' 38 troughs are all cured. It is not green, and it breaks BSA.D429 and
+  BSA.D430 as built.** (the U3 rebuild implementer at 767c1b2, 2026-12-13, targeted runs and a harness over 5,376
+  builds; Saved/u3/rebuild-runs/ and working-note-rebuild.md; not re-run by the lead)
+  - **Residual reds:**
+    1. Troughs a hair deep at the lower roof's own ridge, which no pitch buries (`RidgeEdge8`, `G74h250u`, `P56.330u`,
+       `Overhang@40`).
+    2. `cleanMesh` cap refusals near a cricket (`BridgeOverBlock@40` to `@44` and `@75/30s`, now under the cutter-rim
+       note; `Seed4Fuzz134` at three heights, new; `Fuzz68`).
+    3. `GableUnderTowerCorner`'s tuck, under the tuck note.
+    4. Coplanar conflicts where a cricket's Cheek lies on another face's plane (`Seed2Fuzz109`, `Seed3Fuzz3`,
+       `OppositeGablesTPartFacing`, `SplitBandAllGable75`).
+    5. An Unclassified Edge on `Court3`.
+    6. About 14 stale legacy `BridgeOverBlock` pins, left red under the no-re-pin rule.
+
+    These sit beside the reds that predate the unit. `docs/notes/ISSUE-building-shell-cricket-residuals.md` holds them.
+  - **Against the user's geometric rules, measured not built:**
+    - 2,789 of 4,366 ridge ends meet no apex, ridge or vertical face (BSA.D429);
+    - 22 of 22 gable crickets miss the apex (BSA.D430 a);
+    - no ridge stands above the roof's (BSA.D430 b);
+    - 35 tip stubs run over 10 cm, the longest 61 cm at 0.93° (BSA.D430 c).
+
+    Draft 12 (`ColumnBesideGable35`) sits at 22.5° by `sinkPitch`, its ridge loose 141 cm into the roof and 41.9 cm
+    under the gable's apex, and its test is red. `sinkPitch` set 1,564 of the pitches.
+  - **Cost:** placing the crickets, by bisecting `buryDepth`, takes about 0.5 s per cricket and up to 14 s per build,
+    5.8 times the rest of the build. The implementer raised Vitest's `testTimeout` to 120 s, past the 5 s budget the arc
+    has held. The second union costs about 11 ms per build.
+  - **Cured on the way:** `GapAligned1` and `GapAligned3`, `SplitCourt37`'s step margin, and the `FlushOverReflex`
+    tests. `noInverseRidge` binds on 8 crickets.
+  - **Readings for the lead:** `wallTop` is literal, so test 42's "about 10.8°" is 11.29° with the sink. The stub
+    exempts (sink + tolerance)/tan(pitch). A roof-roof junction's back side is the roof at the smaller x or y. BSA.D428
+    was built, measured, struck, and reverted in code and spec.
