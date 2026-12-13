@@ -355,6 +355,33 @@ session 3's own.
   - BSA.D394's rule that U2 goes to verification without a third review cycle stands for the revision this diagnosis
     leads to. That revision is verified again, in full.
   - Brief: `Saved/u2/brief-diagnosis-r2.md`.
+- **396. Decision 19's inside rule is fixed as a clearance: a section is inside its host where every point of it lies at
+  least `SHELL_TOLERANCE_CM` inside the host, never within it of the surface.** This is the measurement decision 19
+  waited on (BSA.F132): the rule as written ends almost every wedge a hair short and causes 4,999 failures, while the
+  clearance matches the ends switched off within eight tests and still ends the wedges a storey above swallows. The
+  spec's decision 19 is amended in place.
+  - A coplanar or grazing run is therefore not a burial; such a wedge runs on, hidden, as before U2, and prediction 50
+    holds for it unchanged.
+  - **Where a wedge is buried at a step, its end moves `SHELL_TOLERANCE_CM` past the burial depth when its section stays
+    inside by the clearance over that stretch**, so its end face lies inside the host and never coplanar with the wall
+    that buries it (`Court17`, BSA.F132). This is the diagnosis's suggestion and is unmeasured: the reviser measures it
+    on `Court17`, and if it does not clear that case, reports instead of building on it.
+  - The seven `covered-storey` tests that pin the old hand depths are rewritten to the clearance rule's depths, not
+    re-pinned to failures.
+- **397. Revision 3 of U2 builds BSA.D396's inside rule and the step margin, and traces and fixes the cut's own defects
+  (BSA.F132).** It goes to a fresh Sonnet reviser, which may run targeted test files and `-t` filters on named fixtures
+  as discovery, never the full suite; verification stays the lead's.
+  - The cut's defects are traced to their mechanism and fixed, not pinned: the surviving cut face at the inset in
+    `Seed11Fuzz10`, the flush-wall conflicts in `Court25` and `Court0`, `P45.258u`'s Unclassified Edges, `cleanMesh` in
+    `BridgeOverBlock@22.5/7r`, and the Cell throw in `G5h250u` to `G5h300u`.
+  - Known-defect pins that the cut moved by a float32 hair follow the project rule: none is re-pinned to its new
+    signature. Each is rewritten to assert the correct result and named red under its open issue note, unless the move
+    is a cure.
+  - The two tests that contradict the code are corrected to what the spec says: the raw-part order test reads a fixture
+    whose hip solid is kept, and FlatProbe reaches its hard error by a route `buildStoreyParts` still takes.
+  - **The wall-top cap waits on the user** (BSA.F132: no inside rule replaces it for a rise taller than the storey it
+    passes through). The revision leaves it deleted, and its two tests stay red, until the user rules.
+  - Golden re-export and the catalogue rebuild (BSA.D389, BSA.D393) follow verification, as before.
 
 ## Findings
 
@@ -373,3 +400,35 @@ session 3's own.
   - The lead's hypothesis, untested: a wedge ended where it only grazes or coincides with its host, within
     `SHELL_TOLERANCE_CM` (decision 19), leaves an end face a hair proud of the host. Revision 1 derived such endings by
     hand on every gable whose far wall is a hip or gable at the same pitch.
+- **F132. Decision 19's inside rule as written, a gap within +`SHELL_TOLERANCE_CM`, causes 4,999 of BSA.F131's 5,085
+  failures: past its ridge corner a wedge's planes are its host's own hip planes, so the gap is exactly 0 over a run
+  hundreds of cm wide, and the rule ends 3,161 of the roster's 3,173 wedges 0.01/tan(pitch) short of true burial,
+  leaving an end face up to 0.01 cm proud.** (an Opus diagnosis at 55361db in its own copy, 2026-12-13;
+  Saved/u2/diagnosis-r2.md and diagnosis-r2-evidence/; not re-run by the lead)
+  - With the ends off, robustness falls from 4,447 failures to 54, and six of the seven files that fail to collect come
+    back. The verifier's sample, P20.000, gains a 1.97 cm² Cheek on y = 199.986; the hand cases end at 299.990,
+    299.98268 and 499.990, as revision 1 derived, and break as Cheeks or Cell throws.
+  - **Under a clearance, a section inside only where its gap is at most −c, the failures match the ends switched off
+    within eight tests**: set A 42 against 35, set B 29 against 28, robustness 55 against 54, for c = 0.01, 0.1 and 1
+    alike. Only 14 of 3,173 wedges end, each where a storey above swallows its whole section; grazing and coplanar runs
+    run on, hidden, as at baseline. The exact rule (gap ≤ 1e-6) changes TallerUpper visibly; a minimum run width cannot
+    help, the coplanar run being wide. Robustness takes 414 s against 331 s with the ends off; its slowest test is 0.49
+    s.
+  - The extra eight under the clearance: `Court17` (s1 h300), whose wedge is buried at the wall of the storey above with
+    its end face coplanar with that wall, which `cleanMesh` then fails on beside the cutter's bottom; and seven
+    `covered-storey` tests that pin the old hand depths.
+  - **The cut causes 72**: a cut face survives at the 1 cm inset in `Seed11Fuzz10` (300 cm) with 4 Unclassified Edges;
+    "Wall over Gable" conflicts on a flush wall in `Court25` and `Court0` (inferred from coordinates, not traced); 2
+    Unclassified Edges in `P45.258u`; `cleanMesh` throws in `BridgeOverBlock@22.5/7r`; a Cell throw on a hip diagonal in
+    `G5h250u` to `G5h300u`. The rest are known-defect pins moved by a float32 hair.
+  - **Deleting the wall-top cap causes 2,** and no inside rule replaces it. `SetBackCappedRise`'s 75° rise breaks
+    through the set-back storey's roof by 149.7 cm (F68's measure). It stands above that roof from y = 100 and is buried
+    only at y ≈ 175, and the cut does not apply, since decision 22's all-or-nothing condition fails at the island's
+    outline. `SplitCourt8`'s twin at s2 h250 also fails. Both pass with the cap restored. `Fuzz54` (seed 3) breaks
+    through with the cap too, so it predates U2; the deletion worsens it by 25.2 cm. F68's measure does not reproduce
+    BSA.D376's "about 45 rises standing 589 to 689 cm".
+  - The stranded check causes none. Ten failures are baseline reds: six split-court tucks matched to BSA.D384 by
+    elimination, three stale `viewer-facts` tests, and `uniform-1-129`. Two tests contradict the code in every setting:
+    the raw-part order test expects a hip solid that `withDrops` drops, and `storey`'s FlatProbe uses `farDist: 0`,
+    which `buildStoreyParts` now skips. `golden` fails to collect because the goldens lack `report.stranded` until U2's
+    re-export.

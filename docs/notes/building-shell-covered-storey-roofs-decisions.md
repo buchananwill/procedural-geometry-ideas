@@ -208,8 +208,11 @@ export interface ShellReport {
     crickets. Its `Piece.farDist` is the lesser of that depth and its far wall's, so the ending is one vertical cut.
 18. **A wedge's host** is its storey's own hip roof and every part of every storey above, as finally built. A wedge
     is never buried in another wedge of its own storey.
-19. **A section is inside the host where every point lies inside it or within `SHELL_TOLERANCE_CM` of its surface.**
-    The grazing case, an apex level with the host's ridge, is measured before the tolerance is fixed.
+19. **A section is inside the host where every point lies at least `SHELL_TOLERANCE_CM` inside it** (AMENDED
+    2026-12-13, BSA.D396; it read "inside it or within `SHELL_TOLERANCE_CM` of its surface", which BSA.F132 measured
+    ending almost every wedge a hair short of a coplanar run). A grazing or coplanar run is no burial, so such a wedge
+    runs on hidden. A wedge buried at a step ends `SHELL_TOLERANCE_CM` past its burial depth, so its end face lies
+    inside the host.
 20. **The wall-top cap is deleted** (`wallTopCap`, BSA.D204, F72). The floor cap and the `maxHeight` cap stay.
 
 **The cutter**
