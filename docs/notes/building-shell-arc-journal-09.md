@@ -359,6 +359,9 @@ session 3's own.
     closed by the rebuild's cricket sweep (BSA.D435), the next unit.
   - **Declined, shape's finding that the measured list belongs beside the residue pins.** Decision 35 puts
     `CRICKET_SWEEP_CASES` in `robustness-fixtures.ts`. It names layouts to build, not a defect pinned.
+  - **AMENDED by decision BSA.D461:** Its premise that the BridgeOverBlock legacy pins were never re-pinned is false:
+    the merge-gating audit found them re-pinned to crickets-on values at 80d4909. They are converted to assert the
+    correct result.
 - **439. The off switch's review cycle 1 closes at `c7648c4`: every finding is fixed, declined by BSA.D438, or rebutted,
   and the one rebuttal is upheld.** S-F8 is upheld: `viewer/main.ts` queries the DOM and builds its scene at module top
   level, so no Vitest file can import it. The toggle's state transition is tested in `viewer-toggles.test.ts`, and the
@@ -669,6 +672,33 @@ session 3's own.
   red's class. Brief: `Saved/session-9/audit-2/brief-audit.md`; report:
   `Saved/Reviews/feature-covered-storey-roofs/audit-fde018d-crickets.md`. An upheld safety or correctness finding blocks
   the merge until fixed through the normal loop.
+- **461. The merge-gating audit over `fde018d..8da79dc` is ruled (24 findings, 4 unconfirmed;
+  `audit-fde018d-crickets.md`): three production defects block the merge, and one fix unit answers every finding.**
+  - **Blocking, fixed in production:**
+    - F1: the end check misses a valley crossing the end line. A probe stood 1.73 cm out of the front roof. The check
+      also samples where valleys cross.
+    - F2: past an eave the end check reads a roof overhead as burial. It stops where the walk stops.
+    - **F3: a backstop guard.** After the second union, the build reads the final shell's inverse ridges (decision 76)
+      and upright faces (`CRICKET_UPRIGHT`). Any cricket whose footprint holds one is refused, and the second union is
+      redone without it, until none remains. This extends decision 32. The corpus measured no such case (BSA.F144,
+      BSA.F149), so no golden is expected to move. The tests keep their own independent readings (BSA.D445).
+  - **Also fixed:**
+    - F8: `buildShellFromUnion` takes the cricket-free shell explicitly.
+    - F24: the golden writer's error path guards its `JSON.parse`.
+  - **F5, a BSA.D266 breach in the range:** the `BridgeOverBlock` pins were re-pinned to crickets-on values at
+    `80d4909`, and the crickets-off robustness tests compare against them. They are converted to assert the correct
+    result, red under the cricket-residuals note's class 10. This corrects BSA.D438's premise that they were never
+    re-pinned.
+  - **F7 and F17, a consequence of BSA.D450:** the three refused fixtures are excluded by name from the byte-identity
+    tests, which would compare committed files with themselves. Their refusal test is the red that stands.
+  - **Spec text corrected to settled behaviour:**
+    - decision 26 states the 0.01 cm floor (F6; BSA.D444 upheld it);
+    - decision 34 notes that decision 23's re-tag rule may give a cricket's back face the tag of the face it lies on
+      (F10);
+    - decision 32 names `readRidge`'s refusals (F19).
+  - **Accepted as reported:** F11 to F16, F18, F20 and F23. **Unconfirmed, for the fixer to confirm, then fix or
+    rebut:** F4, F9, F21 and F22.
+  - **The hand-off is corrected in place for every production change** (BSA.D457).
 
 ## Findings
 
