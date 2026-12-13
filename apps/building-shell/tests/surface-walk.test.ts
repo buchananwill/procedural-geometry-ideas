@@ -10,7 +10,7 @@ import {shellOf, strip, upFace} from './hand-shells.ts';
 const LINE: LineId = {axis: 'y', at: 0, n: '+y'};
 const S = 50;
 
-/** A walk with its heights and distances rounded to a nanometre: the planes the faces give carry round-off. */
+/** A walk with its heights and distances rounded to 1e-9 cm: the planes the faces give carry round-off (a run of 10 to 60 reads 60.00000000000001 at its top). */
 function read(w: SurfaceWalk): SurfaceWalk {
   const r = (n: number): number => Math.round(n * 1e9) / 1e9;
   return {...w, z: r(w.z), at: r(w.at), runs: w.runs.map(run => ({a: r(run.a), za: r(run.za), b: r(run.b), zb: r(run.zb)}))};
@@ -73,7 +73,7 @@ describe('walkSurface: the target a walk finds, and the runs it climbed', () => 
 });
 
 describe('walkReach: where the walk first stands at a height', () => {
-  const reached = walkSurface(shellOf(strip(0, 0, 10, 100, 60)), LINE, S, 10, 'front', 0);
+  const reached = read(walkSurface(shellOf(strip(0, 0, 10, 100, 60)), LINE, S, 10, 'front', 0));
 
   it('is inside the run where the run crosses the height', () => {
     expect(walkReach(reached, 35)).toBeCloseTo(50, 9);

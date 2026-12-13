@@ -138,6 +138,7 @@ export interface CricketRidge {
 export const CRICKET_TOP_MARGIN_CM: number;  // the ridge's clearance under its target: 0.1  (was: under a face's top, and the burial bound's raise)
 export const CRICKET_EMBED_CM: number;       // the back face's depth inside a face it stands against: 0.5
 export const CRICKET_SINK_CM: number;        // how far under a tip the rakes start: 1
+export const CRICKET_UPRIGHT: number;        // a face is upright where its normal's z is under this: 1e-3 (BSA.D445); no cricket face is, and no apex gives an upright rake
 // CRICKET_STUB_CM is struck (BSA.D425): the exempt length is each cricket's own stub, `cricketStubs`
 // CricketBound, CRICKET_BOUND_NAMES, CricketBoundName and CRICKET_BOUNDS are struck (BSA.D433): no bound is searched
 
@@ -407,9 +408,14 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
       off-centre when the anchors' heights differ"; a level junction's anchors never differ.
     - REPLACED 2026-12-13 (BSA.D433), the whole decision above: **a cricket is a horizontal ridge square to its
       trough, its two rakes falling from the ridge to the trough's two tips.**
-    - **The ridge stands over the apex of a Gable face behind the trough where that apex lies strictly inside the
-      band, and over the band's middle otherwise** (`CricketRidge.at`). An apex is a Gable face's highest vertex; of
-      several inside one band, the highest. Moving the ridge to the apex is the only thing a gable changes.
+    - **The ridge stands over the apex of a Gable face behind the trough where that apex lies inside the band, and over
+      the band's middle otherwise** (`CricketRidge.at`). An apex is a Gable face's highest vertex; of several inside
+      one band, the highest. Moving the ridge to the apex is the only thing a gable changes. AMENDED 2026-12-13
+      (BSA.D445): it read "strictly inside the band". **An apex lies inside the band only if neither rake it would give
+      is upright:** a rake's plane is upright where its normal's z is under `CRICKET_UPRIGHT` (1e-3), the one constant
+      decision 78's vertical-face reading also reads. An apex whose rake would be upright is no apex inside the band,
+      so the next highest is taken, and the band's middle where none remains. The rakes an apex gives depend on the
+      ridge's height, so the test is made on the ridge that apex would stand under.
     - **Each rake is the plane z = trough height − `CRICKET_SINK_CM` + tan(pitch) × distance along the line from its
       tip, its pitch fixed by the ridge:** tan(pitch) = (ridge height − trough height + `CRICKET_SINK_CM`) / (distance
       from the tip to `CricketRidge.at`). So the two pitches are equal over the band's middle, and differ under an
@@ -562,7 +568,8 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
     wall, with no `sinkPitch` or `sinkRidge` bound. On case #3 of `ColumnBesideTallGable` that copied case #1's level
     trough between the column's roof and the cricket (BSA.D422). REPLACED 2026-12-13 (BSA.D433): it read "under
     `wallTop` read on the gable's rakes". **A cricket against a gable stands its ridge under the gable's apex**
-    (BSA.D430): over the apex's coordinate along the line where the apex lies strictly inside the band (decision 29),
+    (BSA.D430): over the apex's coordinate along the line where the apex lies inside the band (decision 29, AMENDED
+    2026-12-13, BSA.D445: no rake it gives is upright),
     the margin under the lowest the shell's top stands over the embed strip behind the apex (decision 30), unless the
     front roof's target is lower. Its pitch is then the gable's own, less the sink, and BSA.D428's 22.5° clamp does not
     arise: draft 12's cricket takes 35.15° against its 35° gable.
@@ -628,7 +635,9 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
     - Its cure (a drain or a scupper) is deferred (§3).
 78. **The cricket tests and the cricket sweep read BSA.D429 and BSA.D430 off the built shell** (`tests/cricket-ends.ts`,
     `cricketEnds`; added 2026-12-13, BSA.D433). Each reading is a violation line, so a test asserts there are none.
-    - **No vertical face:** no upright face of a cricket's part stands in view with an area over 1e-4 cm².
+    - **No vertical face:** no upright face of a cricket's part stands in view with an area over 1e-4 cm². A face is
+      upright where its normal's z is under `CRICKET_UPRIGHT`, AMENDED 2026-12-13 (BSA.D445): the 1e-3 the test held as
+      its own constant, now the one the apex rule (decision 29) reads too.
     - **Each ridge end meets its target.** An end meets where an upright Wall, Gable or Cheek face of no cricket
       stands at its vertex. It meets where a Ridge or Hip edge of no cricket lies within 0.5 cm of it: the ridge
       stands the margin under that ridge, and ends that margin's run short of it. It also meets where it descends
@@ -636,7 +645,11 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
     - **No ridge stands above a roof's ridge:** no cricket's ridge stands higher than the top of any Roof face of
       its trough in the cricket-free shell, by more than 0.05 cm.
     - **A gable cricket attaches to its apex:** where the ridge stands under an apex (decision 29) and the back target
-      set it, its back end lies within 1 cm of that apex.
+      set it, its back end lies within 1 cm of that apex. AMENDED 2026-12-13 (BSA.D445): "the back target set it" reads
+      as the apex standing over the ridge by no more than `APEX_SET_BELOW_CM` (`CRICKET_TOP_MARGIN_CM` plus
+      `CRICKET_EMBED_CM` times the tangent of the steepest roof the app builds, 75°: 1.97 cm), the fall of the steepest
+      roof over the embed strip behind the apex. A ridge further under yields to a lower front target (decision 30) and
+      attaches to no apex. "Upright" in the first bullet is `CRICKET_UPRIGHT`: a face whose normal's z is under it.
     - The reading of a ridge end as meeting where it descends into a roof is this spec's reading of BSA.D429 beside
       BSA.D430 (BSA.D433). Where the user's two targets stand at different heights, as on draft 12, a level ridge
       cannot meet both, and BSA.D430 names the descent as allowed.

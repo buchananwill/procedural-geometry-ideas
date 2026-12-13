@@ -4,6 +4,7 @@ import {heldRings} from '../src/cover.ts';
 import {FixtureRing, RING_SIDES, RingSide, RingSides, STOREY_HEIGHT_CM, ShellFixture, holedFixture, named, ring, topStorey} from '../src/fixture.ts';
 import type {Rect} from '../src/roof/model.ts';
 import {SeededKey, parseSeededKey, seededKey} from './residue-pins.ts';
+import {rosterGenus} from './roster-genus.ts';
 import type {ShellExpectation} from './shell-invariants.ts';
 import {NamedFixture, shellFixture} from './test-builds.ts';
 import {readInput, writeInput} from '../src/wire/input-adapter.ts';
@@ -440,6 +441,9 @@ export type RosterPitchName = `${string}@${number}` | `${string}@${number}/${num
 /** One widened-sweep case: a roster fixture with every Pitched side set, as the wire carries it. */
 export interface RosterPitchCase { name: RosterPitchName; roster: string; fixture: ShellFixture }
 
+/** What a widened-sweep case is held to: its roster fixture's measured genus, and no Cheek face. */
+export const rosterPitchWant = (c: Pick<RosterPitchCase, 'roster'>): ShellExpectation => ({genus: rosterGenus(c.roster), cheeks: 0});
+
 /** A pitch per side: Ring `ring`'s side `slot` (0 to 3, S, E, N, W as `writeInput` writes them). */
 export type PitchOf = (ring: number, slot: number) => number;
 
@@ -712,13 +716,13 @@ export function parseCricketKey(key: string): CricketKeyParts {
 }
 
 /** The parts of a sweep layout's name. */
-export interface SweepNameParts { height: number; fixture: string }
+export interface SweepNameParts { height: number; name: string }
 
 /** A sweep layout's name read back: the inverse of `cricketKey('sweep', ...)`, `h<storey height>/<fixture name>`. */
 export function parseSweepName(name: string): SweepNameParts {
   const m = /^h(\d+)\/(.+)$/.exec(name);
   if (!m) throw new Error(`a sweep layout ${name} names no storey height and case`);
-  return {height: Number(m[1]), fixture: m[2]};
+  return {height: Number(m[1]), name: m[2]};
 }
 
 /** A random fixture's name, `Fuzz<k>`. */
@@ -1027,22 +1031,37 @@ export const DRAWN_KINDS: Readonly<Record<DrawnGroup, DrawnKind>> = {
   splitband: {generator: randomSplitCourtyardFixtures, perSeed: DRAWS_PER_SEED, want: COURTYARD_EXPECTED},
 };
 
-/** The draws of one drawn group at a seed and a storey height, made once. */
-const draws = new Map<string, readonly ShellFixture[]>();
+/** One draw of a drawn group: its fixture, and for a split band the line its Ring was cut along. */
+export type DrawnCase = Pick<SplitCourtyard, 'fixture'> & Partial<Pick<SplitCourtyard, 'split'>>;
 
-/** The fixture of a drawn layout, by the `s<seed>h<height>/<name>` key of its group: its group's generator, run once per seed and height. */
-export function drawnFixture(group: DrawnGroup, key: string): ShellFixture {
-  const {seed, height, name} = parseSeededKey(key);
+/** The draws of one drawn group at a seed and a storey height, made once: the one cache every reader of a drawn layout shares. */
+const draws = new Map<string, readonly DrawnCase[]>();
+
+/** The draws of `group` at `seed` and `height`, at the group's own draw count. */
+function drawnCases(group: DrawnGroup, seed: number, height: number): readonly DrawnCase[] {
   const id = `${group}|${seed}|${height}`;
   let drawn = draws.get(id);
   if (!drawn) {
     const {generator, perSeed} = DRAWN_KINDS[group];
-    drawn = generator(seed, perSeed, height);
+    drawn = group === 'splitband' ? randomSplitCourtyards(seed, perSeed, height) : generator(seed, perSeed, height).map(fixture => ({fixture}));
     draws.set(id, drawn);
   }
-  const f = drawn.find(x => x.name === name);
-  if (!f) throw new Error(`no layout ${group}|${key}`);
-  return f;
+  return drawn;
+}
+
+/** The fixture of a drawn layout, by the `s<seed>h<height>/<name>` key of its group: its group's generator, run once per seed and height. */
+export function drawnFixture(group: DrawnGroup, key: string): ShellFixture {
+  const {seed, height, name} = parseSeededKey(key);
+  const found = drawnCases(group, seed, height).find(x => x.fixture.name === name);
+  if (!found) throw new Error(`no layout ${group}|${key}`);
+  return found.fixture;
+}
+
+/** The split-band draw named `s<seed>h<height>/<name>`, with the line its Ring was cut along; undefined where its seed and height draw none of that name. */
+export function splitDrawOf(key: string): SplitCourtyard | undefined {
+  const {seed, height, name} = parseSeededKey(key);
+  const found = drawnCases('splitband', seed, height).find(x => x.fixture.name === name);
+  return found?.split && {fixture: found.fixture, split: found.split};
 }
 
 /** A seeded regression case: the heights at which `seededFixture(seed, index, height)` is built (journal decisions 122 and 206). */
@@ -1054,13 +1073,6 @@ export const SEEDED_REGRESSIONS: readonly SeededRegression[] = [
   {seed: 12, index: 17, heights: [250]}, {seed: 8, index: 73, heights: [300]}, {seed: 11, index: 10, heights: [300]},
 ];
 
-/** The heights of one `SEEDED_REGRESSIONS` case. */
-export function regressionHeights(seed: number, index: number): readonly number[] {
-  const found = SEEDED_REGRESSIONS.find(r => r.seed === seed && r.index === index);
-  if (!found) throw new Error(`no seeded regression ${seed}/${index}`);
-  return found.heights;
-}
-
 /** G4's pitch and storey height: P61.866 at 263 cm, a steep Roof rake, with and without its upper storey. */
 export const G4_PITCH_DEG = 61.866;
 export const G4_HEIGHT_CM = 263;
@@ -1071,22 +1083,35 @@ export const GAP_KS: readonly number[] = [1, 3, 5, 8, 12];
 /** A named regression layout and what it is held to. */
 export interface RegressCase { fixture: ShellFixture; want: ShellExpectation }
 
-/** Every named regression layout of `robustness.test.ts` that `CRICKET_SWEEP_CASES` may name, with what it is held to. */
-function regressCaseList(): RegressCase[] {
-  const cases: RegressCase[] = [];
-  const add = (fixture: ShellFixture, want: ShellExpectation): void => { cases.push({fixture, want}); };
-  for (const h of HEIGHTS) {
-    add(flushOverReflexFixture(h), SOLID_EXPECTED);
-    for (const [s, k] of [...PINCH_SEEDS, CAP_CHAIN_SEED]) add(seededFixture(s, k, h), SOLID_EXPECTED);
-  }
-  for (const {seed, index, heights} of SEEDED_REGRESSIONS) for (const h of heights) add(seededFixture(seed, index, h), SOLID_EXPECTED);
-  for (const upper of [false, true]) add(sweepFixture(G4_PITCH_DEG, upper, G4_HEIGHT_CM), SOLID_EXPECTED);
-  for (const f of F2_COURTYARDS) add(f, COURTYARD_EXPECTED);
-  for (const k of GAP_KS) for (const kind of ['Aligned', 'Offset'] as const) add(gapFixture(kind, k), GAP_EXPECTED);
-  for (const f of courtyardJutFixtures()) add(f, COURTYARD_EXPECTED);
-  add(UPPER_U_EDGE_CONTACT, SOLID_EXPECTED);
-  for (const f of [COVERED_RISE_ON_HOLE_LINE, COVERED_RISE_CELL_CLASH]) add(f, COURTYARD_EXPECTED);
-  return cases;
+/** The groups of named regression layouts of `robustness.test.ts`, each held by the tests of one journal decision. */
+export type RegressGroup = 'flushOverReflex' | 'pinch' | 'capChain' | 'seeded' | 'g4' | 'f2' | 'gap' | 'jut' | 'upperU' | 'coveredRise';
+
+const caseOf = (want: ShellExpectation) => (fixture: ShellFixture): RegressCase => ({fixture, want});
+
+/** Every named regression layout of `robustness.test.ts` that `CRICKET_SWEEP_CASES` may name, by group, with what it is held to: the one list both read. */
+function makeRegressGroups(): Record<RegressGroup, RegressCase[]> {
+  const solid = caseOf(SOLID_EXPECTED), courtyard = caseOf(COURTYARD_EXPECTED);
+  return {
+    flushOverReflex: HEIGHTS.map(h => solid(flushOverReflexFixture(h))),
+    pinch: HEIGHTS.flatMap(h => PINCH_SEEDS.map(([s, k]) => solid(seededFixture(s, k, h)))),
+    capChain: HEIGHTS.map(h => solid(seededFixture(CAP_CHAIN_SEED[0], CAP_CHAIN_SEED[1], h))),
+    seeded: SEEDED_REGRESSIONS.flatMap(({seed, index, heights}) => heights.map(h => solid(seededFixture(seed, index, h)))),
+    g4: [false, true].map(upper => solid(sweepFixture(G4_PITCH_DEG, upper, G4_HEIGHT_CM))),
+    f2: F2_COURTYARDS.map(courtyard),
+    gap: GAP_KS.flatMap(k => (['Aligned', 'Offset'] as const).map(kind => caseOf(GAP_EXPECTED)(gapFixture(kind, k)))),
+    jut: courtyardJutFixtures().map(courtyard),
+    upperU: [solid(UPPER_U_EDGE_CONTACT)],
+    coveredRise: [COVERED_RISE_ON_HOLE_LINE, COVERED_RISE_CELL_CLASH].map(courtyard),
+  };
+}
+
+/** The regression layouts, made once. */
+let regressGroupsMade: Record<RegressGroup, RegressCase[]> | undefined;
+
+/** The named regression layouts by group (`makeRegressGroups`), made once. */
+export function regressGroups(): Readonly<Record<RegressGroup, readonly RegressCase[]>> {
+  regressGroupsMade ??= makeRegressGroups();
+  return regressGroupsMade;
 }
 
 /** The regression layouts by their `regress` key, made once. */
@@ -1094,7 +1119,7 @@ let regressByKey: ReadonlyMap<CricketKey, RegressCase> | undefined;
 
 /** The regression layout under `key`, a throw naming it where the list holds none. */
 export function regressCase(key: CricketKey): RegressCase {
-  regressByKey ??= new Map(regressCaseList().map(c => [cricketKey('regress', c.fixture), c]));
+  regressByKey ??= new Map(Object.values(regressGroups()).flat().map(c => [cricketKey('regress', c.fixture), c]));
   const found = regressByKey.get(key);
   if (!found) throw new Error(`no layout ${key}`);
   return found;

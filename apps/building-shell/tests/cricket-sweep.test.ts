@@ -18,9 +18,9 @@ describe('the cricket sweep: every layout whose cricket-free shell holds a troug
     const b = await buildShellDetailed(l.fixture);
     const ends = Object.entries(cricketEnds(b)).flatMap(([reading, lines]) => lines.map(line => `${reading}: ${line}`));
     expect([...invariantViolations(b, l.want), ...l.extra(b), ...ends]).toEqual([]);
-    // Each reading found the crickets it reads: a ridge for every cricket part, and two ends for every ridge.
-    const finds = cricketFinds(b);
-    expect({parts: finds.parts, ridges: finds.ridges, ends: finds.ridgeEnds}).toEqual({parts: cricketsOf(b.union.plans).length, ridges: finds.parts, ends: 2 * finds.parts});
+    // Each reading found the crickets it reads: a ridge for every cricket part, two ends and a trough for every ridge.
+    const finds = cricketFinds(b), placed = cricketsOf(b.union.plans).length;
+    expect(finds).toEqual({parts: placed, ridges: placed, ridgeEnds: 2 * placed, troughs: placed});
   });
 });
 

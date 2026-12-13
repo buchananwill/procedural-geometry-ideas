@@ -1,5 +1,5 @@
 // Step 4, second part: the shell's Edges read off the manifold's edges (spec decisions 19 to 21) and the registry of
-// their endpoints (journal decision 58).
+// their endpoints (journal decision 58); and `facesAndEdgesOf`, which runs the first part (the faces) and this one on a union.
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {FaceAssembly, FaceSource, assembleFaces, destOf, meshPoint, originOf, prevHalf, triOf} from './faces.ts';
 import {FaceTag, ShellKind, Vec3, samePlane} from './tags.ts';

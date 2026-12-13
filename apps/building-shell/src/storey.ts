@@ -422,7 +422,7 @@ export function coveredZones(plan: StoreyPlan, plane: Plane3, along: AlongAxis):
  * - The planes `cutFaces` gives, the faces the storey's cuts leave in the piece (covered-storey roofs decision 23): Internal.
  * Only the covered zones are Internal; the holed roof places no courtyard cut, so no piece stands on one (holed roof decision 27).
  */
-export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number, cutFaces: readonly Plane3[] = [], cricket?: CricketPiece): Generating[] {
+export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number, cutFaces: readonly Plane3[] = [], promotes = true): Generating[] {
   const b = plan.building;
   const w = piece.wall;
   const comp = b.comps[w.comp];
@@ -430,7 +430,7 @@ export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number, cut
   // Every promoted line of the island, this piece's own first (journal decision 82): a face on any of them takes
   // that line's piece's own-wall zone, whichever piece made the face. A cricket is no storey piece, so it promotes no line and
   // makes no Gable zone of its own (covered-storey roofs decision 34): only the island walls' and the covered zones mark its faces.
-  const promoted = !cricket ? [piece, ...storeyPieces(plan).filter(p => p !== piece && p.wall.comp === w.comp)] : [];
+  const promoted = promotes ? [piece, ...storeyPieces(plan).filter(p => p !== piece && p.wall.comp === w.comp)] : [];
   const gens: Generating[] = [];
   const addOnce = (g: Generating): void => { if (!gens.some(e => samePlane(e.plane, g.plane))) gens.push(g); };
   for (const id of piece.planes) addOnce({plane: roofPlane(b.planes[id], plan.plate), tag: {kind: 'Roof', storey: plan.storey, wall: -1, plane: id}});
@@ -463,14 +463,23 @@ export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number, cut
   return gens;
 }
 
-/** One wedge to build: a storey's own piece, or a cricket's, which promotes no line and makes no Gable zone (covered-storey roofs decision 34). */
-interface Wedge { piece: Piece; cricket?: CricketPiece }
+/**
+ * One wedge to build: a piece, which `promotes` its line (a storey's own piece does; a cricket's makes no Gable zone, covered-storey roofs decision 34),
+ * and the plan strip it keeps whole (`embed`), which a cricket against a face has (decision 33).
+ */
+interface Wedge { piece: Piece; promotes: boolean; embed?: Pt[] }
+
+/** A storey's own piece as a wedge. */
+const storeyWedge = (piece: Piece): Wedge => ({piece, promotes: true});
 
 /** A cricket's embed strip in plan: from its back face to the protected wall's line, over its band (decision 33). */
 const embedStrip = (cricket: CricketPiece): Pt[] => {
   const {piece, piece: {wall}} = cricket;
   return ccwLoop([atAlong(wall, piece.bandLo, 0), atAlong(wall, piece.bandHi, 0), atAlong(wall, piece.bandHi, cricket.ridge.backEnd), atAlong(wall, piece.bandLo, cricket.ridge.backEnd)]);
 };
+
+/** A cricket as a wedge: against a face it keeps its embed strip whole. */
+const cricketWedge = (cricket: CricketPiece): Wedge => ({piece: cricket.piece, promotes: false, embed: cricket.ridge.back.kind === 'face' ? embedStrip(cricket) : undefined});
 
 /**
  * Spec decision 8: the piece's band rectangle, extruded from the plate upward and trimmed below every piece plane,
@@ -480,7 +489,7 @@ const embedStrip = (cricket: CricketPiece): Pt[] => {
  * decision 23): their faces are Internal generating planes. A cutter starts above the plate, so the layer on the plate always
  * stays.
  */
-function gablePiece(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, k: number, {piece, cricket}: Wedge): RawPart {
+function gablePiece(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, k: number, {piece, promotes, embed}: Wedge): RawPart {
   const {wasm} = ctx;
   const b = plan.building;
   const w = piece.wall;
@@ -504,8 +513,8 @@ function gablePiece(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, k: number,
     // Holed roof decision 26: trimmed to the island with its holes, so no piece reaches into a courtyard. A cricket against a face keeps its embed
     // strip whole, so its back face lies inside the face it protects even where that face stands on the island's edge (decision 33).
     const island = regionOf(wasm, keep, compLoops(comp), 'EvenOdd');
-    const embed = cricket?.ridge.back.kind === 'face' ? regionOf(wasm, keep, [embedStrip(cricket)], 'Positive') : undefined;
-    const footing = embed ? keep(island.add(embed)) : island;
+    const strip = embed ? regionOf(wasm, keep, [embed], 'Positive') : undefined;
+    const footing = strip ? keep(island.add(strip)) : island;
     const foot = keep(keep(footing.extrude(H + 30)).translate([0, 0, plan.plate - 10]));
     m = keep(m.intersect(foot));
     if (m.isEmpty()) return 'trimmed';
@@ -517,7 +526,7 @@ function gablePiece(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, k: number,
   const fromManifold: TriSoup = {...soupOf(mesh), faceIDs: []};
   const {positions} = fromManifold;
 
-  const gens = gableGenerating(plan, piece, far, cut.cutters.flatMap(loops => cutPlanes(plan, loops)), cricket);
+  const gens = gableGenerating(plan, piece, far, cut.cutters.flatMap(loops => cutPlanes(plan, loops)), promotes);
 
   // Tagged on Manifold's final mesh, then welded and snapped with its faceIDs before `ofMesh` (spec decision 11). A
   // triangle on a wall-line plane is divided at its Gable zone ends first (journal decision 80).
@@ -573,7 +582,7 @@ export function buildStoreyParts(ctx: PartContext, plan: StoreyPlan): RawPart[] 
     out.push(wallPrism(ctx, plan, wi, prism));
     plan.building.comps.forEach((roof, ci) => { if (homes[ci] === wi && plan.drops[ci] === 'kept') out.push(hipSolid(ctx, plan, cut, ci, roof)); });
   });
-  out.push(...wedgeParts(ctx, plan, cut, storeyPieces(plan).map(piece => ({piece})), 0));
+  out.push(...wedgeParts(ctx, plan, cut, storeyPieces(plan).map(storeyWedge), 0));
   return out;
 }
 
@@ -587,5 +596,5 @@ function wedgeParts(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, wedges: re
  * after the storey's own pieces. The second union adds these alone.
  */
 export function buildCrickets(ctx: PartContext, plan: StoreyPlan): RawPart[] {
-  return wedgeParts(ctx, plan, planCut(ctx.wasm, plan), cricketsOfPlan(plan).map(cricket => ({piece: cricket.piece, cricket})), storeyPieces(plan).length);
+  return wedgeParts(ctx, plan, planCut(ctx.wasm, plan), cricketsOfPlan(plan).map(cricketWedge), storeyPieces(plan).length);
 }

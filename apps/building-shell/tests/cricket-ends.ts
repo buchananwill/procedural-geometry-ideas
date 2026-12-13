@@ -3,14 +3,14 @@
 // (`b.cricketFree`), never of the placement's own record (`plan.crickets`): a cricket the placement got wrong shows here whatever the placement believes. A
 // cricket's raw parts are told by `CRICKET_LABEL`, the name the placement gives every cricket's piece. `cricketFinds` says how many crickets, ridges and ridge ends
 // the readings found, so a test can assert that a reading which comes back empty has read something.
-import {CRICKET_EMBED_CM, CRICKET_LABEL, CRICKET_TOP_MARGIN_CM} from '../src/cricket.ts';
+import {CRICKET_EMBED_CM, CRICKET_LABEL, CRICKET_SINK_CM, CRICKET_TOP_MARGIN_CM, CRICKET_UPRIGHT} from '../src/cricket.ts';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {edgesAtVertex, ShellEdge} from '../src/edges.ts';
 import {tanDeg} from '../src/ring-forms.ts';
-import {axesOfLine} from '../src/rise.ts';
+import {LineAxes, axesOfLine} from '../src/rise.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import type {Vec3} from '../src/tags.ts';
-import {InverseRidge, LEVEL_TOL_CM, inverseRidges} from '../src/trough.ts';
+import {InverseRidge, inverseRidges, isLevelEdge} from '../src/trough.ts';
 import {dist3, highestOf, segmentDistance} from '../src/vec3.ts';
 import {WIRE_MAX_PITCH_DEG} from '../src/wire/input-types.ts';
 import {placeText} from './shell-invariants.ts';
@@ -29,9 +29,6 @@ export interface CricketEnds {
 
 /** How a cricket's ridge end meets its target (decision 78), the first that holds: a vertical face, a ridge or hip, near one, or a descent into a roof. */
 export type EndClass = 'face' | 'ridge' | 'nearRidge' | 'slope' | 'none';
-
-/** A face stands upright where its normal has no vertical part. */
-const UPRIGHT = 1e-3;
 
 /** A face's smaller bound: below this a face is round-off, no face. */
 const MIN_AREA_CM2 = 1e-4;
@@ -57,8 +54,8 @@ const LINE_TOL_CM = SHELL_TOLERANCE_CM;
 /** One ridge end of a cricket on the built shell, with the class by which it meets its target. */
 export interface RidgeEnd { class: EndClass; p: Vec3 }
 
-/** One cricket's ridge on the built shell: its raw part's id, its height, and its ends. */
-export interface BuiltRidge { part: number; z: number; ends: Vec3[] }
+/** One cricket's ridge on the built shell: its raw part's id, its height, its ends, and the inverse ridge of the cricket-free shell it stands on, found by place. */
+export interface BuiltRidge { part: number; z: number; ends: Vec3[]; trough: InverseRidge | undefined }
 
 /** What a build's crickets are read from, found once: the raw parts the crickets built, their ridges, and the ends of those. */
 interface CricketRead { b: ShellBuild; parts: Set<number>; ridges: BuiltRidge[]; ends: RidgeEnd[] }
@@ -81,8 +78,7 @@ function ridgeEdges(b: ShellBuild, parts: ReadonlySet<number>): Map<number, Shel
   const ridges = new Map<number, ShellEdge[]>();
   for (const e of edges) {
     const [p, q] = e.faces.map(i => faces[i]);
-    const level = Math.abs(e.a[2] - e.b[2]) < LEVEL_TOL_CM;
-    if (level && p.tag.kind === 'Roof' && q.tag.kind === 'Roof' && parts.has(p.tag.part) && p.tag.part === q.tag.part) ridges.set(p.tag.part, [...(ridges.get(p.tag.part) ?? []), e]);
+    if (isLevelEdge(e) && p.tag.kind === 'Roof' && q.tag.kind === 'Roof' && parts.has(p.tag.part) && p.tag.part === q.tag.part) ridges.set(p.tag.part, [...(ridges.get(p.tag.part) ?? []), e]);
   }
   return ridges;
 }
@@ -98,19 +94,23 @@ function endVertices(ridge: readonly ShellEdge[]): number[] {
 function endClassOf(b: ShellBuild, parts: ReadonlySet<number>, own: ReadonlySet<number>, v: number): EndClass {
   const {faces, edges, vertices} = b.shell, vertex = vertices[v];
   const others = edges.filter(e => !own.has(e.id) && (e.kind === 'Ridge' || e.kind === 'Hip') && !e.faces.some(i => parts.has(faces[i].tag.part)));
-  if (vertex.faces.some(i => !parts.has(faces[i].tag.part) && Math.abs(faces[i].normal[2]) < UPRIGHT && ['Wall', 'Gable', 'Cheek'].includes(faces[i].tag.kind))) return 'face';
+  if (vertex.faces.some(i => !parts.has(faces[i].tag.part) && Math.abs(faces[i].normal[2]) < CRICKET_UPRIGHT && ['Wall', 'Gable', 'Cheek'].includes(faces[i].tag.kind))) return 'face';
   if (edgesAtVertex(others, v).length) return 'ridge';
   if (others.some(e => segmentDistance(vertex.p, [e.a, e.b]) <= NEAR_RIDGE_CM)) return 'nearRidge';
   return vertex.faces.every(i => faces[i].tag.kind === 'Roof') ? 'slope' : 'none';
 }
 
-/** Reads a build's crickets once: their parts, their ridges and the class of every ridge end. */
+/** Reads a build's crickets once: their parts, their ridges with the trough each stands on, and the class of every ridge end. */
 function readCrickets(b: ShellBuild): CricketRead {
   const parts = new Set(b.union.parts.filter(p => p.name.includes(CRICKET_LABEL)).map(p => p.id));
   const edgesOf = ridgeEdges(b, parts);
   const own = new Set([...edgesOf.values()].flat().map(e => e.id));
   const vertexOf = (v: number): Vec3 => b.shell.vertices[v].p;
-  const ridges = [...edgesOf].map(([part, edges]): BuiltRidge => ({part, z: edges[0].a[2], ends: endVertices(edges).map(vertexOf)}));
+  const troughs = inverseRidges(b.cricketFree, []);
+  const ridges = [...edgesOf].map(([part, edges]): BuiltRidge => {
+    const ridge = {part, z: edges[0].a[2], ends: endVertices(edges).map(vertexOf)};
+    return {...ridge, trough: troughUnder(troughs, ridge)};
+  });
   const ends = [...edgesOf.values()].flatMap(edges => endVertices(edges).map((v): RidgeEnd => ({class: endClassOf(b, parts, own, v), p: vertexOf(v)})));
   return {b, parts, ridges, ends};
 }
@@ -118,7 +118,7 @@ function readCrickets(b: ShellBuild): CricketRead {
 /** How many crickets, ridges and ridge ends a build's readings find. */
 export function cricketFinds(b: ShellBuild): CricketFinds {
   const read = readCrickets(b);
-  return {parts: read.parts.size, ridges: read.ridges.length, ridgeEnds: read.ends.length, troughs: read.ridges.filter(r => troughUnder(b, r)).length};
+  return {parts: read.parts.size, ridges: read.ridges.length, ridgeEnds: read.ends.length, troughs: read.ridges.filter(r => r.trough).length};
 }
 
 /** How many ridge ends of a build's crickets meet their target by each class. */
@@ -128,8 +128,8 @@ export function endClasses(b: ShellBuild): Record<EndClass, number> {
   return count;
 }
 
-/** A trough's axes (`along` it, `across` it as world axis indices), its coordinate across it, and its tips along it. */
-interface TroughLine { along: 0 | 1; across: 0 | 1; at: number; lo: number; hi: number }
+/** A trough's axes, its coordinate across it, and its tips along it. */
+interface TroughLine extends LineAxes { at: number; lo: number; hi: number }
 
 /** The line of an inverse ridge: it runs along the axis it extends further on. */
 function troughLine(trough: InverseRidge): TroughLine {
@@ -138,7 +138,10 @@ function troughLine(trough: InverseRidge): TroughLine {
 }
 
 /** Where a ridge stands on a trough's axes: its coordinate `along` the trough, and the span it covers `across` it. */
-function ridgeSpan(ridge: BuiltRidge, line: TroughLine): {along: number; across: [lo: number, hi: number]} {
+interface RidgeSpan { along: number; across: [lo: number, hi: number] }
+
+/** `ridge`'s place on `line`'s axes. */
+function ridgeSpan(ridge: Pick<BuiltRidge, 'ends'>, line: TroughLine): RidgeSpan {
   const acrossAt = ridge.ends.map(p => p[line.across]);
   return {along: ridge.ends.reduce((sum, p) => sum + p[line.along], 0) / ridge.ends.length, across: [Math.min(...acrossAt), Math.max(...acrossAt)]};
 }
@@ -147,8 +150,8 @@ function ridgeSpan(ridge: BuiltRidge, line: TroughLine): {along: number; across:
  * The inverse ridge of the cricket-free shell a built ridge stands on: of those the ridge's line crosses (its coordinate along the trough within the trough's
  * tips, the trough's line between the ridge's ends) and that lie no higher than the ridge, the highest. Found by place alone, from the built ridge.
  */
-function troughUnder(b: ShellBuild, ridge: BuiltRidge): InverseRidge | undefined {
-  const crossed = inverseRidges(b.cricketFree, []).filter(r => {
+function troughUnder(troughs: readonly InverseRidge[], ridge: Pick<BuiltRidge, 'z' | 'ends'>): InverseRidge | undefined {
+  const crossed = troughs.filter(r => {
     const line = troughLine(r), span = ridgeSpan(ridge, line);
     return span.along >= line.lo - LINE_TOL_CM && span.along <= line.hi + LINE_TOL_CM
       && line.at >= span.across[0] - LINE_TOL_CM && line.at <= span.across[1] + LINE_TOL_CM && (r.a[2] + r.b[2]) / 2 <= ridge.z + LINE_TOL_CM;
@@ -164,8 +167,7 @@ const gableApexes = (b: ShellBuild, trough: InverseRidge): Vec3[] =>
 export interface RidgeClearance { at: Vec3; clearance: number }
 
 const clearancesOf = ({b, ridges}: CricketRead): RidgeClearance[] => ridges.flatMap(ridge => {
-  const trough = troughUnder(b, ridge);
-  const tops = (trough?.sides ?? []).map(s => b.cricketFree.faces[s.face]).filter(f => f.tag.kind === 'Roof').map(f => highestOf(f.loops[0])[2]);
+  const tops = (ridge.trough?.sides ?? []).map(s => b.cricketFree.faces[s.face]).filter(f => f.tag.kind === 'Roof').map(f => highestOf(f.loops[0])[2]);
   return tops.length ? [{at: ridge.ends[0], clearance: ridge.z - Math.min(...tops)}] : [];
 });
 
@@ -175,12 +177,18 @@ export const ridgeClearances = (b: ShellBuild): RidgeClearance[] => clearancesOf
 /** How far a gable cricket's back end lies from its gable's apex, at the apex. */
 export interface ApexReach { at: Vec3; reach: number }
 
+/** Whether a rake rising `rise` over `run` along the trough is upright: its plane's normal stands under `CRICKET_UPRIGHT`. */
+const isUprightRake = (rise: number, run: number): boolean => 1 / Math.hypot(1, rise / run) < CRICKET_UPRIGHT;
+
 const reachesOf = ({b, ridges}: CricketRead): ApexReach[] => ridges.flatMap(ridge => {
-  const trough = troughUnder(b, ridge);
+  const {trough} = ridge;
   if (!trough) return [];
   const line = troughLine(trough), span = ridgeSpan(ridge, line);
-  const under = gableApexes(b, trough).filter(p => p[line.along] > line.lo + SHELL_TOLERANCE_CM && p[line.along] < line.hi - SHELL_TOLERANCE_CM
-    && Math.abs(p[line.along] - span.along) < LINE_TOL_CM && p[2] >= ridge.z && p[2] - ridge.z <= APEX_SET_BELOW_CM);
+  const rise = ridge.z - (trough.a[2] + trough.b[2]) / 2 + CRICKET_SINK_CM;
+  const underRidge = (p: Vec3): boolean => Math.abs(p[line.along] - span.along) < LINE_TOL_CM && p[2] >= ridge.z && p[2] - ridge.z <= APEX_SET_BELOW_CM;
+  const inside = (p: Vec3): boolean => p[line.along] > line.lo && p[line.along] < line.hi
+    && !isUprightRake(rise, p[line.along] - line.lo) && !isUprightRake(rise, line.hi - p[line.along]);
+  const under = gableApexes(b, trough).filter(p => inside(p) && underRidge(p));
   if (!under.length) return [];
   const apex = highestOf(under);
   const back = ridge.ends.reduce((near, p) => (Math.abs(p[line.across] - line.at) < Math.abs(near[line.across] - line.at) ? p : near));
@@ -188,9 +196,9 @@ const reachesOf = ({b, ridges}: CricketRead): ApexReach[] => ridges.flatMap(ridg
 });
 
 /**
- * Decision 78: for each ridge that stands under the apex of a Gable face behind its trough (the apex strictly inside the trough's band by `SHELL_TOLERANCE_CM`, the
- * ridge over its along-coordinate, and no further under it than `APEX_SET_BELOW_CM`, so the back target set it), the distance from the ridge's end nearest the
- * trough's line to the apex.
+ * Decision 78: for each ridge that stands under the apex of a Gable face behind its trough (the apex inside the trough's band with neither rake it would give
+ * upright, the ridge over its along-coordinate, and no further under it than `APEX_SET_BELOW_CM`, so the back target set it), the distance from the ridge's end
+ * nearest the trough's line to the apex.
  */
 export const apexReaches = (b: ShellBuild): ApexReach[] => reachesOf(readCrickets(b));
 
@@ -198,7 +206,7 @@ export const apexReaches = (b: ShellBuild): ApexReach[] => reachesOf(readCricket
 export function cricketEnds(b: ShellBuild): CricketEnds {
   const read = readCrickets(b), {faces} = b.shell;
   return {
-    verticalFaces: faces.filter(f => read.parts.has(f.tag.part) && Math.abs(f.normal[2]) < UPRIGHT && f.area > MIN_AREA_CM2).map(f => `${f.tag.kind} face ${f.id} of ${f.area.toFixed(1)} cm2 on ${placeText(f.loops[0][0])}`),
+    verticalFaces: faces.filter(f => read.parts.has(f.tag.part) && Math.abs(f.normal[2]) < CRICKET_UPRIGHT && f.area > MIN_AREA_CM2).map(f => `${f.tag.kind} face ${f.id} of ${f.area.toFixed(1)} cm2 on ${placeText(f.loops[0][0])}`),
     looseEnds: read.ends.filter(end => end.class === 'none').map(end => `ridge end at ${placeText(end.p)}`),
     ridgesAbove: clearancesOf(read).filter(r => r.clearance > ABOVE_TOL_CM).map(r => `ridge at ${placeText(r.at)} stands ${r.clearance.toFixed(2)} cm over a roof face's top of its trough`),
     apexMisses: reachesOf(read).filter(r => r.reach > APEX_REACH_CM).map(r => `ridge back end lies ${r.reach.toFixed(2)} cm from the gable's apex ${placeText(r.at)}`),

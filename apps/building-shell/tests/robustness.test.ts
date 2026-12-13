@@ -29,10 +29,10 @@ import {
   CRICKETS_OFF, Layout, LAYOUTS, beyondTheList, buildCricketFree, cricketFreeInvariants, cricketFreeOutcome, layout, lazyLayout,
 } from './cricket-free.ts';
 import {
-  CAP_CHAIN_SEED, COURTYARD_EXPECTED, COVERED_RISE_CELL_CLASH, CRICKET_SWEEP_CASES, DRAWN_KINDS, GAP_KS, G4_HEIGHT_CM, G4_PITCH_DEG, HEIGHTS, LISTED_CRICKET_GROUPS, DRAWS_PER_SEED,
-  COVERED_RISE_ON_HOLE_LINE, PINCH_SEEDS, RANDOM_DRAWS_PER_SEED, SOLID_EXPECTED, cricketKey, cricketCaseKey, drawnCricketKey, drawnFixture, flushOverReflexFixture, gridFixtures, nudgeFixtures, parseCricketKey,
-  randomCourtyardFixtures, regressionHeights, F2_COURTYARDS, UPPER_U_EDGE_CONTACT, courtyardJutFixtures, gapFixture, pitchEndFixtures, randomFixtures, randomSplitCourtyardFixtures, randomSplitCourtyards, randomUFixtures, rosterPitchCases,
-  seededFixture, sweepFixture, sweepFixtures, holdsAHalf, onePitch, unsplitTwin, type CourtName, type CricketKey, type SeededGroup, type SplitCourtName, type SplitCourtyard,
+  CAP_CHAIN_SEED, COURTYARD_EXPECTED, CRICKET_SWEEP_CASES, DRAWN_KINDS, HEIGHTS, LISTED_CRICKET_GROUPS, DRAWS_PER_SEED,
+  RANDOM_DRAWS_PER_SEED, SOLID_EXPECTED, cricketKey, cricketCaseKey, drawnCricketKey, drawnFixture, flushOverReflexFixture, gridFixtures, nudgeFixtures, parseCricketKey,
+  randomCourtyardFixtures, regressGroups, pitchEndFixtures, randomFixtures, randomSplitCourtyardFixtures, randomSplitCourtyards, randomUFixtures, rosterPitchCases, rosterPitchWant,
+  sweepFixture, sweepFixtures, holdsAHalf, onePitch, unsplitTwin, type CourtName, type CricketKey, type RegressGroup, type SeededGroup, type SplitCourtName, type SplitCourtyard,
 } from './robustness-fixtures.ts';
 import {canonicalOfShell, diffCanonical, isEmptyDiff} from '../src/wire/canonical.ts';
 import {
@@ -42,26 +42,29 @@ import {
 import {RISE_ORACLE_TOL_CM, riseOracle} from './rise-oracle.ts';
 import {cricketsOf, planStorey} from '../src/storey.ts';
 import {CausedPin, PinOutcome, causeOf, pinnedOutcome} from './pin-table.ts';
-import {rosterGenus} from './roster-genus.ts';
 import {FixtureRing, ring} from '../src/fixture.ts';
 import {ShellExpectation, invariantViolations, inverseRidgeViolations, roofUndersideLines} from './shell-invariants.ts';
 import {near} from './shell-queries.ts';
-import {shellFixture} from './test-builds.ts';
+import {found, shellFixture} from './test-builds.ts';
 
-/**
- * Every sweep, grid and random case is held to `SOLID_EXPECTED`. Fuzz46, whose 559 cm Hip passes through one mesh vertex
- * 2.47e-4 cm off its chord, is held by the loop checks like every other case, with no pin of its own.
- */
-const EXPECTED = SOLID_EXPECTED;
+// Every sweep, grid and random case is held to `SOLID_EXPECTED`. Fuzz46, whose 559 cm Hip passes through one mesh vertex
+// 2.47e-4 cm off its chord, is held by the loop checks like every other case, with no pin of its own.
 
 /** Journal decision 110, C4: the random seeds gated on every run (140 fixtures each, `RANDOM_DRAWS_PER_SEED`). */
 const SEEDS = [1, 2, 3, 4];
 
-/** The layout of a regression case: keyed by its name and storey height (`cricketKey`). */
-const regressLayout = (f: ShellFixture): Layout => layout(f, cricketKey('regress', f));
+/** The layouts of a regression group (`regressGroups`), those of its fixtures `keep` accepts: each keyed by its name and storey height (`cricketKey`). */
+const regressLayouts = (group: RegressGroup, keep: (f: ShellFixture) => boolean = () => true): Layout[] =>
+  regressGroups()[group].filter(c => keep(c.fixture)).map(c => layout(c.fixture, cricketKey('regress', c.fixture)));
+
+/** The layout of the one fixture of `group` that `keep` accepts. */
+const regressLayout = (group: RegressGroup, keep?: (f: ShellFixture) => boolean): Layout => found(regressLayouts(group, keep)[0], `a ${group} regression layout`);
+
+const atHeight = (h: number) => (f: ShellFixture): boolean => f.storeyHeight === h;
+const seededAt = (seed: number, index: number) => (f: ShellFixture): boolean => f.name === `Seed${seed}Fuzz${index}`;
 
 /** A cricket-free build that keeps every invariant but decision 76's and agrees with `CRICKET_SWEEP_CASES`: the build. */
-const holds = async (l: Layout, want: ShellExpectation = EXPECTED): Promise<ShellBuild> => {
+const holds = async (l: Layout, want: ShellExpectation = SOLID_EXPECTED): Promise<ShellBuild> => {
   const {b, listed} = await buildCricketFree(l);
   expect([...cricketFreeInvariants(b, want), ...listed]).toEqual([]);
   return b;
@@ -162,7 +165,7 @@ describe.each(COURTYARD_SEEDS.flatMap(s => HEIGHTS.map(h => [s, h] as const)))('
 
 describe.each(COURTYARD_SEEDS.flatMap(s => HEIGHTS.map(h => [s, h] as const)))('random U shapes (F50): seed %i at %i cm storeys', (seed, h) => {
   it.each(randomUFixtures(seed, DRAWS_PER_SEED, h).map(f => [f.name, layout(f, drawnCricketKey('ushape', seed, f))] as const))('%s keeps every invariant, or exactly its measured defect', async (name, l) => {
-    expect(await cricketFreeOutcome(l, EXPECTED)).toEqual(pinnedOutcome(U_DEFECTS, seededKey(seed, h, name)));
+    expect(await cricketFreeOutcome(l, SOLID_EXPECTED)).toEqual(pinnedOutcome(U_DEFECTS, seededKey(seed, h, name)));
   });
 });
 
@@ -170,7 +173,7 @@ describe.each(COURTYARD_SEEDS.flatMap(s => HEIGHTS.map(h => [s, h] as const)))('
 
 describe("journal decision 122's δ-nudges at 250 cm storeys: an apex or ridge a hair under, at or over the floor above", () => {
   it.each(nudgeFixtures().map(f => [f.name, layout(f, cricketKey('nudge', f))] as const))('%s keeps every invariant, or exactly its measured defect', async (name, l) => {
-    expect(await cricketFreeOutcome(l, EXPECTED)).toEqual(pinnedOutcome(NUDGE_DEFECTS, name));
+    expect(await cricketFreeOutcome(l, SOLID_EXPECTED)).toEqual(pinnedOutcome(NUDGE_DEFECTS, name));
   });
 });
 
@@ -181,7 +184,7 @@ describe.each(HEIGHTS)('C1: an upper wall flush over a lower reflex corner (jour
   it('FlushOverReflex: a cricket stands on the overhang foot, a roof against the wall above it, and the foot is one SoffitJunction (its pinch vertex is `vertices.test.ts`\'s)', async () => {
     // Built with crickets on, the default: the test reads the cricket the layout takes, so it is not a cricket-free sweep (decision 35).
     const b = await buildShellDetailed(flushOverReflexFixture(h));
-    expect(invariantViolations(b, EXPECTED)).toEqual([]);
+    expect(invariantViolations(b, SOLID_EXPECTED)).toEqual([]);
     const P: Vec3 = [300, 300, h], Q: Vec3 = [450, 300, h];
     // Before the crickets (covered-storey roofs decision 26) the foot was two coincident ShellEdges, a RingJunction and a SoffitJunction: the roof met the wall above in a level trough.
     const [c, ...rest] = cricketsOf(b.union.plans);
@@ -192,18 +195,18 @@ describe.each(HEIGHTS)('C1: an upper wall flush over a lower reflex corner (jour
   });
 
   // Decision 35: built crickets off, FlushOverReflex holds the trough its cricket covers, and its list entry is checked nowhere else.
-  const cricketFree = regressLayout(flushOverReflexFixture(h));
+  const cricketFree = regressLayout('flushOverReflex', atHeight(h));
   it('built crickets off, FlushOverReflex holds the trough CRICKET_SWEEP_CASES names', async () => {
     expect((await buildCricketFree(cricketFree)).listed).toEqual([]);
   });
 
-  it.each(PINCH_SEEDS.map(([s, k]) => [`Seed${s}Fuzz${k}`, regressLayout(seededFixture(s, k, h))] as const))('%s builds and keeps every invariant', async (_, l) => {
+  it.each(regressLayouts('pinch', atHeight(h)).map(l => [l.fixture.name, l] as const))('%s builds and keeps every invariant', async (_, l) => {
     await holds(l);
   });
 });
 
 describe.each(HEIGHTS)('C2: two caps sharing a long edge (journal decision 110) at %i cm storeys', h => {
-  const capChain = regressLayout(seededFixture(CAP_CHAIN_SEED[0], CAP_CHAIN_SEED[1], h));
+  const capChain = regressLayout('capChain', atHeight(h));
 
   it(`Seed${CAP_CHAIN_SEED[0]}Fuzz${CAP_CHAIN_SEED[1]} builds and keeps every invariant, its cap chain merged`, async () => {
     const b = await holds(capChain);
@@ -212,7 +215,7 @@ describe.each(HEIGHTS)('C2: two caps sharing a long edge (journal decision 110) 
 });
 
 describe.each(HEIGHTS)('C2 and F-D at %i cm storeys: the cap chain moves no vertex further than the bound', h => {
-  const capChain = regressLayout(seededFixture(CAP_CHAIN_SEED[0], CAP_CHAIN_SEED[1], h));
+  const capChain = regressLayout('capChain', atHeight(h));
 
   it(`Seed${CAP_CHAIN_SEED[0]}Fuzz${CAP_CHAIN_SEED[1]} moves no vertex further than SHELL_TOLERANCE_CM`, async () => {
     const b = await holds(capChain);
@@ -224,7 +227,7 @@ describe.each(HEIGHTS)('C2 and F-D at %i cm storeys: the cap chain moves no vert
 
 describe("the wire format's pitch ends (journal decision 143): the sweep's box from 5 to 20 and from 70 to 75 degrees", () => {
   it.each(pitchEndFixtures().map(f => [f.name, layout(f, cricketKey('pitchend', f))] as const))('%s keeps every invariant, or exactly its measured defect', async (name, l) => {
-    expect(await cricketFreeOutcome(l, EXPECTED)).toEqual(pinnedOutcome(PITCH_END_DEFECTS, name));
+    expect(await cricketFreeOutcome(l, SOLID_EXPECTED)).toEqual(pinnedOutcome(PITCH_END_DEFECTS, name));
   });
 });
 
@@ -236,44 +239,44 @@ describe("journal decision 122's fresh-seed reproducers, each cured", () => {
   // `sheetTris` 0 in all three at each height, and `merged` 0 in `Seed5Fuzz89`. Each is held clean by every invariant, and its test says
   // only that. `Seed5Fuzz46` (`sheetTris` 4 at each height) anchors G1's dropped and stitched sheet, and `Seed4Fuzz134` (`merged` 1, below)
   // the clustering.
-  it.each(regressionHeights(5, 46).map(h => [h, regressLayout(seededFixture(5, 46, h))] as const))('G1: Seed5Fuzz46 at %i cm, its unfused pillow dropped as a zero-volume sheet', async (_, l) => {
+  it.each(regressLayouts('seeded', seededAt(5, 46)).map(l => [l.fixture.storeyHeight, l] as const))('G1: Seed5Fuzz46 at %i cm, its unfused pillow dropped as a zero-volume sheet', async (_, l) => {
     expect((await holds(l)).union.clean.sheetTris).toBeGreaterThan(0);
   });
 
-  it.each([[12, 17], [8, 73]].flatMap(([s, k]) => regressionHeights(s, k).map(h => [s, k, h, regressLayout(seededFixture(s, k, h))] as const)))('Seed%iFuzz%i at %i cm builds and keeps every invariant', async (_s, _k, _h, l) => {
+  it.each([[12, 17], [8, 73]].flatMap(([s, k]) => regressLayouts('seeded', seededAt(s, k)).map(l => [s, k, l.fixture.storeyHeight, l] as const)))('Seed%iFuzz%i at %i cm builds and keeps every invariant', async (_s, _k, _h, l) => {
     await holds(l);
   });
 
-  it.each(regressionHeights(5, 89).map(h => [h, regressLayout(seededFixture(5, 89, h))] as const))('Seed5Fuzz89 at %i cm builds and keeps every invariant', async (_, l) => {
+  it.each(regressLayouts('seeded', seededAt(5, 89)).map(l => [l.fixture.storeyHeight, l] as const))('Seed5Fuzz89 at %i cm builds and keeps every invariant', async (_, l) => {
     await holds(l);
   });
 
-  const seed11Fuzz10 = regressLayout(seededFixture(11, 10, regressionHeights(11, 10)[0]));
+  const seed11Fuzz10 = regressLayout('seeded', seededAt(11, 10));
   it('G3: Seed11Fuzz10 at 300 cm, a Roof with a hole, builds and keeps every invariant', async () => {
     await holds(seed11Fuzz10);
   });
 
-  it.each([false, true].map(upper => [upper, regressLayout(sweepFixture(G4_PITCH_DEG, upper, G4_HEIGHT_CM))] as const))('G4: P61.866 at 263 cm (upper storey %s), a steep Roof rake, builds and keeps every invariant', async (_, l) => {
+  it.each(regressLayouts('g4').map(l => [l.fixture.name.endsWith('u'), l] as const))('G4: P61.866 at 263 cm (upper storey %s), a steep Roof rake, builds and keeps every invariant', async (_, l) => {
     await holds(l);
   });
 });
 
 describe("journal decision 135, F2: floor-standing holed hip solids' two cleanMesh refusals, cured", () => {
-  it.each(F2_COURTYARDS.map(f => [f.name, regressLayout(f)] as const))('%s keeps every invariant', async (_, l) => {
+  it.each(regressLayouts('f2').map(l => [l.fixture.name, l] as const))('%s keeps every invariant', async (_, l) => {
     expect(await courtyardOutcome(l)).toEqual([]);
   });
 });
 
 describe('near-touching islands (journal decision 150, F6)', () => {
   // Journal decision 163, N1: each pin is read by the fixture's own name.
-  const cases = GAP_KS.flatMap(k => (['Aligned', 'Offset'] as const).map(kind => gapFixture(kind, k))).map(f => [f.name, regressLayout(f)] as const);
+  const cases = regressLayouts('gap').map(l => [l.fixture.name, l] as const);
   it.each(cases)('%s keeps every invariant, or exactly its measured defect', async (name, l) => {
     expect(await cricketFreeOutcome(l, {genus: [0, 0], cheeks: 0})).toEqual(pinnedOutcome(GAP_DEFECTS, name));
   });
 });
 
 describe('a courtyard cut collinear with a jutting wall (journal decision 175, F55)', () => {
-  it.each(courtyardJutFixtures().map(f => [f.name, regressLayout(f)] as const))('%s keeps every invariant, or exactly its measured defect', async (name, l) => {
+  it.each(regressLayouts('jut').map(l => [l.fixture.name, l] as const))('%s keeps every invariant, or exactly its measured defect', async (name, l) => {
     expect(await courtyardOutcome(l)).toEqual(pinnedOutcome(COURTYARD_JUT_DEFECTS, name));
   });
 });
@@ -282,7 +285,7 @@ describe('journal decision 140, F5: storeys joined by edge contact', () => {
   // WP5's review: storey 1's U stands on storey 0 by its wings, and its band touches storey 0 only along storey 0's
   // north eave, y = 400 at z = 250. The band's Underside runs straight past the U's inner corners there, so a corner
   // lies inside a ShellEdge whose faces the corner's own triangle fans never reach.
-  const upperU = regressLayout(UPPER_U_EDGE_CONTACT);
+  const upperU = regressLayout('upperU');
   it('UpperUJoinedByEdgeContact keeps every invariant', async () => {
     await holds(upperU);
   });
@@ -318,7 +321,7 @@ if (COURT_FUZZ_SEEDS.length) {
       expect(await courtyardOutcome(l)).toEqual(pinnedOutcome(COURTYARD_DEFECTS, seededKey(seed, h, name)));
     });
     it.each(randomUFixtures(seed, DRAWS_PER_SEED, h).map(f => [f.name, beyondTheList(f)] as const))('U %s', async (name, l) => {
-      expect(await cricketFreeOutcome(l, EXPECTED)).toEqual(pinnedOutcome(U_DEFECTS, seededKey(seed, h, name)));
+      expect(await cricketFreeOutcome(l, SOLID_EXPECTED)).toEqual(pinnedOutcome(U_DEFECTS, seededKey(seed, h, name)));
     });
     it.each(randomSplitCourtyardFixtures(seed, DRAWS_PER_SEED, h).map(f => [f.name, beyondTheList(f)] as const))('split-band courtyard %s', async (name, l) => {
       expect(await courtyardOutcome(l)).toEqual(pinnedOutcome(SPLIT_COURTYARD_DEFECTS, seededKey(seed, h, name)));
@@ -352,7 +355,7 @@ describe('the widened pitch sweep (journal decisions 146 and 148, F3): every ros
   });
 
   it.each(cases.map(c => [c.name, c, layout(c.fixture, cricketKey('rosterpitch', c.fixture))] as const))('%s keeps every invariant, or exactly its measured defect', async (name, c, l) => {
-    expect(await cricketFreeOutcome(l, {genus: rosterGenus(c.roster), cheeks: 0}, roofUndersideLines)).toEqual(pinnedOutcome(ROSTER_PITCH_DEFECTS, name));
+    expect(await cricketFreeOutcome(l, rosterPitchWant(c), roofUndersideLines)).toEqual(pinnedOutcome(ROSTER_PITCH_DEFECTS, name));
   });
 });
 
@@ -537,13 +540,13 @@ describe('journal decisions 243 to 245: covered rises (WP-L2)', () => {
     expect(riseOracle(b.union).worst).toBeLessThanOrEqual(RISE_ORACLE_TOL_CM);
   });
 
-  it.each(COVERED_RISE_REPRODUCERS.map(([f, pin]) => [f.name, f, regressLayout(f), pin] as const))('%s: exactly its pin, of the class its seeded case carries', async (_, f, l, pin) => {
+  it.each(COVERED_RISE_REPRODUCERS.map(([f, pin]) => [f.name, f, regressLayout('coveredRise', x => x === f), pin] as const))('%s: exactly its pin, of the class its seeded case carries', async (_, f, l, pin) => {
     expect(await courtyardOutcome(l)).toEqual(pin.outcome);
     expect(causeOf(`s0h${f.storeyHeight}/${f.name}`, pin.outcome)).toBe(pin.cause);
   });
 
   // Holed roof decision 48: the tuck journal decision 272 labelled stood on the courtyard cut, which is gone.
-  it.each([COVERED_RISE_ON_HOLE_LINE, COVERED_RISE_CELL_CLASH].map(f => [f.name, regressLayout(f)] as const))('%s: clean, with no tuck, on the holed roof', async (_, l) => {
+  it.each(regressLayouts('coveredRise').map(l => [l.fixture.name, l] as const))('%s: clean, with no tuck, on the holed roof', async (_, l) => {
     const b = await holds(l, COURTYARD_EXPECTED);
     expect(b.shell.report.tucks).toBe(0);
   });

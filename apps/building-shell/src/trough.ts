@@ -13,6 +13,9 @@ import {cross3, dist3, dot3, lineDistance, sub3, unit3} from './vec3.ts';
 /** An edge is level where its ends' heights differ by no more than this. */
 export const LEVEL_TOL_CM = SHELL_TOLERANCE_CM;
 
+/** Whether `e` is level: its ends' heights differ by no more than `LEVEL_TOL_CM`. */
+export const isLevelEdge = (e: Pick<ShellEdge, 'a' | 'b'>): boolean => Math.abs(e.b[2] - e.a[2]) <= LEVEL_TOL_CM;
+
 /**
  * A face falls toward an edge where, moving from the edge into the face square to it, the face rises by more than this per cm: a
  * vertical face standing above the edge rises 1, a flat face 0. Well under the gentlest roof the app builds (5 degrees rises
@@ -39,7 +42,7 @@ export type TroughShell = Pick<BuildingShell, 'faces' | 'edges'>;
 const PARALLEL_SIN = 1e-6;
 
 /** How far a stub's ends may lie off a run's line, and its reach fall short of the run's, for the run to lie within it. */
-const STUB_SLACK_CM = SHELL_TOLERANCE_CM;
+export const STUB_SLACK_CM = SHELL_TOLERANCE_CM;
 
 /**
  * Whether `face` rises moving from a level edge along `along` into the face, square to the edge, by more than `FALL_TOL` per cm.
@@ -58,7 +61,7 @@ function fallsToward(face: ShellFace, along: Vec3, left: boolean): boolean {
  * rake at atan((rise + sink) / (half its length)), a hair from vertical, the face BSA.D429 forbids. The shortest trough of the cricket sweep is 0.0101 cm (the nudge cases).
  */
 function isTroughEdge(faces: readonly ShellFace[], e: ShellEdge): boolean {
-  if (Math.abs(e.b[2] - e.a[2]) > LEVEL_TOL_CM || dist3(e.a, e.b) <= LEVEL_TOL_CM) return false;
+  if (!isLevelEdge(e) || dist3(e.a, e.b) <= LEVEL_TOL_CM) return false;
   const along = unit3(sub3(e.b, e.a));
   return fallsToward(faces[e.faces[0]], along, true) && fallsToward(faces[e.faces[1]], along, false);
 }

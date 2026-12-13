@@ -6,12 +6,10 @@ import {SHELL_FIXTURES, ShellFixture} from '../src/fixture.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import type {Layout} from './cricket-free.ts';
 import {
-  COURTYARD_EXPECTED, CRICKET_SWEEP_CASES, CricketGroup, CricketKey, DRAWS_PER_SEED, SOLID_EXPECTED, SplitCourtyard,
-  drawnFixture, gridFixtures, holdsAHalf, nudgeFixtures, onePitch, parseCricketKey, parseSweepName, pitchEndFixtures, randomSplitCourtyards,
-  regressCase, rosterPitchCases, sweepFixtures, unsplitTwin,
+  CRICKET_SWEEP_CASES, CricketGroup, CricketKey, DRAWN_KINDS, DrawnGroup, SOLID_EXPECTED, SplitCourtyard,
+  drawnFixture, gridFixtures, holdsAHalf, nudgeFixtures, onePitch, parseCricketKey, parseSweepName, pitchEndFixtures,
+  regressCase, rosterPitchCases, rosterPitchWant, splitDrawOf, sweepFixtures, unsplitTwin,
 } from './robustness-fixtures.ts';
-import {parseSeededKey} from './residue-pins.ts';
-import {rosterGenus} from './roster-genus.ts';
 import {ShellExpectation, roofUndersideLines} from './shell-invariants.ts';
 
 /** One layout of the cricket sweep: its fixture, what it is held to, and its unsplit twin where the twin test applies to it (decision 69). */
@@ -50,38 +48,32 @@ function memoOf<T>(cache: Map<string, T>, key: string, make: () => T): T {
 const fixed = new Map<string, readonly ShellFixture[]>();
 const rosterCases = new Map<string, ReturnType<typeof rosterPitchCases>>();
 
-/** The split-band draws of a seed and height, with the lines their Rings were cut along, made once. */
-const splitDraws = new Map<string, readonly SplitCourtyard[]>();
-
-/** The split-band draw named `name` (`s<seed>h<height>/<name>`), or undefined where its seed and height draw none of that name. */
-function splitDrawOf(name: string): SplitCourtyard | undefined {
-  const {seed, height, name: fixture} = parseSeededKey(name);
-  return memoOf(splitDraws, `${seed}|${height}`, () => randomSplitCourtyards(seed, DRAWS_PER_SEED, height)).find(d => d.fixture.name === fixture);
-}
-
 /** Whether decision 69's twin test applies to a split draw: one pitch throughout, and no half held by the storey above. */
 const twinApplies = (d: SplitCourtyard): boolean => onePitch(d.fixture) && !holdsAHalf(d);
+
+/** A drawn layout of `group`, held to what its seeded generator is (`DRAWN_KINDS`). */
+const drawn = (group: DrawnGroup, name: string): Resolved => ({fixture: drawnFixture(group, name), want: DRAWN_KINDS[group].want, extra: none});
 
 /** Each group's resolution of a layout's name there. */
 const RESOLVERS: Readonly<Record<CricketGroup, (name: string) => Resolved>> = {
   sweep: name => {
-    const {height, fixture} = parseSweepName(name);
-    return solid(pick(memoOf(fixed, `sweep|${height}`, () => sweepFixtures(height)), fixture, `sweep|${name}`));
+    const sweep = parseSweepName(name);
+    return solid(pick(memoOf(fixed, `sweep|${sweep.height}`, () => sweepFixtures(sweep.height)), sweep.name, `sweep|${name}`));
   },
   grid: name => solid(pick(memoOf(fixed, 'grid', gridFixtures), name, `grid|${name}`)),
-  random: name => solid(drawnFixture('random', name)),
-  courtyard: name => ({fixture: drawnFixture('courtyard', name), want: COURTYARD_EXPECTED, extra: none}),
-  ushape: name => solid(drawnFixture('ushape', name)),
+  random: name => drawn('random', name),
+  courtyard: name => drawn('courtyard', name),
+  ushape: name => drawn('ushape', name),
   splitband: name => {
     const draw = splitDrawOf(name);
     if (!draw) throw new Error(`no layout splitband|${name}`);
-    return {fixture: draw.fixture, want: COURTYARD_EXPECTED, extra: none, twin: twinApplies(draw) ? unsplitTwin(draw) : undefined};
+    return {...drawn('splitband', name), twin: twinApplies(draw) ? unsplitTwin(draw) : undefined};
   },
   nudge: name => solid(pick(memoOf(fixed, 'nudge', nudgeFixtures), name, `nudge|${name}`)),
   pitchend: name => solid(pick(memoOf(fixed, 'pitchend', pitchEndFixtures), name, `pitchend|${name}`)),
   rosterpitch: name => {
     const c = pick(memoOf(rosterCases, 'all', () => rosterPitchCases(SHELL_FIXTURES)), name, `rosterpitch|${name}`);
-    return {fixture: c.fixture, want: {genus: rosterGenus(c.roster), cheeks: 0}, extra: roofUndersideLines};
+    return {fixture: c.fixture, want: rosterPitchWant(c), extra: roofUndersideLines};
   },
   regress: name => ({...regressCase(`regress|${name}`), extra: none}),
 };

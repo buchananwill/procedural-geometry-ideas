@@ -34,8 +34,8 @@ export interface Junction {
   back: JunctionBack;
 }
 
-/** What one side of a trough offers the ridge (decision 30): the top of a vertical face it meets, or the peak of a roof it climbs. Its `z` is above the owner's plate, its `at` in plan from the trough's line into the side. */
-export type CricketTarget = WalkTarget;
+/** What one side of a trough offers the ridge (decision 30): the top of a vertical face it meets, or the peak of a roof it climbs. Its `z` is above the owner's plate (a walk's is the world's), its `at` in plan from the trough's line into the side. */
+export interface CricketTarget extends Omit<WalkTarget, 'z'> { z: number }
 
 /** Where a cricket's ridge stands, and where it ends (decisions 29, 30 and 33). */
 export interface CricketRidge {
@@ -67,6 +67,12 @@ export const CRICKET_EMBED_CM = 0.5;
  */
 export const CRICKET_SINK_CM = 1;
 
+/**
+ * A face stands upright where its normal's z is under this (BSA.D429): a cricket builds no upright face, so a ridge whose rake would be one stands
+ * elsewhere (decision 29), and decision 78 reads a built face against the same bound.
+ */
+export const CRICKET_UPRIGHT = 1e-3;
+
 /** A value for each of a junction's two tips: `lo` at the tip of the smaller coordinate along the line, `hi` at the other. */
 export interface PerTip { lo: number; hi: number }
 
@@ -82,7 +88,7 @@ const movedLine = (line: LineId, d: number): LineId => ({...line, at: line.at + 
 /** A plan point as a world point at height `z`. */
 const worldPoint = (p: Pt, z: number): Vec3 => [p.x, p.y, z];
 
-/** A plane's offset rounded to a nanometre, and never a negative zero, so a rake that lies on a roof plane to round-off keys to that plane's id in `planeBook`, and its faces join the roof's. */
+/** A plane's offset rounded to 1e-9 cm, and never a negative zero, so a rake that lies on a roof plane to round-off keys to that plane's id in `planeBook`, and its faces join the roof's. */
 const keyed = (offset: number): number => Math.round(offset * 1e9) / 1e9 + 0;
 
 // ---- Reading the junctions off the cricket-free shell (decisions 26 and 33) ---------------------------------------------------------------
@@ -162,28 +168,45 @@ export function sideTarget(shell: TroughShell, j: Junction, plate: number, at: n
   return targetOf(walkOf(shell, j, plate, at, side), plate);
 }
 
-/**
- * The along-coordinate of the highest apex of a Gable face behind `j` that lies strictly inside its band: more than `SHELL_TOLERANCE_CM` from each
- * tip, so no rake is within a hair of vertical (BSA.D443); undefined where none does (decision 29).
- */
-function apexAlong(shell: TroughShell, j: Junction): number | undefined {
-  if (j.back.kind === 'roof') return undefined;
+/** The along-coordinates of the apexes of the Gable faces behind `j` that lie strictly inside its band, the highest first (decision 29). */
+function apexesAlong(shell: TroughShell, j: Junction): number[] {
+  if (j.back.kind === 'roof') return [];
   const {along} = axesOfLine(j.line.axis);
   const apexes = j.back.faces.map(id => shell.faces[id]).filter(f => f.tag.kind === 'Gable').map(f => highestOf(f.loops[0]));
-  const inside = apexes.filter(p => p[along] > j.lo + SHELL_TOLERANCE_CM && p[along] < j.hi - SHELL_TOLERANCE_CM);
-  return inside.length ? highestOf(inside)[along] : undefined;
+  return apexes.filter(p => p[along] > j.lo && p[along] < j.hi).sort((p, q) => q[2] - p[2]).map(p => p[along]);
+}
+
+/** A ridge over `at` along the line (decisions 29 and 30): its height `z` under the lower of its two targets, and the walks the targets were read from. */
+interface RidgeStand { at: number; z: number; back: CricketTarget; front: CricketTarget; backWalk: SurfaceWalk; frontWalk: SurfaceWalk }
+
+const standAt = (shell: TroughShell, j: Junction, plate: number, at: number): RidgeStand => {
+  const backWalk = walkOf(shell, j, plate, at, 'back'), frontWalk = walkOf(shell, j, plate, at, 'front');
+  const back = targetOf(backWalk, plate), front = targetOf(frontWalk, plate);
+  return {at, z: Math.min(back.z, front.z) - CRICKET_TOP_MARGIN_CM, back, front, backWalk, frontWalk};
+};
+
+/** Whether a rake of tangent `tan` is upright: its plane's normal stands under `CRICKET_UPRIGHT` from the horizontal. */
+const isUprightRake = (tan: number): boolean => 1 / Math.hypot(1, tan) < CRICKET_UPRIGHT;
+
+/**
+ * Decision 29: the stand over the highest apex of a Gable face behind `j` that lies inside its band, where neither rake that ridge gives is upright
+ * (BSA.D445); the stand over the band's middle where none does.
+ */
+function ridgeStand(shell: TroughShell, j: Junction, plate: number): RidgeStand {
+  for (const at of apexesAlong(shell, j)) {
+    const stand = standAt(shell, j, plate, at), {lo, hi} = rakeTans(j, stand.at, stand.z);
+    if (!isUprightRake(lo) && !isUprightRake(hi)) return stand;
+  }
+  return standAt(shell, j, plate, (j.lo + j.hi) / 2);
 }
 
 /**
- * Decisions 29, 30 and 33: the ridge of junction `j`: over the apex of a Gable face behind the trough where that apex lies inside the band, and
- * over the band's middle otherwise, `CRICKET_TOP_MARGIN_CM` under the lower of the two sides' targets, and ended in closed form. Undefined where
- * the lower target stands no higher than the margin over the trough, or where an end is found nowhere (decision 32).
+ * Decisions 29, 30 and 33: the ridge of junction `j`: over the apex of a Gable face behind the trough where that apex lies inside the band and gives no
+ * upright rake, and over the band's middle otherwise, `CRICKET_TOP_MARGIN_CM` under the lower of the two sides' targets, and ended in closed form.
+ * Undefined where the lower target stands no higher than the margin over the trough, or where an end is found nowhere (decision 32).
  */
 export function cricketRidge(shell: TroughShell, j: Junction, plate: number): CricketRidge | undefined {
-  const at = apexAlong(shell, j) ?? (j.lo + j.hi) / 2;
-  const backWalk = walkOf(shell, j, plate, at, 'back'), frontWalk = walkOf(shell, j, plate, at, 'front');
-  const back = targetOf(backWalk, plate), front = targetOf(frontWalk, plate);
-  const z = Math.min(back.z, front.z) - CRICKET_TOP_MARGIN_CM;
+  const {at, z, back, front, backWalk, frontWalk} = ridgeStand(shell, j, plate);
   if (!(z > j.z)) return undefined;
   // Each end into a roof is where that side's walk first stands the clearance over the ridge (decision 19).
   const clear = plate + z + SHELL_TOLERANCE_CM;
@@ -192,10 +215,10 @@ export function cricketRidge(shell: TroughShell, j: Junction, plate: number): Cr
   return backEnd === undefined || frontEnd === undefined ? undefined : {at, z, back, front, backEnd, frontEnd};
 }
 
-/** The tangent of the rake from each tip: z = trough height - `CRICKET_SINK_CM` + tan x distance from the tip, reaching the ridge at `ridge.at` (decision 29). */
-function rakeTans(j: Junction, ridge: CricketRidge): PerTip {
-  const rise = ridge.z - j.z + CRICKET_SINK_CM;
-  return {lo: rise / (ridge.at - j.lo), hi: rise / (j.hi - ridge.at)};
+/** The tangent of the rake from each tip: z = trough height - `CRICKET_SINK_CM` + tan x distance from the tip, reaching a ridge of height `z` over `at` along the line (decision 29). */
+function rakeTans(j: Junction, at: number, z: number): PerTip {
+  const rise = z - j.z + CRICKET_SINK_CM;
+  return {lo: rise / (at - j.lo), hi: rise / (j.hi - at)};
 }
 
 /** The cricket's section's height over line `s` along the junction, world: the lower of its two rakes. */
@@ -213,13 +236,13 @@ function checkLines(shell: TroughShell, j: Junction, at: number): number[] {
 /**
  * Decision 33's end check: whether the cricket's section stands out of the surface at an end in a roof, on any line of `checkLines`: at the front
  * end, and at the back end where the back side is a roof, the section's height there over the surface's, read by the same walk, followed past any peak.
- * The back end on a line is where the piece stops there: `backDepth` of the line, `ridge.backEnd` at most (the island's edge behind the line).
+ * The back end on a line is where the piece stops there: at its made wall, `ridge.backEnd` behind the line, or where the island ends sooner, `behind(s)`.
  */
-function standsOutAtAnEnd(shell: TroughShell, j: Junction, plate: number, ridge: CricketRidge, backDepth: (s: number) => number): boolean {
-  const tans = rakeTans(j, ridge);
+function standsOutAtAnEnd(shell: TroughShell, j: Junction, plate: number, ridge: CricketRidge, behind: (s: number) => number): boolean {
+  const tans = rakeTans(j, ridge.at, ridge.z);
   const out = (side: WalkSide, depth: (s: number) => number): boolean => checkLines(shell, j, ridge.at)
     .some(s => sectionAt(j, plate, tans, s) - surfaceHeightAt(shell, j.line, s, plate + j.z, side, depth(s)) > 0);
-  return out('front', () => ridge.frontEnd) || (ridge.back.kind === 'peak' && out('back', backDepth));
+  return out('front', () => ridge.frontEnd) || (ridge.back.kind === 'peak' && out('back', s => Math.min(ridge.backEnd, behind(s))));
 }
 
 // ---- The pieces (decisions 27, 32 and 33) -----------------------------------------------------------------------------------------------
@@ -269,11 +292,11 @@ function cricketOn(plan: StoreyPlan, j: Junction, shell: TroughShell): CricketPi
   const placed = cricketRidge(shell, j, plan.plate);
   if (!placed) return undefined;
   const island = islandOf(plan, j), comp = plan.building.comps[island];
-  const backDepth = (s: number): number => Math.min(placed.backEnd, islandBehind(comp, j, s));
-  const backEnd = placed.back.kind === 'face' ? placed.backEnd : backDepth(placed.at);
+  const behind = (s: number): number => islandBehind(comp, j, s);
+  const backEnd = placed.back.kind === 'face' ? placed.backEnd : Math.min(placed.backEnd, behind(placed.at));
   const ridge: CricketRidge = {...placed, backEnd};
-  if (standsOutAtAnEnd(shell, j, plan.plate, ridge, backDepth)) return undefined;
-  const tans = rakeTans(j, ridge), deg: PerTip = {lo: degOfTan(tans.lo), hi: degOfTan(tans.hi)};
+  if (standsOutAtAnEnd(shell, j, plan.plate, ridge, behind)) return undefined;
+  const tans = rakeTans(j, ridge.at, ridge.z), deg: PerTip = {lo: degOfTan(tans.lo), hi: degOfTan(tans.hi)};
   const wall = madeWall(movedLine(j.line, -backEnd), island, j, Math.max(deg.lo, deg.hi));
   const piece: Piece = {wall, bandLo: j.lo, bandHi: j.hi, farDist: backEnd + ridge.frontEnd, planes: rakesOf(plan, island, j, tans), label: labelOf(wall, j, Math.max(deg.lo, deg.hi))};
   return {junction: j, ridge, deg, piece};

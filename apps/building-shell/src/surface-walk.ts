@@ -79,8 +79,11 @@ function breaksOf(chords: readonly Chord[]): number[] {
 /** The chords over the middle of (a, b). */
 const covering = (chords: readonly Chord[], a: number, b: number): Chord[] => chords.filter(c => c.u1 <= (a + b) / 2 && c.u2 >= (a + b) / 2);
 
-/** The surface the walk stands on over a stretch: its chord, and whether the walk stays `on` the surface it stood on or steps `up` onto a higher one. */
-interface SurfaceOver { chord: Chord; step: 'on' | 'up' }
+/**
+ * The surface the walk stands on over a stretch (a, b): its chord, whether the walk stays `on` the surface it stood on or steps `up` onto a higher one,
+ * and where the walk stands on it: height `zStart` at `a`, and height `zEnd` at `end`, where the chord or the stretch ends first.
+ */
+interface SurfaceOver { chord: Chord; step: 'on' | 'up'; zStart: number; end: number; zEnd: number }
 
 /**
  * The surface the walk stands on over (a, b), having stood at height `prev` at `a`: the chord that continues from `prev` (within `JUMP_CM`),
@@ -89,12 +92,14 @@ interface SurfaceOver { chord: Chord; step: 'on' | 'up' }
 function surfaceOver(chords: readonly Chord[], a: number, b: number, prev: number): SurfaceOver | undefined {
   const here = covering(chords, a, b);
   const near = here.filter(c => Math.abs(valueAt(c, a) - prev) <= JUMP_CM).sort((p, q) => Math.abs(valueAt(p, a) - prev) - Math.abs(valueAt(q, a) - prev));
-  if (near.length) return {chord: near[0], step: 'on'};
   const above = here.filter(c => valueAt(c, a) > prev).sort((p, q) => valueAt(p, a) - valueAt(q, a));
-  return above.length ? {chord: above[0], step: 'up'} : undefined;
+  const chord = near[0] ?? above[0];
+  if (!chord) return undefined;
+  const end = Math.min(b, chord.u2);
+  return {chord, step: near.length ? 'on' : 'up', zStart: valueAt(chord, a), end, zEnd: valueAt(chord, end)};
 }
 
-/** One stretch (a, b) of a walk: the height `prev` it stood at on reaching `a`, the surface it then stands on, and where that surface ends on it and at what height. */
+/** One stretch (a, b) of a walk: the height `prev` it stood at on reaching `a`, and the surface it then stands on. */
 interface SurfaceStop { a: number; b: number; prev: number; over: SurfaceOver | undefined }
 
 /**
@@ -109,16 +114,16 @@ function* followSurface(chords: readonly Chord[], z0: number, limit = Infinity):
     const over = surfaceOver(chords, a, b, prev);
     yield {a, b, prev, over};
     if (!over) return;
-    prev = valueAt(over.chord, Math.min(b, over.chord.u2));
+    prev = over.zEnd;
   }
 }
 
 /** The lowest the surface stands over (0, `embed`] past a vertical face at the line whose top is `top` there, followed run by run. */
 function lowestBehind(chords: readonly Chord[], top: number, embed: number): number {
   let low = top;
-  for (const {a, b, over} of followSurface(chords, top, embed)) {
+  for (const {over} of followSurface(chords, top, embed)) {
     if (!over || over.step === 'up') break;
-    low = Math.min(low, valueAt(over.chord, a), valueAt(over.chord, Math.min(b, over.chord.u2)));
+    low = Math.min(low, over.zStart, over.zEnd);
   }
   return low;
 }
@@ -133,13 +138,12 @@ export function walkSurface(shell: TroughShell, line: LineId, s: number, z0: num
   const chords = chordsOn(shell, line, s, side), runs: Run[] = [];
   const done = (kind: SurfaceWalk['kind'], z: number, at: number): SurfaceWalk => ({kind, z, at, runs});
   let [z, at] = [z0, 0];
-  for (const {a, b, prev, over} of followSurface(chords, z0)) {
+  for (const {a, prev, over} of followSurface(chords, z0)) {
     if (!over) return done('peak', prev, a);
-    const end = Math.min(b, over.chord.u2), start = valueAt(over.chord, a), zEnd = valueAt(over.chord, end);
-    if (over.step === 'up') return a <= COORD_EPS ? done('face', lowestBehind(chords, start, embed), a) : done('peak', prev, a);
-    if ((zEnd - start) / (end - a) <= RISE_MIN) return done('peak', start, a);
-    runs.push({a, za: start, b: end, zb: zEnd});
-    [z, at] = [zEnd, a];
+    if (over.step === 'up') return a <= COORD_EPS ? done('face', lowestBehind(chords, over.zStart, embed), a) : done('peak', prev, a);
+    if ((over.zEnd - over.zStart) / (over.end - a) <= RISE_MIN) return done('peak', over.zStart, a);
+    runs.push({a, za: over.zStart, b: over.end, zb: over.zEnd});
+    [z, at] = [over.zEnd, over.end];
   }
   return done('peak', z, at);
 }
@@ -152,9 +156,9 @@ export function walkReach(walk: SurfaceWalk, h: number): number | undefined {
 
 /** The surface's height at distance `u` along the plane `along = s`, followed from the trough (height `z0`) past every peak; minus infinity where it falls away. */
 export function surfaceHeightAt(shell: TroughShell, line: LineId, s: number, z0: number, side: WalkSide, u: number): number {
-  for (const {a, b, over} of followSurface(chordsOn(shell, line, s, side), z0)) {
+  for (const {a, over} of followSurface(chordsOn(shell, line, s, side), z0)) {
     if (!over) return -Infinity;
-    if (u <= Math.min(b, over.chord.u2)) return valueAt(over.chord, Math.max(u, a));
+    if (u <= over.end) return valueAt(over.chord, Math.max(u, a));
   }
   return -Infinity;
 }

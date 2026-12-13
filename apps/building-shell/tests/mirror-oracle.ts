@@ -6,6 +6,7 @@ import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {RING_SIDES, RingSide, RingSides, ShellFixture} from '../src/fixture.ts';
 import type {BuildingShell} from '../src/shell.ts';
 import type {Vec3} from '../src/tags.ts';
+import {cmpPoint} from '../src/vec3.ts';
 
 /** The plan axis a mirror reflects: 0 mirrors in x, 1 in y (journal decision 278 reads both). */
 export type MirrorAxis = 0 | 1;
@@ -34,8 +35,7 @@ const fmt = (xs: number[]): string => `(${xs.map(x => Math.round(x * 1000) / 100
 
 /** Points as one flat list, sorted so the order of a polygon's or a segment's points does not matter. */
 function pointSet(ps: Vec3[]): number[] {
-  const sorted = [...ps].sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);
-  return sorted.flat();
+  return [...ps].sort(cmpPoint).flat();
 }
 
 /** Pairs every item of `a` with one of `b` of the same key whose numbers all lie within `tol`. */

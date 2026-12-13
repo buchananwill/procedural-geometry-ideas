@@ -2,12 +2,11 @@
 // from one face: a convex corner, a straight boundary, a reflex corner of a flat or a sloped face, a corner of a hole, a face that faces down, and a vertex that
 // lies inside an edge of a face's loop. A point sink is a level set of the shell from none of whose vertices any face runs downhill, with a Roof at it.
 import {describe, expect, it} from 'vitest';
-import type {ShellEdge} from '../src/edges.ts';
 import type {ShellFace} from '../src/faces.ts';
 import {pointSinks} from '../src/point-sinks.ts';
 import type {ShellKind, Vec3} from '../src/tags.ts';
 import type {ShellVertex} from '../src/vertices.ts';
-import {handFace} from './hand-shells.ts';
+import {handFace, levelEdge} from './hand-shells.ts';
 
 /** A face of `kind` over `loops`, the first its outer loop, whose plane is the plane through the first three points of that loop. */
 const faceOf = (id: number, kind: ShellKind, ...loops: Vec3[][]): ShellFace => ({...handFace(id, kind, ...loops[0]), loops});
@@ -22,9 +21,10 @@ function verticesOf(faces: readonly ShellFace[]): ShellVertex[] {
 
 /** The sinks of a shell of `faces`, its level edges the given pairs of its points, and `extra` vertex records beside the faces' own corners. */
 function sinksOf(faces: ShellFace[], edges: [Vec3, Vec3][] = [], extra: ShellVertex[] = []): Vec3[] {
-  const vertices = [...verticesOf(faces), ...extra.map((v, k) => ({...v, id: verticesOf(faces).length + k}))];
+  const corners = verticesOf(faces);
+  const vertices = [...corners, ...extra.map((v, k) => ({...v, id: corners.length + k}))];
   const at = (p: Vec3): number => vertices.findIndex(v => same(v.p, p));
-  const level = edges.map(([a, b], id): ShellEdge => ({id, kind: 'Valley', a, b, v: [at(a), at(b)], faces: [0, 0]}));
+  const level = edges.map(([a, b], id) => levelEdge(id, a, b, [at(a), at(b)]));
   return pointSinks({faces, edges: level, vertices});
 }
 
@@ -78,6 +78,12 @@ describe('decision 77: a straight boundary', () => {
     const inside = (p: Vec3): ShellVertex => ({id: 0, p, faces: [0]});
     expect(sinksOf([faceOf(0, 'Roof', FALLING)], [], [inside([5, 0, 5])])).toEqual([[0, 10, 0], [10, 10, 0]]);
     expect(sinksOf([faceOf(0, 'Roof', RISING)], [], [inside([5, 0, 0])])).toEqual([[0, 0, 0], [5, 0, 0], [10, 0, 0]]);
+  });
+
+  it.each([-0.005, 0.005])('a vertex %f cm off its edge\'s chord, which the mesh drops, is still on a straight boundary: falling away it drains, rising it does not, on either side', off => {
+    const inside = (p: Vec3): ShellVertex => ({id: 0, p, faces: [0]});
+    expect(sinksOf([faceOf(0, 'Roof', FALLING)], [], [inside([5, off, 5])])).toEqual([[0, 10, 0], [10, 10, 0]]);
+    expect(sinksOf([faceOf(0, 'Roof', RISING)], [], [inside([5, off, 0])])).toEqual([[0, 0, 0], [5, off, 0], [10, 0, 0]]);
   });
 });
 

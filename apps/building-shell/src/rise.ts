@@ -667,10 +667,7 @@ export interface LineAxes { along: 0 | 1; across: 0 | 1 }
 export const axesOfLine = (axis: LineId['axis']): LineAxes => (axis === 'y' ? {along: 0, across: 1} : {along: 1, across: 0});
 
 /** Which way `line` faces along its `across` axis: +1 toward larger coordinates, -1 toward smaller. */
-export const facingOfLine = (line: LineId): 1 | -1 => {
-  const n = inwardOf(line.n);
-  return (line.axis === 'y' ? n.y : n.x) > 0 ? 1 : -1;
-};
+export const facingOfLine = (line: LineId): 1 | -1 => (acrossLine(line, inwardOf(line.n)) > 0 ? 1 : -1);
 
 /** The storey walls standing on a line, facing its way. */
 function wallsOnLine(b: Building, line: LineId): Wall[] {
