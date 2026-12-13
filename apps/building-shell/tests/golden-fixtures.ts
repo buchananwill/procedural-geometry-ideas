@@ -14,10 +14,11 @@
 // C++-replayable, and so is read by `readInput` (decision 158, 2), and a fixture read from a document is read from one
 // `readInput` accepts (`fileGolden`). So spec 16's refusals have no golden: their oracle is the unit tests
 // (tests/wire-input.test.ts).
+import {z} from 'zod';
 import {errorMessage} from '../src/errors.ts';
 import {EXPORTED_FIXTURES, HOLED_FIXTURES, RING_SIDES, RISE_FIXTURES, RingSides, ShellFixture, fixtureByName, ring} from '../src/fixture.ts';
 import {
-  GOLDEN_SCHEMA, GenusPerComponent, GoldenEntry, GoldenManifest, GoldenManifestSchema, MANIFEST_FILE, ResidueClass, cppReplayabilityOf, goldenText,
+  GOLDEN_SCHEMA, GenusPerComponent, GoldenEntry, GoldenEntrySchema, GoldenManifest, GoldenManifestSchema, MANIFEST_FILE, ResidueClass, cppReplayabilityOf, goldenText,
   unionStages,
 } from '../src/golden.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
@@ -424,9 +425,68 @@ export function goldenFilesOf(built: readonly GoldenBuilt[]): Map<string, string
   return files;
 }
 
-/** Every golden file by name, with its text: what the writer writes and the drift test compares byte for byte. */
-export async function goldenFiles(): Promise<Map<string, string>> {
-  const built: GoldenBuilt[] = [];
-  for (const g of GOLDEN_FIXTURES) built.push(await goldenBuilt(g));
-  return goldenFilesOf(built);
+/** A golden the writer refuses: its fixture, and the error that refuses it. */
+export interface GoldenRefusal { fixture: string; error: string }
+
+/** What the writer writes and the drift test compares byte for byte: every golden file by name with its text, and the goldens refused. */
+export interface GoldenExport { files: Map<string, string>; refusals: GoldenRefusal[] }
+
+/**
+ * The cricket-residuals note's class (`ISSUE-building-shell-cricket-residuals.md`) of each golden the writer refuses, which stays red under
+ * that note and is never enrolled by a pin (BSA.D266, BSA.D450).
+ */
+export const REFUSED_GOLDEN_CLASSES: Readonly<Record<string, string>> = {
+  GapAligned1: 'class 3, a cricket across two islands',
+  Seed4Fuzz134h250: "class 4, decision 33's end check at the front end",
+  Seed4Fuzz134h300: "class 4, decision 33's end check at the front end",
+};
+
+/** The files a fixture writes, by name: its shell, its union stages and its input. */
+const filesOfFixture = (fixture: string): string[] => [`${fixture}.json`, `${fixture}.union.json`, `${fixture}.input.json`];
+
+/** A committed manifest as an earlier export wrote it, which may predate `report.pointSinks`: its entries as records, which keep their keys in the order written. */
+const CommittedManifestSchema = z.object({fixtures: z.array(z.record(z.string(), z.unknown()))});
+
+/** A committed entry's report as a record. */
+const CommittedReportSchema = z.record(z.string(), z.unknown());
+
+/** Whether `x` is a manifest entry, the value itself kept: a parse would write its keys in the schema's order, and a kept entry stands as committed. */
+const isGoldenEntry = (x: unknown): x is GoldenEntry => GoldenEntrySchema.safeParse(x).success;
+
+/**
+ * A refused golden as the committed set holds it (BSA.D450): its committed files, and its committed manifest entry with one addition, `report.pointSinks: []`
+ * where an earlier export wrote none, since the manifest's schema requires the field (BSA.D444) and every golden measures no sink. Undefined where the
+ * committed set holds no entry of the fixture, which has nothing to keep.
+ */
+function keptGolden(fixture: string, committed: (name: string) => string | undefined, manifestText: string | undefined): GoldenBuilt | undefined {
+  const entry = manifestText === undefined ? undefined : CommittedManifestSchema.parse(JSON.parse(manifestText)).fixtures.find(e => e.fixture === fixture);
+  if (!entry) return undefined;
+  const report = CommittedReportSchema.safeParse(entry.report);
+  const kept = report.success && !('pointSinks' in report.data) ? {...entry, report: {...report.data, pointSinks: []}} : entry;
+  const files = new Map<string, string>();
+  for (const name of filesOfFixture(fixture)) {
+    const text = committed(name);
+    if (text !== undefined) files.set(name, text);
+  }
+  if (!isGoldenEntry(kept)) throw new Error(`${fixture}: its committed manifest entry is no manifest entry`);
+  return {files, entry: kept};
+}
+
+/**
+ * Every golden file by name, with its text, and each golden refused: a refused golden keeps its committed files and manifest entry (`keptGolden`) so
+ * the set loses nothing it already holds, and every other golden is written as built. `committed` reads one committed file's text, or undefined.
+ */
+export async function goldenExport(committed: (name: string) => string | undefined): Promise<GoldenExport> {
+  const manifestText = committed(MANIFEST_FILE);
+  const built: GoldenBuilt[] = [], refusals: GoldenRefusal[] = [];
+  for (const g of GOLDEN_FIXTURES) {
+    try {
+      built.push(await goldenBuilt(g));
+    } catch (e) {
+      refusals.push({fixture: g.fixture.name, error: errorMessage(e)});
+      const kept = keptGolden(g.fixture.name, committed, manifestText);
+      if (kept) built.push(kept);
+    }
+  }
+  return {files: goldenFilesOf(built), refusals};
 }

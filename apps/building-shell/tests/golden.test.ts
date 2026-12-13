@@ -22,7 +22,7 @@ import type {BuildingShellInputV1, WireRun, WireVec2} from '../src/wire/input-ty
 import {planStorey, roofForms} from '../src/storey.ts';
 import {
   GOLDEN_FIXTURES, MODEL_ORDER_CONFLICTS, MODEL_ORDER_ORACLES, RESIDUE_CLASSES, RING_DROP_ORACLES, RULE_ORACLES, UNMOVED_BY_FILE_ORDER, fileReversedName,
-  GoldenBuilt, goldenBuilt, goldenFilesOf, goldenInput,
+  goldenExport, goldenInput,
 } from './golden-fixtures.ts';
 import {ORDER_FLAG, multiRunDocument} from './wire-round-trip-cases.ts';
 import type {RunTuple} from './wire-round-trip-cases.ts';
@@ -48,20 +48,14 @@ const isReplayableEntry = (e: GoldenEntry): e is ReplayableEntry => e.cppReplaya
 describe('the golden set (journal decisions 129 and 131): a fresh export is the committed bytes', () => {
   // The export is built in this block only, so no other test of the file waits on it. Its `beforeAll` builds every golden fixture, an aggregate over many
   // builds, so it keeps its own timeout past Vitest's 5 s (BSA.D440). A fixture it refuses (`goldenBuilt` throws) is one
-  // red test of its own, and every other fixture is still compared.
+  // red test of its own, keeps its committed files and entry in the export (`goldenExport`, BSA.D450), and every other fixture is still compared.
   describe('a fresh export', () => {
     const refusals = new Map<string, string>();
     let fresh = new Map<string, string>();
     beforeAll(async () => {
-      const built: GoldenBuilt[] = [];
-      for (const g of GOLDEN_FIXTURES) {
-        try {
-          built.push(await goldenBuilt(g));
-        } catch (e) {
-          refusals.set(g.fixture.name, errorMessage(e));
-        }
-      }
-      fresh = goldenFilesOf(built);
+      const exported = await goldenExport(name => (COMMITTED.includes(name) ? committed(name) : undefined));
+      for (const {fixture, error} of exported.refusals) refusals.set(fixture, error);
+      fresh = exported.files;
     }, 300_000);
 
     it.each(GOLDEN_FIXTURES.map(g => g.fixture.name))('%s: is written, and refused by nothing', name => {

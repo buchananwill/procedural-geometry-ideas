@@ -31,6 +31,10 @@ This note holds the red tests that remain, each asserting the correct result and
 | 10. A pre-cricket defect, a roof meeting the floor above | cricket sweep `rosterpitch`: `BridgeOverBlock@40` to `@51`, `@45/7r`, `@45/22.5r`, `@45/30r`, `@45/30s`, `@45/60r`, `@45/75r`, `@60/30s`, `@60/45s`, `@75/7r`, `@75/22.5r`, `@75/30r`, `@75/30s`, `@75/45s` | `genus per component` 2 (or 0) against 1, and four (or two) Roof-Underside SoffitJunction edges: the block's roof meets the floor of the bridge above it. Present with crickets off too (BSA.F146: all 29 `BridgeOverBlock` robustness reds); the legacy signature pins of the family are stale and not re-pinned |
 | 11. A pre-cricket defect, the Cheek class | cricket sweep `splitband`: `s1h250/SplitCourt1`, `s1h300/SplitCourt1`, `s2h250/SplitCourt11`, `s2h300/SplitCourt11`, `s2h250/SplitCourt29`, `s2h300/SplitCourt29` | `cheeks 1, expected 0`: algorithm B's Cheek class (`SPLIT_COURTYARD_DEFECTS`), the same cheek with crickets off |
 
+The golden set holds three of these (BSA.D450). `GapAligned1` (class 3) and `Seed4Fuzz134h250` and `Seed4Fuzz134h300` (class 4) are clean goldens whose crickets-on build keeps a trough, so
+`goldenBuilt` refuses them and each stays one red test of `golden.test.ts` ("is written, and refused by nothing"), enrolled by no pin. `pnpm golden` writes every other golden, leaves these three's
+committed files and manifest entries as they stand, and exits non-zero naming each (`REFUSED_GOLDEN_CLASSES`). They turn green when their troughs take a cricket.
+
 ## What the placement measures
 
 Over the 1,735 layouts of the cricket sweep (`Saved/session-9/rebuild/sweep-measure.jsonl`; BSA.F144's figures are over its own 5,376 builds):
