@@ -156,7 +156,8 @@ describe('catalogueGroups', () => {
   });
 
   it('counts what can be chosen', () => {
-    expect(choosableCount(groups)).toBe(values(groups).length - 7);
+    // 8 are listed disabled: the 7 left-out research cases, and the defect case GapAligned1, which the facts regeneration left with no pin or facts entry (BSA.D448).
+    expect(choosableCount(groups)).toBe(values(groups).length - 8);
   });
 });
 

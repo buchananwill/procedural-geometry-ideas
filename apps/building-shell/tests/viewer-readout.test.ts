@@ -52,7 +52,9 @@ describe('readout text, whole lines', () => {
   it('a Roof face names its plane, a floor face says it has no source wall', () => {
     const roofs = b.shell.faces.filter(x => x.tag.kind === 'Roof' && x.tag.storey === 0).map(roof => sourceLabel(b, roof.tag));
     expect(roofs.every(label => /^plane \d+ \(.+\)$/.test(label))).toBe(true);
+    // The two `cricket rake` planes are the cricket the build now places on this fixture's trough (BSA.D447).
     expect([...new Set(roofs.map(label => label.replace(/^plane \d+ \((.+)\)$/, '$1')))].sort()).toEqual([
+      'cricket rake from 235.28857421875 on y = 164.71142578125', 'cricket rake from 364.71142578125 on y = 164.71142578125',
       'rake from 200 on y=0 x[0,600]', 'rake from 400 on y=0 x[0,600]', 'x=0 y[0,600]', 'x=600 y[0,600]', 'y=0 x[0,600]', 'y=600 x[0,600]',
     ]);
     const ground = found(b.shell.faces.find(x => x.tag.kind === 'Ground'), 'Ground face');

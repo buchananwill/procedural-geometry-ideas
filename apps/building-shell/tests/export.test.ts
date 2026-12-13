@@ -32,8 +32,9 @@ describe('the export (decision 33)', () => {
         if (!want) throw new Error(`no shell built for ${f.name}`);
         expect(back).toEqual(want);
         expect(Object.keys(want).sort()).toEqual(['edges', 'faces', 'fixture', 'report', 'vertices']);
+        // `pointSinks` is the report field BSA.D444 made required.
         expect(Object.keys(want.report).sort()).toEqual(
-          ['cheeks', 'conflicts', 'droppedRings', 'newConventions', 'newEdgeKinds', 'stranded', 'survivingInternal', 'swallowed', 'tucks', 'unclassifiedEdges']);
+          ['cheeks', 'conflicts', 'droppedRings', 'newConventions', 'newEdgeKinds', 'pointSinks', 'stranded', 'survivingInternal', 'swallowed', 'tucks', 'unclassifiedEdges']);
       }
     } finally {
       await rm(dir, {recursive: true, force: true});
