@@ -95,6 +95,16 @@ softened number.
 
 Each fixture file states its own case, and the pins live beside the sweeps that measure them.
 
+### The holed fixtures as JSON
+
+[`data/holed-fixtures.json`](./data/holed-fixtures.json) holds the 21 fixtures of `HOLED_TEST_POLYGONS` as plain data,
+for a consumer that cannot import TypeScript. It is keyed by each fixture's export name, in roster order, and each entry
+carries `name`, `outline`, `weights` only where the fixture states them, and `holes` (each with `vertices` and, where
+stated, `weights`). A `support` section carries `HOLED_F1_HOLE` and `HOLED_H_THETA`. The file is not part of the published
+package (`files` lists `dist` only). Regenerate it after changing a holed fixture with
+`HOLED_FIXTURES_WRITE=1 pnpm --filter @proc-geo/core test --testPathPatterns=holed-fixtures-export`; without the
+variable the same test fails if the file has drifted.
+
 ### Exported but in neither roster
 
 Study cases, exported individually for focused tests. All of them solve cleanly today; they stay out of the rosters

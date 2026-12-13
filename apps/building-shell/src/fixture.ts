@@ -19,7 +19,7 @@ export type RingSide = typeof RING_SIDES[number];
 
 /**
  * Gable rise decision 11 (journal decision 204): the named policies that limit a rise besides its rakes. `ridgeSlope`
- * is the only one built. The field is in memory only: `input@1` carries no limit (decision 11). The one tuple the
+ * is the only one built. The field is in memory only: `input@2` carries no limit (decision 11). The one tuple the
  * union, `rise.ts`'s policy table and the editor's saved-draft schema derive from (journal decision 209, B1).
  */
 export const RISE_LIMITS = ['ridgeSlope'] as const;
@@ -45,7 +45,7 @@ export type RiseFacing = typeof RISE_FACINGS[number];
  * pitch, then the Ring's default. Per-stretch gable settings decision 1: a gable run carries four settings, each read
  * only on a gable run and each defaulting to the roof built without it (decision 2): `maxHeight` (gable rise decision 12, cm above
  * the plate, above 0, none by default), `limit` (decision 11, `ridgeSlope`), `facing` (`centreLine`) and `apart`
- * (stands apart from a gable stretch beside it, false). `input@1` carries every one but `limit` (decision 13).
+ * (stands apart from a gable stretch beside it, false). `input@2` carries every one but `limit` (decision 13).
  */
 export interface SideRun { from: number; to: number; form: RingForm; deg?: number; maxHeight?: number; limit?: RiseLimit; facing?: RiseFacing; apart?: boolean }
 

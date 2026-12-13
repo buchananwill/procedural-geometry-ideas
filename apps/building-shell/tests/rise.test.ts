@@ -16,7 +16,7 @@ import {ShellBuild, buildShellDetailed, buildShellFromUnion} from '../src/shell.
 import {StoreyPlan, buildingOf, planChecked, planStorey, storeyForms} from '../src/storey.ts';
 import {unionPlans} from '../src/union.ts';
 import {WIRE_FORMS, readInput, writeInput} from '../src/wire/input-adapter.ts';
-import type {BuildingShellInputV1} from '../src/wire/input-types.ts';
+import type {BuildingShellInputV2} from '../src/wire/input-types.ts';
 import {RISE_ORACLE_TOL_CM, intervalTop, riseBreakthrough, riseOracle} from './rise-oracle.ts';
 import {componentGenera, invariantViolations} from './shell-invariants.ts';
 import {memoBuilds, shellFixture} from './test-builds.ts';
@@ -357,7 +357,7 @@ describe('decision 21 and journal decision 204: the gates', () => {
   // Decision 16: a fixture with no authored runs writes what it always has, one run per side its whole length.
   // Mutation: the run-less branch writes the side's form as its request even where the fixture lists no side.
   it('decision 16: every run-less fixture writes one run per side, Auto where it lists none, byte for byte', () => {
-    const oneRun = (f: ShellFixture): BuildingShellInputV1 => {
+    const oneRun = (f: ShellFixture): BuildingShellInputV2 => {
       const doc = writeInput(f);
       f.rings.forEach((r, i) => RING_SIDES.forEach((side, j) => {
         const s = r.sides?.[side], l = ringSideLines(r.rect)[side];
@@ -566,7 +566,7 @@ describe('journal decision 222: algorithm B\'s verdict is the line extent\'s, no
 // ---- Decisions 12, 14 and 17, and the limit's refusal -------------------------------------------------------------
 
 describe('decisions 12, 14 and 17', () => {
-  // Per-stretch gable settings decision 12: a maxHeight is above 0, since input@1 writes none as 0, so a cap at the plate
+  // Per-stretch gable settings decision 12: a maxHeight is above 0, since input@2 writes none as 0, so a cap at the plate
   // is one within SHELL_TOLERANCE_CM of it; a maxHeight of 0 is refused, in memory as on the wire.
   it('decision 12: a rise whose lowest cap is at or below its plate builds no piece', () => {
     const f = shellFixture('CappedAtPlate', [ring([0, 0, 1000, 500], 0, 1, 45, {S: {form: 'hip', runs: [{from: 400, to: 600, form: 'gable', deg: 60, maxHeight: 0.005}]}})]);
@@ -842,7 +842,7 @@ describe('the wire carries runs (decisions 1, 15 and 16)', () => {
   // Per-stretch gable settings decision 13: `limit` alone is in memory only; `maxHeight` is on the wire (decision 12).
   const inMemory = (f: ShellFixture): boolean => f.rings.some(r => RING_SIDES.some(s => r.sides?.[s]?.runs?.some(x => x.limit !== undefined)));
 
-  it.each(RISE_FIXTURES.filter(f => !inMemory(f)).map(f => [f.name] as const))('%s: reads back through input@1 to the same shell', async name => {
+  it.each(RISE_FIXTURES.filter(f => !inMemory(f)).map(f => [f.name] as const))('%s: reads back through input@2 to the same shell', async name => {
     expect(signature(await buildShellDetailed(read(rise(name))))).toBe(signature(await build(rise(name))));
   });
 
@@ -866,9 +866,9 @@ describe('the wire carries runs (decisions 1, 15 and 16)', () => {
   });
 
   // Per-stretch gable settings decisions 12 and 14 (amending gable rise decision 11's note): `maxHeight` is on the wire,
-  // so it survives input@1 and the shell read back is the capped rise's. Mutation: writeInput drops it; then it reads
+  // so it survives input@2 and the shell read back is the capped rise's. Mutation: writeInput drops it; then it reads
   // back uncapped, as before this package.
-  it("FlatTopRise: its maxHeight survives input@1, so the shell read back is the capped rise's", async () => {
+  it("FlatTopRise: its maxHeight survives input@2, so the shell read back is the capped rise's", async () => {
     const back = read(rise('FlatTopRise'));
     expect(back.rings[0].sides?.S?.runs).toEqual([{from: 300, to: 700, form: 'gable', deg: 60, maxHeight: 200}]);
     expect(signature(await buildShellDetailed(back))).toBe(signature(await build(rise('FlatTopRise'))));

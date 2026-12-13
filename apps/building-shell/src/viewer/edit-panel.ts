@@ -173,7 +173,7 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
   startLoad.accept = '.json,application/json';
   startLoad.hidden = true;
   startLoad.id = 'edit-start-file';
-  const startLoadButton = button('Load JSON...', 'Start a draft from an input@1 file', () => startLoad.click(), 'edit-start-load');
+  const startLoadButton = button('Load JSON...', 'Start a draft from an input@2 file', () => startLoad.click(), 'edit-start-load');
   start.append(editButton, ' ', blankButton, ' ', startLoadButton, startLoad);
 
   // ---- Draft ----------------------------------------------------------------------------------------------------------
@@ -238,13 +238,13 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
   const undoButton = button('Undo', 'Undo the last change', () => act({kind: 'undo'}), 'edit-undo');
   const redoButton = button('Redo', 'Redo', () => act({kind: 'redo'}), 'edit-redo');
   const resetButton = button('Reset', 'Back to the fixture this draft started from', () => act({kind: 'reset'}), 'edit-reset');
-  const downloadButton = button('Download JSON', 'Save the draft as an input@1 file', () => handlers.onDownload(), 'edit-download');
+  const downloadButton = button('Download JSON', 'Save the draft as an input@2 file', () => handlers.onDownload(), 'edit-download');
   const loadInput = el('input');
   loadInput.type = 'file';
   loadInput.accept = '.json,application/json';
   loadInput.hidden = true;
   loadInput.id = 'edit-file';
-  const loadButton = button('Load JSON...', 'Replace the draft with an input@1 file (undoable)', () => loadInput.click(), 'edit-load');
+  const loadButton = button('Load JSON...', 'Replace the draft with an input@2 file (undoable)', () => loadInput.click(), 'edit-load');
   const linkButton = button('Copy link', 'Copy a link that carries the draft', () => handlers.onCopyLink(), 'edit-link');
   actions.append(undoButton, ' ', redoButton, ' ', resetButton, ' ', downloadButton, ' ', loadButton, loadInput, ' ', linkButton);
 
@@ -522,7 +522,7 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
         redoButton.disabled = !canRedo(d);
         downloadButton.disabled = !d.validation.ok;
         linkButton.disabled = !d.validation.ok;
-        downloadButton.title = d.validation.ok ? 'Save the draft as an input@1 file' : 'The wire refuses this draft, so it cannot be saved as input@1';
+        downloadButton.title = d.validation.ok ? 'Save the draft as an input@2 file' : 'The wire refuses this draft, so it cannot be saved as input@2';
       }
       lastDraft = d;
       patchMessages(next);

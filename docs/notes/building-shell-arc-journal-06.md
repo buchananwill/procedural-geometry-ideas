@@ -9,8 +9,10 @@ record_of: ["./building-shell-gable-rise-proposal.md", "./building-shell-viewer-
 
 # Building shell arc: session 6 journal
 
-**This is the head of the thread**, continuing [session 5](./building-shell-arc-journal-05.md). Decisions continue at
-349 and findings at F116, cited project-wide as BSA.D349 and BSA.F116.
+**Superseded as head by [session 7](./building-shell-arc-journal-07.md),** closed at a new conversation, opened on the
+C++ port's request for the gable-rise inputs on 2026-11-20 with decision 373 and finding F122. Continues [session
+5](./building-shell-arc-journal-05.md). Decisions continue at 349 and findings at F116, cited project-wide as BSA.D349
+and BSA.F116.
 
 ## Reading order for a fresh context
 
@@ -94,31 +96,29 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 
 ## 4. Next work
 
-**As at 2026-11-16, `ae63ed7`: the build of BSA.D348 is verified, reviewed and revised (BSA.D354), and the
-entropy-reducing pass is complete (BSA.D366). Branch `feature/skeleton-holes`, nothing pushed or merged. Session 6's
-journal entries from BSA.D355 on are uncommitted.**
+**As at 2026-11-16: the arc's work is on `main` at `6e3ee95`, a `--no-ff` merge of `feature/skeleton-holes` at `1c50a36`
+(BSA.D369). Nothing is pushed by session 6: local `main` is ahead of `origin/main` by the whole merge, and the feature
+branch is ahead of `origin/feature/skeleton-holes` (at `0ddb56b`) by all of sessions 5 and 6. The journal entries after
+`1c50a36` are committed on the feature branch only.**
 
-**The arc's close-out, what is left, in order:**
-1. **An independent verification of `ae63ed7`,** which no verifier has run: the suites of core, building-shell and
-   dashboard against the figures below; the sweep against `apps/building-shell/experiments/entropy-pass/baseline/`; and
-   the mutation gates of the flat-ring spec's decision 55 run again on the restructured code. Recommended by the lead
-   before the merge; not dispatched.
-2. **Small things the pass left:** node 5's decision 22 narrowed to layers not resolved whole; `HOLED_REFUSAL_ISSUES`
-   re-pointed from the resolved three-front note, which needs a ruling on where decision 21's three-run refusals are
-   recorded; core's README moved off the deprecated entries.
-3. **The merge to `main`, with the user.** The branch this one was cut from,
-   `feature/building-shell-covered-storeys-and-sections`, is not on `main` either.
-4. **A handoff document for the C++ port:** the delta in rules since the port's last sync, each tied to its decision and
-   tests; a full file map of the solver as the pass left it, by function name and never by line; the ten kinds of
-   `SkeletonInputRefusal` and building-shell's `IslandRefusal` as the port's status types; the ownership of `LayerLinks`
-   and the step scope (BSA.D360); the nine red-by-design tests as known defects; the refusals that remain by name; the
-   parity risk of the position-based tie-break (BSA.D347).
-5. **After the merge, its own unit:** the flat rule on single-loop steps, in its shallow form (BSA.D349).
+**What is left of the arc's close-out:**
+1. **A handoff document for the C++ port:** the delta in rules since the port's last sync, each tied to its decision and
+   tests; a full file map of the solver as the entropy pass left it, by function name and never by line (the old
+   `cpp-port-handoff.md` never listed the holed modules); the ten kinds of `SkeletonInputRefusal` and building-shell's
+   `IslandRefusal` as the port's status types; the ownership of `LayerLinks` and the step scope (BSA.D360); the nine
+   red-by-design tests as known defects; the refusals that remain by name, with the three-run vertex event's issue note
+   (BSA.D368); the parity risk of the position-based tie-break (BSA.D347).
+2. **Pushing,** when the user says.
 
-**Figures to verify against, the implementers' own on `aa82032`:** core 6,714 passed, 8 failed, 10 skipped;
-building-shell 9,886 passed, 1 failed; dashboard 609; typecheck clean on core, test-fixtures and building-shell, the
-dashboard's 4 known errors in `DolProductionComposer.tsx`. The nine red tests: five in `weighted-time-order.test.ts`,
-three in `straight-bisector.test.ts`, `uniform-1-129` in `holed-grid-fuzz.test.ts`, each with an open issue note.
+**After the close-out, its own unit:** the flat rule on single-loop steps, in its shallow form, on a branch cut from
+`main` (BSA.D349).
+
+**Figures on the merged tree's code, verified independently on `07c9f41` (BSA.F122):** core 6,714 passed, 8 failed, 10
+skipped; building-shell 9,886 passed, 1 failed; dashboard 609; typecheck clean on core, test-fixtures and
+building-shell, the dashboard's 4 known errors in `DolProductionComposer.tsx`. The nine red tests: five in
+`weighted-time-order.test.ts`, three in `straight-bisector.test.ts`, `uniform-1-129` in `holed-grid-fuzz.test.ts`, each
+with an open issue note. Since that run the code changed by one string and one comment in
+`apps/building-shell/src/fixture.ts`.
 
 **Left for the user, none decided by the lead:**
 - Converting the legacy pins of `KNOWN_DEFECT_POLYGONS` and core's remaining "still alive" tests (BSA.D337).
@@ -128,6 +128,8 @@ three in `straight-bisector.test.ts`, `uniform-1-129` in `holed-grid-fuzz.test.t
 - The seven items BSA.D356 did not order, chief among them the unechoed step refusal, the selector DSL off the shell
   path, and the dashboard off the legacy entries.
 - Whether the ten refusal kinds of BSA.D363 keep their names before the port takes them as an enum.
+- The viewer's six imports from `tests/` (BSA.F122), and `HOLED_REFUSAL_ISSUES['multi-ring-step-refused']`, which points
+  at a resolved note and is used by no entry (BSA.D368).
 - Session 4's list, items 4 to 9, and session 3's carried items, untouched.
 
 ## 5. Open items
@@ -233,6 +235,9 @@ session 3's own.
    `D:\Coding\building-shell-scratch\experiments`** (moved unchanged by the user's ruling, PBA.D16, 2026-12-06). Read
    every `experiments/<name>/` citation in journals 05 and 06, and the code of record in
    `skeleton-flat-ring-and-third-front-decisions.md`, there.
+2. **The handoff was sent to the Piste Perfect session pisteperfect-5-7-aa on 2026-11-19, to read at 62f9121.** It is
+   not the session that acknowledged port-ready (pisteperfect-5-7-4f), so the message asks it to pass the handoff on if
+   it does not lead the port. No acknowledgement yet.
 
 ## Decisions
 
@@ -687,6 +692,104 @@ session 3's own.
     multi-ring steps; no entry uses that kind.
   - **Since the independent verification of BSA.F122,** the code has changed by one string in `fixture.ts` and one
     comment; the golden test was re-run on the first.
+- **369. The user, 2026-11-16: `feature/skeleton-holes` is merged into `main` at `6e3ee95`, a `--no-ff` merge of
+  `1c50a36`, carrying the 97 unmerged commits of `feature/building-shell-covered-storeys-and-sections` with it.** The
+  user's words: "Yes, merge it all directly from here."
+  - **The merge was clean:** `main` held nothing the branch lacked, and after it `git diff main feature/skeleton-holes`
+    is empty. No suite was run on the merge commit; its tree is that of `1c50a36`, which differs from the independently
+    verified code of BSA.F122 by one string and one comment in `fixture.ts` and core's README.
+  - **Nothing is pushed by this session.** Local `main` is ahead of `origin/main` by the whole merge.
+  - **CORRECTS this journal's state sections, here and in session 5's:** the branch does have an upstream. `git switch`
+    reports it 77 commits ahead of `origin/feature/skeleton-holes`, so an earlier state of it was pushed, and "no
+    upstream, nothing pushed" was inherited and never re-measured. The 77 are this session's work and session 5's close.
+  - **What is left of the arc's close-out:** the handoff document for the C++ port. After it, as its own unit, the flat
+    rule on single-loop steps (BSA.D349).
+  - This entry is committed on the feature branch after the merge, so `main` receives it with the next merge.
+  - **AMENDED:** The pushed state of the branch is 0ddb56b, session 4's closing commit. The 77 commits not pushed are
+    all of session 5's and all of this session's, not session 5's close alone.
+- **370. The handoff for the C++ port is written, as `docs/notes/cpp-port-handoff-02.md`, against `main` at `6e3ee95`;
+  the first handoff is archived.** This closes item 1 of the arc's close-out (§4).
+  - **The two sync points, read from the port's own notes:** the skeleton port conforms to `f7b6091` (its vendored
+    README); the building-shell port reads the prototype at `adf5dac`, with the rules up to `888c556` by message only
+    (MBU.F9, F11, F22, F29). The delta is 47 solver commits (24 of the entropy pass) and 257 shell commits.
+  - **Built from four read-only research delegates** (solver rules, file map, building-shell delta, defects and
+    refusals), each writing a findings file the lead read whole. Two claims were re-checked by the lead: the single-loop
+    rosters are unchanged since `f7b6091` and only `HOLED_TEST_POLYGONS` is new; the only single-loop digest pins that
+    moved are Offset Cross Junction's and Off-edge Jitter Reflex L's, both at `8170011`.
+  - **What it says the port did not know:** four single-loop behaviours moved, not holes alone (stored links and ring
+    children, acceptance by face closure with the same-node rule, the two-stage fallback order, the causality check by
+    times); `input@1` gained `maxHeightCm`, `facing` and `bStandsApart` with `schemaVersion` kept at 1, against the
+    port's wire-input decision 1; 12 of the port's 30 vendored goldens are no longer replayable (they build a rise); 15
+    holed goldens are replayable, 11 of them needing the flat-ring and third-front rules.
+  - **It carries every item §4 asked for:** the rule delta tied to specs, commits and tests (§2, §3, §10); the file map
+    by function name (§4); the ten `SkeletonInputRefusal` kinds and `IslandRefusal` with its eight `RefusalKind`s (§7);
+    `LayerLinks`, the step scope and the probe (§5, BSA.D360); the nine red tests with their notes (§8.1); the refusals
+    that remain by name with the three-run note (§8.3, BSA.D368); the tie-break's parity risk (§9, BSA.D347).
+  - **Flagged in it, not resolved:** the `schemaVersion` question is put to the user and the port lead (§13);
+    `LayerLinks` is not settled on a throw, so a C++ destructor that settles on unwind would change the failure path
+    (§5.2, read from the code); four renames are inferred from commit messages (§14).
+  - **Not yet done:** the document is uncommitted, and nothing is sent to the port lead.
+- **371. The user, 2026-11-19: The prototype bumps the input file to `schemaVersion` 2, because the three per-run keys
+  of the gable settings (`maxHeightCm`, `facing`, `bStandsApart`, settings spec decision 12) changed its keys.** The
+  user's words: "Prototype bumps to version 2." This answers §13 of `cpp-port-handoff-02.md` (BSA.D370), on the side of
+  the port's wire-input decision 1: any change to a key increments `SchemaVersion`.
+  - **The prototype writes 2.** `INPUT_SCHEMA_VERSION` and the stand-in USTRUCT default of
+    `FBuildingShellInput.schemaVersion` are 2, and the format is named `building-shell/input@2` wherever the text names
+    the current format.
+  - **It reads 1 and 2 alike, and refuses any other version.** A version-1 file is read as it is today, the three keys
+    optional at their defaults. The lead's ruling, not the user's: the game's exporter writes version 1 until the port
+    adds the keys, the playtest files on disk are version 1, and since `32eeb2a` the prototype has itself written the
+    three keys under version 1 into files, drafts and the long links of the viewer. Refusing those keys in a version-1
+    file would break every one.
+  - **The refined schema's identifiers move from `V1` to `V2`** (`BuildingShellInputV1Schema` and its siblings, the type
+    `BuildingShellInputV1`). Journal text that names `input@1` as history is left as it stands.
+  - **Every `.input.json` golden changes by its `schemaVersion` alone**, re-exported by the golden script and held by
+    the drift test. No shell or union golden moves.
+  - **Owed to the port:** the USTRUCT's `SchemaVersion` default becomes 2 with the three fields on
+    `FShellWireSolvedRun`; its reader decides for itself whether it still reads version 1.
+  - **AMENDED by decision BSA.D372:** The playtest files are not game exports but the prototype's own seeds; they are
+    re-seeded at version 2, and the version-1 path rests on the unit tests and CourtL-draft.
+- **372. BSA.D371 is built, uncommitted: the prototype writes `input@2` and reads versions 1 and 2; the lead verified
+  the tree at 9,896 passed and 1 failed, typecheck clean.**
+  - **Built by one implementer:**
+    - `schemaVersion` accepts 1 or 2 (`z.literal([1, 2])`) and prefaults to the USTRUCT default, now 2;
+    - `INPUT_SCHEMA_VERSION = 2 satisfies InputSchemaVersion`;
+    - the refined schema's identifiers move from `V1` to `V2`;
+    - the text names the current format `input@2`;
+    - nine tests in `wire-input.test.ts` cover version 2, version 1 with and without the three keys, and versions 0, 3,
+      -1, 1.5 and '2' refused.
+  - **The golden set:** all 58 `.input.json` files change by `schemaVersion` alone. No shell, union or manifest byte
+    moved.
+  - **The playtest seeds are re-seeded at version 2, the lead's ruling.** BSA.D371 was wrong to call them game exports:
+    they are the prototype's own seeds, written by `export-playtest.ts` and held byte for byte by `wire-seeds.test.ts`.
+    - They stand in for the game's dumps, and those are version 2 once the port carries the keys.
+    - The implementer's first answer kept the seeds at version 1 through a `seedDocument` shim, a form no exporter
+      writes after BSA.D371. It was withdrawn.
+    - The version-1 path is proven by the unit tests and by `fixtures/user/CourtL-draft.input.json`, which stays at
+      version 1.
+  - **Mutation gates, each convicted and reverted:**
+    - (a) the schema accepting only 2 turns red the two version-1 tests, CourtL-draft and the literal pin in
+      `wire-types.test.ts`;
+    - (b) `INPUT_SCHEMA_VERSION` back at 1 turns red the drift test of all 58 inputs and the writes-2 test.
+  - **The lead's own run:** building-shell 9,896 passed and 1 failed, the failure the red-by-design `uniform-1-129`
+    (BSA.F122). That is the baseline's 9,886 plus the ten new tests. The typecheck is clean. Nothing outside
+    `apps/building-shell/` changed.
+  - **Documents:** the settings spec's decision 12 carries a dated amendment, and the handoff's §1.4, §10.3, §10.4 and
+    §13 say `input@2`.
+- **373. The user, 2026-11-19: The C++ port does not carry the nine red-by-design tests: they are left out of its suite,
+  not ported red.** The user's words: "I would lean towards C++ _not_ inheriting the red-by-design tests, and excluding
+  them. I feel like they would cause more noise in the C++ CI/CD chain, where compiles are heavier and the full test
+  suite of the project is heading north of 10k tests."
+  - **The rule of BSA.D266 and BSA.D336 stands upstream:** in this repository a defect is a red test with an open issue
+    note, or a named guard with a test green on it. The ruling is about the port's suite only.
+  - **Left out means absent, not inverted.** The port does not write a test that is green on the defect, such as an
+    expected failure or a pinned wrong answer. That would be green while the code is wrong and red when it is cured,
+    which BSA.D266 forbids.
+  - **The record of each defect is its open issue note.** When a cure lands upstream, its test turns green here, and the
+    handoff that carries the cure carries that green test to the port.
+  - **The guards are still ported**, with their green tests: the named refusals of `cpp-port-handoff-02.md` §8.3, and
+    the holed guard.
+  - Recorded in that handoff's §8.1 and §11.
 
 ## Findings
 

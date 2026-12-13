@@ -1,5 +1,6 @@
 // Journal decisions 124, 140 (F6), 148 (F1) and 149: every dump in `fixtures/playtest/`, an input document plus an
-// optional output paired by stem, is loaded automatically. Its input is validated against `input@1`, adapted to a
+// optional output paired by stem, is loaded automatically. Its input is validated against `input@2`'s reader, which
+// reads a version-1 dump alike (journal decision 371), adapted to a
 // fixture and run through every invariant of `shell-invariants.ts`, its genus per component against its pin, measured
 // at enrolment (the slab-genus prediction is retired); its output, when present, is diffed against the build. A dump's
 // outcome must be clean, or exactly its pin in `playtest-pins.ts`.
@@ -69,7 +70,7 @@ describe.each(LISTING.dumps.map(d => [d.stem, d] as const))('%s', (stem, dump) =
   }
   const want: AcceptedPin = pin;
 
-  it('validates against input@1 and adapts, with exactly its pinned flags', () => {
+  it('validates against input@2 and adapts, with exactly its pinned flags', () => {
     expect(read.ok ? [] : read.errors).toEqual([]);
     expect(read.ok ? read.report.flags : []).toEqual(want.flags ?? []);
   });

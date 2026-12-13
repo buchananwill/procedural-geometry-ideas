@@ -4,7 +4,7 @@
 import {COURTYARD_RECTS, EXPORTED_FIXTURES, FixtureRing, RING_SIDES, ShellFixture, ring} from '../src/fixture.ts';
 import type {CanonicalDiff} from '../src/wire/canonical.ts';
 import {writeInput} from '../src/wire/input-adapter.ts';
-import {BuildingShellInputV1, WIRE_GABLE_ONLY_DEG} from '../src/wire/input-types.ts';
+import {BuildingShellInputV2, WIRE_GABLE_ONLY_DEG} from '../src/wire/input-types.ts';
 import {SPLIT_BAND_LAYOUTS, splitBandFixture, splitBandName} from './robustness-fixtures.ts';
 import {shellFixture} from './test-builds.ts';
 
@@ -88,7 +88,7 @@ export const sparseModelIndex = (i: number): number => 7 + 13 * i;
  * (sides rotated with them, so side i keeps corner i and its runs), fixture Ring i under the sparse model index
  * `sparseModelIndex(i)`. Its Rings are listed in model order, so no flag is raised.
  */
-export function rotatedSparse(f: ShellFixture): BuildingShellInputV1 {
+export function rotatedSparse(f: ShellFixture): BuildingShellInputV2 {
   const w = writeInput(f);
   w.rings.forEach((r, i) => {
     const k = (i + 1) % RING_SIDES.length;
@@ -106,7 +106,7 @@ export function rotatedSparse(f: ShellFixture): BuildingShellInputV1 {
  * Ordering is then covered by shell identity too. (Before decision 164 the list was rotated by one and then reversed,
  * which leaves a two-Ring list in model order.)
  */
-export function scrambled(f: ShellFixture): BuildingShellInputV1 {
+export function scrambled(f: ShellFixture): BuildingShellInputV2 {
   const w = rotatedSparse(f);
   w.rings.reverse();
   w.rings.forEach((r, i) => { r.ringIndex = i; });
@@ -149,7 +149,7 @@ export const MULTI_RUN_SLOTS: readonly MultiRunSlot[] = [
  * as the box's own hip. It is a playtest seed, never a golden: the C++ does not snap, and under containment replay
  * (decision 152) a lone box's plate run is its whole side, which no split run contains, so it is not C++-replayable.
  */
-export function multiRunDocument(): BuildingShellInputV1 {
+export function multiRunDocument(): BuildingShellInputV2 {
   const w = writeInput(shellFixture(MULTI_RUN_SEED, [ring([0, 0, MULTI_RUN_SIDE_LENGTH_CM, 400], 0, 1, 45)]));
   for (const {slot, runs} of MULTI_RUN_SLOTS) {
     const side = w.rings[0].sides[slot];

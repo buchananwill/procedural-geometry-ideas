@@ -1,5 +1,6 @@
-// `building-shell/input@1` (journal decisions 124 to 128 and 136 to 140): the stand-in generated schema, its
-// refinement layer with the USTRUCT defaults, and the adapter's refusals, snapping, flags and information.
+// `building-shell/input@2` (journal decisions 124 to 128, 136 to 140 and 371): the stand-in generated schema, its
+// refinement layer with the USTRUCT defaults and the versions it reads, and the adapter's refusals, snapping, flags and
+// information.
 import {describe, expect, it} from 'vitest';
 import {PlanRefusal} from '../src/errors.ts';
 import {COURTYARD_RECTS, RING_SIDES, RISE_FIXTURES, RingForm, RingSides, ShellFixture, fixtureByName, ring} from '../src/fixture.ts';
@@ -8,14 +9,14 @@ import {planStorey} from '../src/storey.ts';
 import {FBuildingShellInputSchema} from '../src/wire/building-shell-input-schema.zod.ts';
 import {AdaptedInput, SIDE_READINGS, WIRE_FORMS, isPlanRefusal, noneWinnerRefusals, readInput, writeInput} from '../src/wire/input-adapter.ts';
 import {
-  BuildingShellInputV1, INPUT_FRAME, WIRE_GABLE_ONLY_DEG, WIRE_MAX_PITCH_DEG, WIRE_MIN_PITCH_DEG, WireRun, refineInput,
+  BuildingShellInputV2, INPUT_FRAME, INPUT_SCHEMA_VERSION, WIRE_GABLE_ONLY_DEG, WIRE_MAX_PITCH_DEG, WIRE_MIN_PITCH_DEG, WireRun, refineInput,
 } from '../src/wire/input-types.ts';
 import {shellFixture} from './test-builds.ts';
 import {mutableJson} from './wire-json.ts';
 import type {RunTuple} from './wire-round-trip-cases.ts';
 
 /** A valid file: the flush Ring-conflict pair, two Rings whose S sides share y = 0, Ring 0 winning it. */
-const valid = (): BuildingShellInputV1 => writeInput(fixtureByName('FlushRingConflict'));
+const valid = (): BuildingShellInputV2 => writeInput(fixtureByName('FlushRingConflict'));
 
 /** The adapter's errors for a file, or [] when it is accepted. */
 const errorsOf = (json: unknown): string[] => {
@@ -33,7 +34,7 @@ const adapted = (json: unknown, name = 'probe'): AdaptedInput => {
 /** A JSON copy, so a test can delete fields the types require. */
 const loose = mutableJson;
 /** A file's Rings rotated to start at slot `s`, corners and sides together. */
-function rotated(v: BuildingShellInputV1, s: number): BuildingShellInputV1 {
+function rotated(v: BuildingShellInputV2, s: number): BuildingShellInputV2 {
   const w = structuredClone(v);
   for (const r of w.rings) {
     r.corners = [...r.corners.slice(s), ...r.corners.slice(0, s)];
@@ -108,8 +109,7 @@ describe('the refinement layer', () => {
     expect(errorsOf(v)).toEqual(['rings.0.sides.0: Unrecognized key: "stroke"']);
   });
 
-  it('pins schemaVersion 1 and the frame', () => {
-    expect(errorsOf({...valid(), schemaVersion: 2})).toEqual(['schemaVersion: Invalid input: expected 1']);
+  it('pins the frame', () => {
     expect(errorsOf({...valid(), frame: 'UE world, cm'})).toEqual([`frame: Invalid input: expected "${INPUT_FRAME}"`]);
   });
 
@@ -125,6 +125,65 @@ describe('the refinement layer', () => {
     v.rings[0].storeys = 1.5;
     v.rings[1].modelIndex = -2;
     expect(errorsOf(v)).toEqual(['rings.0.storeys: Invalid input: expected int, received number', 'rings.1.modelIndex: Too small: expected number to be >=-1']);
+  });
+});
+
+/** The three keys a solved run gained in version 2 (journal decision 371). */
+const RUN_KEYS_OF_V2 = ['maxHeightCm', 'facing', 'bStandsApart'] as const;
+
+/** `doc` as JSON at `schemaVersion` `version`, every run's version-2 keys dropped when `dropRunKeys`. */
+function atVersion(doc: BuildingShellInputV2, version: number, dropRunKeys = false) {
+  const v = loose(doc);
+  v.schemaVersion = version;
+  if (dropRunKeys) for (const r of v.rings) for (const s of r.sides) for (const run of s.runs) for (const k of RUN_KEYS_OF_V2) delete run[k];
+  return v;
+}
+
+describe('the schema versions (journal decision 371)', () => {
+  /** A file whose runs carry every one of the three keys at other than its default, so dropping them is seen. */
+  const settled = (): BuildingShellInputV2 => writeInput(shellFixture('Settled', [
+    ring([0, 0, 1000, 400], 0, 1, 40, {W: {form: 'gable', deg: 40, runs: [{from: 0, to: 400, form: 'gable', maxHeight: 120, facing: 'whole', apart: true}]}}),
+  ]));
+
+  it('writes version 2', () => {
+    expect(INPUT_SCHEMA_VERSION).toBe(2);
+    expect(valid().schemaVersion).toBe(2);
+    expect(Object.keys(valid())[0]).toBe('schemaVersion');
+  });
+
+  it('reads a version-2 file, and a file without schemaVersion as version 2', () => {
+    const v = valid();
+    expect(adapted(atVersion(v, 2)).input).toEqual(v);
+    const omitted = loose(v);
+    delete omitted.schemaVersion;
+    expect(adapted(omitted).input.schemaVersion).toBe(2);
+  });
+
+  it('reads a version-1 file with the three run keys to the fixture the same file reads to at version 2', () => {
+    const v = settled();
+    expect(v.rings[0].sides.flatMap(s => s.runs).some(r => r.maxHeightCm === 120 && r.facing === 'Whole' && r.bStandsApart)).toBe(true);
+    const one = adapted(atVersion(v, 1)), two = adapted(atVersion(v, 2));
+    expect(one.input.schemaVersion).toBe(1);
+    expect(one.fixture).toEqual(two.fixture);
+    expect({...one.input, schemaVersion: 2}).toEqual(two.input);
+    expect(one.report).toEqual(two.report);
+  });
+
+  it('reads a version-1 file without the three run keys to the fixture the same file reads to at version 2, every key at its default', () => {
+    for (const doc of [valid(), settled()]) {
+      const one = adapted(atVersion(doc, 1, true)), two = adapted(atVersion(doc, 2, true));
+      expect(one.input.schemaVersion).toBe(1);
+      expect(one.fixture).toEqual(two.fixture);
+      expect(one.input.rings.flatMap(r => r.sides.flatMap(s => s.runs)).every(r => r.maxHeightCm === 0 && r.facing === 'CentreLine' && !r.bStandsApart)).toBe(true);
+    }
+    // Without the keys, a file of plain runs reads to its own fixture, as written at version 2.
+    expect(adapted(atVersion(valid(), 1, true)).fixture).toEqual(adapted(atVersion(valid(), 2)).fixture);
+  });
+
+  it.each([0, 3, -1, 1.5, '2'])('refuses version %s, naming schemaVersion', version => {
+    const errors = errorsOf({...valid(), schemaVersion: version});
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/^schemaVersion: /);
   });
 });
 

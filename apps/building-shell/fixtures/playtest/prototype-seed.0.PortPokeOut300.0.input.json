@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "frame": "UE actor-local, cm, Z up, left-handed",
   "storeyHeightCm": 300,
   "cellSizeCm": 50,

@@ -15,35 +15,35 @@ import {EGableFacingSchema, EModularRoofFormSchema, ERoofSideRequestSchema} from
 
 const int32 = z.int32();
 
-export const Vec2V1Schema = z.strictObject({
+export const Vec2V2Schema = z.strictObject({
   x: z.number().prefault(D.FShellWireVec2.x),
   y: z.number().prefault(D.FShellWireVec2.y),
 });
 
-export const Vec3V1Schema = z.strictObject({
+export const Vec3V2Schema = z.strictObject({
   x: z.number().prefault(D.FShellWireVec3.x),
   y: z.number().prefault(D.FShellWireVec3.y),
   z: z.number().prefault(D.FShellWireVec3.z),
 });
 
 /** `provenance.scale`, whose USTRUCT default is {1, 1, 1}. */
-export const ScaleV1Schema = z.strictObject({
+export const ScaleV2Schema = z.strictObject({
   x: z.number().prefault(D.FShellWireScale.x),
   y: z.number().prefault(D.FShellWireScale.y),
   z: z.number().prefault(D.FShellWireScale.z),
 });
 
-export const ProvenanceV1Schema = z.strictObject({
+export const ProvenanceV2Schema = z.strictObject({
   gameBuild: z.string().prefault(D.FShellWireProvenance.gameBuild),
   sessionId: z.string().prefault(D.FShellWireProvenance.sessionId),
   timestamp: z.string().prefault(D.FShellWireProvenance.timestamp),
   subject: z.string().prefault(D.FShellWireProvenance.subject),
-  location: Vec3V1Schema.prefault({}),
-  rotation: Vec3V1Schema.prefault({}),
-  scale: ScaleV1Schema.prefault({}),
+  location: Vec3V2Schema.prefault({}),
+  rotation: Vec3V2Schema.prefault({}),
+  scale: ScaleV2Schema.prefault({}),
 });
 
-export const SolvedRunV1Schema = z.strictObject({
+export const SolvedRunV2Schema = z.strictObject({
   startCm: z.number().prefault(D.FShellWireSolvedRun.startCm),
   endCm: z.number().prefault(D.FShellWireSolvedRun.endCm),
   form: EModularRoofFormSchema.prefault(D.FShellWireSolvedRun.form),
@@ -55,27 +55,32 @@ export const SolvedRunV1Schema = z.strictObject({
   bStandsApart: z.boolean().prefault(D.FShellWireSolvedRun.bStandsApart),
 });
 
-export const SideV1Schema = z.strictObject({
+export const SideV2Schema = z.strictObject({
   request: ERoofSideRequestSchema.prefault(D.FShellWireSide.request),
-  runs: z.array(SolvedRunV1Schema).prefault([]),
+  runs: z.array(SolvedRunV2Schema).prefault([]),
 });
 
-export const RingV1Schema = z.strictObject({
+export const RingV2Schema = z.strictObject({
   ringIndex: int32.min(-1).prefault(D.FShellWireRing.ringIndex),
   modelIndex: int32.min(-1).prefault(D.FShellWireRing.modelIndex),
   baseStorey: int32.nonnegative().prefault(D.FShellWireRing.baseStorey),
   storeys: int32.positive().prefault(D.FShellWireRing.storeys),
   wallHeightCm: z.number().nonnegative().prefault(D.FShellWireRing.wallHeightCm),
-  corners: z.array(Vec2V1Schema).length(4).prefault([]),
-  sides: z.array(SideV1Schema).length(4).prefault([]),
+  corners: z.array(Vec2V2Schema).length(4).prefault([]),
+  sides: z.array(SideV2Schema).length(4).prefault([]),
 });
 
-/** `building-shell/input@1` with every field present: what the adapter reads. */
-export const BuildingShellInputV1Schema = z.strictObject({
-  schemaVersion: z.literal(1).prefault(D.FBuildingShellInput.schemaVersion),
+/**
+ * `building-shell/input@2` with every field present: what the adapter reads. Journal decision 371: `schemaVersion` is 2,
+ * since version 2 added a solved run's three keys (`maxHeightCm`, `facing`, `bStandsApart`), and a version-1 file is
+ * read alike, those keys optional at their defaults, as the game's exporter writes version 1 until the port adds them.
+ * Any other version is refused.
+ */
+export const BuildingShellInputV2Schema = z.strictObject({
+  schemaVersion: z.literal([1, 2]).prefault(D.FBuildingShellInput.schemaVersion),
   frame: z.literal('UE actor-local, cm, Z up, left-handed').prefault(D.FBuildingShellInput.frame),
   storeyHeightCm: z.number().positive().prefault(D.FBuildingShellInput.storeyHeightCm),
   cellSizeCm: z.number().positive().prefault(D.FBuildingShellInput.cellSizeCm),
-  rings: z.array(RingV1Schema).min(1).prefault([]),
-  provenance: ProvenanceV1Schema.prefault({}),
+  rings: z.array(RingV2Schema).min(1).prefault([]),
+  provenance: ProvenanceV2Schema.prefault({}),
 });
