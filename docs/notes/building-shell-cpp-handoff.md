@@ -350,8 +350,10 @@ tuck pass you already have (BSA.D384: accepted as labelled artefacts).
 5. **An Internal triangle is judged whole** in the re-tag pass (BSA.D404; `holdersOfTriangle` in
    [regions.ts](../../apps/building-shell/src/regions.ts)): it takes a real face's tag only where that face's raw triangles
    hold all of it, eroded by `HELD_INSET_CM` (0.005 cm); a triangle too thin to erode is held only where one raw triangle
-   contains all three corners (BSA.D416, F1 to F3 of the Opus audit: the centroid read let a true survivor hide). Every other
-   triangle is still read at its centroid after the imprint.
+   contains all three corners (BSA.D416, F1 to F3 of the Opus audit: the centroid read let a true survivor hide). A triangle of
+   no area is read as the thin ones are, held where one raw triangle contains its three corners; only one whose corners are
+   no numbers is held by nothing (BSA.D461, F22: it was held by nothing at area zero, though a sliver a hair larger was
+   held). Every other triangle is still read at its centroid after the imprint.
 6. **The stranded check** (decision 25): after the union, each connected piece of storey n's roof parts less every part of
    the storeys above that touches none of storey n's plate (box thicker than tolerance every way, lowest point over plate n +
    tolerance) is named in `ShellReport.stranded` as a warning. No geometry changes. Empty on every fixture (prediction 59).
@@ -381,7 +383,20 @@ Both are carried as open items.
    labels, counts, stranded check);
 5. if crickets are on: the junctions are read off that union's shell, each storey takes the crickets it owns, and the
    **second union adds the crickets' parts alone** to the first's (§4). A build with no junction, or with crickets off, is its
-   first union. A throw in the first union is the build's throw.
+   first union. A throw in the first union is the build's throw;
+6. **the backstop guard** (BSA.D461, F3; `heldCrickets` in [cricket-guard.ts](../../apps/building-shell/src/cricket-guard.ts)):
+   the second union's shell is read, and each cricket whose plan rectangle holds a defect of it is refused: an inverse ridge
+   (§4.2, the build's own stubs exempt) between the owner's plate and the cricket's ridge height, or an upright face (normal z
+   under `CRICKET_UPRIGHT`, area over 1e-4 cm²) of a part the crickets built, in view. The second union is then built again
+   **from fresh parts** (every storey's parts, then the surviving crickets', with a new tag table, so no stale face id
+   survives) and read again, until no cricket holds one; a build that refuses every cricket is its first union. A refused
+   cricket leaves its trough in the shell, where the standard invariant names it (§4.10). The corpus measures no refusal in
+   1,842 builds, so a port that omits the guard builds every golden the same.
+
+**The shell the junctions are read from is the shell the build is made of:** `facesAndEdgesOf` assembles the faces, builds the
+Edges and reduces the faces' loops to the Edges' endpoints, once, for the junctions' reading and for step 4 (BSA.D461, F9; an
+earlier reading skipped the reduction in the entries that read the shell without building it). `buildShellFromUnion` is given
+the first union's shell explicitly (`cricketFree`), and throws on a union that holds crickets without it (F8).
 
 Raw part order is therefore: per storey in plan order, its wall prisms each followed by its hip solids, then its pieces and
 rises; then, after every storey, each storey's crickets, numbered after that storey's own pieces.
@@ -509,7 +524,10 @@ from the trough into one side (`back` or `front`):
    into a face or under a ceiling), a run rising less than `RISE_MIN` = 1e-4 per cm, or the shell falling away ends the walk
    on a `peak` target at **the roof's own height there**, never the top of what it runs into;
 4. `walkReach(walk, h)` is where the walk's runs first reach world height `h`; `surfaceHeightAt` is the surface's height at
-   a depth, followed past every peak (for the end check).
+   a depth, followed past every peak, and **ending where the walk ends**: minus infinity where the shell falls away, and where
+   it steps up past the line (BSA.D461, F2: a roof overhead past an eave was read as burial; a roof that runs into a vertical
+   face reads the same step, so it ends too). A step up at the line is the vertical face behind the trough, whose top it goes
+   on over (for the end check).
 
 ### 4.5 The ridge (decisions 29 and 30, `ridgeStand`, `cricketRidge`)
 
@@ -540,12 +558,17 @@ from the trough into one side (`back` or `front`):
 
 1. **The island:** the owner's roof island holding the trough's middle, read `WALL_LINE_EPS` in front, on the line, then
    behind; none is a hard error naming the trough.
-2. **The end check** (decision 33): the section's height (the lower rake) is compared with the surface's on a set of lines
-   across the band: both band ends (`COORD_EPS` inside), the ridge's line, the along-coordinate of every shell vertex inside
-   the band, and nine lines at tenths. At the front end, and at the back end where the back is a roof (at the back end as the
-   island trims it), **a section standing out on any line refuses the cricket**. The closed form holds only where the
-   section's highest point is the last to be buried; it fails where the front roof peaks at a hip crossing the band, and the
-   check finds that.
+2. **The end check** (decision 33, `sectionStandsOut`): the section's height (the lower rake) is compared with the surface's on a
+   set of lines across the band: both band ends (`COORD_EPS` inside), the ridge's line, the along-coordinate of every shell
+   vertex inside the band, nine lines at tenths, **and every line where an edge of a shell face crosses the end** (BSA.D461,
+   F1: the difference is piecewise linear and breaks there, and a valley's crossing is the one a vertex or a tenth can miss;
+   `crossingLines`, one set of crossings per distinct end depth). At the front end, and at the back end where the back is a
+   roof (at the back end as the island trims it), **an end whose surface stands less than `END_CLEARANCE_CM` over the
+   section on any line refuses the cricket** (F21: decision 19's clearance, 0.01 cm less 1e-6 of round-off; it was "any
+   line the section stands over the surface"). Where the back is a face, **the section standing over the top of the face
+   the walk finds behind the trough on any line** refuses it (F4); a line with no face behind reads no face's top. The
+   surface is read by `surfaceHeightAt` (§4.4). The closed form holds only where the section's highest point is the last to
+   be buried; it fails where the front roof peaks at a hip crossing the band, and the check finds that.
 3. **The piece:** a `Piece` on a **made wall** (`madeWall` in `rise.ts`, ids and plane `NO_WALL` = −1, never in the
    Building; the same machinery as a covered rise's), the junction's line moved `backEnd` into the back side, over
    `[lo, hi]`, with `farDist = backEnd + frontEnd`. Its two rake planes are **keyed into the owner's Building**
@@ -600,7 +623,8 @@ changes nothing else:
 | the ridge on no axis (a diagonal trough) | `lineOfRidge` | none named |
 | the lower target no more than `CRICKET_TOP_MARGIN_CM` over the trough (decision 32) | `cricketRidge` | class 1, §7 |
 | an end the walk finds nowhere | `cricketRidge` (`walkReach` undefined) | none named apart |
-| the section stands out at an end (decision 33's end check) | `standsOutAtAnEnd` | classes 2, 3 and 4, §7 |
+| the section stands out at an end, or over the top of the face behind the trough (decision 33's end check) | `sectionStandsOut` | classes 2, 3 and 4, §7 |
+| the second union's shell holds an inverse ridge or an upright face of a cricket's part in the cricket's plan rectangle (decision 32's backstop guard, BSA.D461) | `heldCrickets` (`cricket-guard.ts`), the second union built again | none in the corpus |
 
 Two conditions are **hard errors**, not refusals: an inverse ridge whose owner storey has no plan, and a junction no roof
 island holds.
@@ -613,6 +637,7 @@ island holds.
 | `CRICKET_EMBED_CM` | 0.5 | `cricket.ts` | the back face's depth inside a face |
 | `CRICKET_SINK_CM` | 1 | `cricket.ts` | how far under a tip the rakes start |
 | `CRICKET_UPRIGHT` | 1e-3 | `cricket.ts` | a face is upright where its normal's z is under this |
+| `END_CLEARANCE_CM` | 0.01 less 1e-6 | `cricket.ts` | the surface's least height over an end's section: `SHELL_TOLERANCE_CM` less round-off (BSA.D461, F21) |
 | `LEVEL_TOL_CM` | 0.01 | `trough.ts` | level edge |
 | `FALL_TOL` | 1e-6 | `trough.ts` | falls toward / descends |
 | `COORD_EPS`, `JUMP_CM`, `RISE_MIN`, `UP_EPS` | 1e-3, 0.05, 1e-4, 1e-6 | `surface-walk.ts` | the walk |
@@ -674,7 +699,9 @@ fixture's committed files and manifest entry as they stand, and exits non-zero n
 Consequence for you: those three fixtures' committed files are **`fde018d`'s bytes, built before crickets**, and their shell
 files carry no `report.pointSinks` (their manifest entries gained `"pointSinks": []`). A port that builds crickets will
 not match them; hold them by name until their troughs are cured. Each stays one red test of `golden.test.ts` under the
-cricket-residuals note.
+cricket-residuals note, and **their files are held to no byte-identity test** (BSA.D461, F7 and F17): a refused golden keeps
+its committed files, so a fresh export of them is the committed bytes whatever the code does. A committed manifest that is no
+JSON no longer takes the refusals with it: each is reported, with the manifest's named error beside its own (F24).
 
 ### 5.5 This arc does not vendor goldens (BSA.D409)
 

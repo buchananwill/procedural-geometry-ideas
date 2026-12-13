@@ -367,6 +367,12 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
     - REPLACED 2026-12-13 (BSA.D424): it read "a maximal straight stretch of an outline wall of an island of storey
       n + 1's plan, facing out of the island, along which storey n's roof as cut meets the wall below `stackTopAt` and
       a roof face falls toward the wall". That plan stretch finds no trough of a roof against a roof (BSA.D422).
+    - AMENDED 2026-12-13 (BSA.D461): **a level ShellEdge no longer than `LEVEL_TOL_CM` (0.01 cm) is no trough edge**
+      (`isTroughEdge`): it is a point of the mesh. The floor is tested on each edge before the runs join, so a run of
+      edges that are each no longer than the floor is no junction, however many there are. It read "however short" of
+      every run. The floor hides no trough that can take a cricket: the shortest of the 2,349 troughs measured is
+      0.01015 cm (BSA.D444), and a cricket on a run under the floor would rake at about 89.7°, the vertical face
+      BSA.D429 forbids.
 27. **One cricket stands on each junction**, wherever it lies, and every cricket is built, to stress-test the
     algorithm (BSA.D423). AMENDED 2026-12-13 (BSA.D424): it read "inside storey n's roof or along an abutment at its
     plate"; a junction now lies wherever the shell has a trough.
@@ -492,6 +498,25 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
     keeps its trough**, since its ridge would stand at or under the trough. A junction whose end the walk finds
     nowhere, or whose section stands out at an end (decision 33's end check), does the same. The standard invariant
     (decision 76) names each, and every test whose fixture holds one is red under an issue note.
+    - AMENDED 2026-12-13 (BSA.D461): **`readRidge` refuses, and builds no cricket on, an inverse ridge** that
+      - has a side that is neither a Roof nor a Wall, Gable or Cheek face, or no Roof side;
+      - lies on no axis within `SHELL_TOLERANCE_CM` (a diagonal trough: the app's walls all run along an axis);
+      - has a vertical face that stands slantwise to it, under 0.5 of its normal across its line;
+      - has vertical faces and roofs that do not face one way across its line (a wall on each side, or a roof on the
+        side of a vertical face that faces the trough).
+
+      The trough stays and decision 76 names it, as for every refusal above. Decision 27's "wherever it lies" holds of
+      every junction `readRidge` reads. It read the margin, the end found nowhere and the end check as the refusals.
+    - AMENDED 2026-12-13 (BSA.D461): **the backstop guard.** After the second union (decision 36) the build reads the final
+      shell, and refuses each cricket whose footprint holds a defect of it: an inverse ridge (decision 76, each cricket's
+      own stubs exempt) lying in the plan rectangle of the cricket's piece between its owner's plate and its ridge's
+      height, or an upright face (normal z under `CRICKET_UPRIGHT`) of a cricket's raw part, in view, standing in it
+      (`heldCrickets`, `cricket-guard.ts`). The second union is then built again, from fresh parts and without the
+      refused crickets, and the shell read again, until no cricket holds one; a build that refuses every cricket is its
+      first union. Placement reads the cricket-free shell alone, so a defect the cricket itself makes, which BSA.D433
+      struck `noInverseRidge` and `buried` for want of one in the corpus, is seen here. **The corpus measures none:** the
+      guard refused no cricket in 1,842 builds, the 108 goldens and 1,734 of the cricket sweep's 1,735 layouts (`s2h300/Fuzz5` throws in `cleanMesh` first). The tests keep their
+      own readings of the same two things (`cricketEnds`, `inverseRidgeViolations`, BSA.D445).
 33. **A cricket belongs to the storey of the roof it stands on: against a face, that roof's storey; between two roofs,
     the lower of their storeys** (its owner). Its host (decision 18) then holds every roof it is buried in, since a
     host holds the owner's roof and every storey above.
@@ -523,6 +548,24 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
       band, and the nine lines at tenths of the band. The section's height on a line is its rake's there, and the
       surface's is read by the same walk, followed past any peak. A junction whose section stands out on any line
       builds no cricket and keeps its trough (decision 32).
+    - AMENDED 2026-12-13 (BSA.D461): **the end check also reads the lines where an edge of a shell face crosses the end**
+      (`crossingLines`), and **its surface stops where the walk stops.** The section less the surface is piecewise linear
+      along an end and breaks at every such crossing, and a valley's crossing is a local maximum that a vertex or a tenth
+      need not meet: the audit's probe 3 stood a section 1.73 cm out of the front roof at x = 35.5 between the lines at
+      35 and 38, and the check passed it (F1). `surfaceHeightAt` ends, as `walkSurface` does, at a step up past the line:
+      a roof overhead past an eave is no surface the walk stands on, and it was read as burial (probe 1: 200 against
+      25; F2). A step up at the line itself is the vertical face behind the trough, whose top the surface goes on over.
+      The walk cannot tell a roof overhead from a roof that runs into a vertical face, since a step up reads the same on
+      both, so a roof running into a face ends the surface too.
+    - AMENDED 2026-12-13 (BSA.D461), the audit's unconfirmed findings, confirmed on hand shells and measured against the
+      corpus (none moves a golden or a layout of the sweep):
+      - **An end in a roof stands clear** (F21): the surface stands at least `SHELL_TOLERANCE_CM` over the section on
+        every line, less 1e-6 cm of round-off, which is decision 19's clearance. It read "over the section" alone, so an
+        end inside the clearance passed on every line but the ridge's, where the end is placed at the clearance.
+      - **Against a face, the section stands under the top of the face behind the trough** on every line where the walk
+        finds a face (F4). A face-backed cricket read its back target at `CricketRidge.at` alone, so faces behind one
+        trough of unequal tops along the band left the back strip over the lower. A line with no face behind the
+        trough reads no face's top and refuses nothing.
     - **The closed form holds where the section's highest point is the last to be buried,** which is where the roof
       in front rises to a ridge parallel to the trough, the target BSA.D432 names. It fails where the walk's peak is a
       hip crossing the band. Then the roof beside the ridge's line stands lower and the end face shows, and
@@ -530,6 +573,12 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
 34. **A cricket's sloped faces are tagged Roof of its owner storey, and its back face, end face and band ends Cheek.**
     A cricket is not among `storeyPieces`, so it promotes no line and makes no Gable zone. AMENDED 2026-12-13
     (BSA.D424): the end face, and the owner storey.
+    - AMENDED 2026-12-13 (BSA.D461): **decision 23's re-tag rule may give a cricket's back face the tag of the face it lies
+      on.** A back face on an island wall line lies on the plane of that wall, whose own zone makes it Gable
+      (`gableGenerating` reads the island's walls, a made wall's included), and where a wall of the storey above covers
+      that line it is Internal: so a roof-backed cricket whose back end is the island's edge (`islandBehind`), and a band
+      end at a tip on an island corner, carry the tag of the face they lie on, not Cheek (F10). Cheek is the rule where
+      no face of the island's wall lies on the plane. The hand-off reports the Gable and Internal back face.
 35. **Crickets are not editable in this app.** Each bound is a named entry of `CRICKET_BOUNDS`, as the rise limits
     are of `RISE_LIMIT_POLICIES`, so each maps to one grammar entry in the C++ port. AMENDED 2026-12-13 (BSA.D424):
     the names are `wallTop`, `sinkPitch`, `buried` and `noInverseRidge`. AMENDED 2026-12-13 (BSA.D433): no bound is
@@ -669,6 +718,11 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
     - AMENDED 2026-12-13 (BSA.D424): it read "each storey takes its cuts, its wedges' ends and its crickets ... the
       parts then go through the one union". A junction is read off a built shell, so the crickets wait on a first
       union.
+    - AMENDED 2026-12-13 (BSA.D461): **the second union is read and, where a cricket holds a defect, built again**
+      (decision 32's backstop guard), from fresh raw parts without the refused crickets. **The shell the junctions are
+      read from is the shell the build is made of:** faces and Edges with the faces' loops reduced to the Edges'
+      endpoints (`facesAndEdgesOf`), whichever entry the build takes. `buildShellFromUnion` is given the cricket-free
+      shell explicitly, and refuses a union that holds crickets without it (F8, F9).
 
 **Tests**, each a fixture in `apps/building-shell/src/fixture.ts`:
 
