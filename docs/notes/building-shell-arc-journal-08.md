@@ -754,6 +754,30 @@ session 3's own.
     withdrew.
   - **Unmeasured, and the rebuild's to find:** the effect of about 600 new roof-into-roof crickets and the short-trough
     crickets on the reds, whether `noInverseRidge` binds once `buried` is exact, and the second union's cost.
+- **427. The user, 2026-12-13: Session 8 closes when the U3 rebuild delegate completes, before any further dispatch**
+  (the user, 2026-12-13). The lead records the rebuild's report, updates §4 and §5, commits, and leaves the next
+  dispatch, the diagnosis or review of the rebuild, to session 9.
+- **428. The user, 2026-12-13: A cricket against a gable takes the gable's own pitch and rises from the gable's apex;
+  `sinkPitch` does not clamp it to the shallower roof it stands on.** (the user, 2026-12-13, on
+  `examples/NarrowUpperStorey-draft.input (12).json`: "the natural cricket would extend from the apex of the 35 degree
+  gable, and take its 35 degree pitch, but it is restricted to the 22.5 degree pitch of the roof the cricket is on.")
+  - This amends BSA.D425's "`sinkPitch` is kept" for crickets whose back is a Gable face. `sinkPitch` still bounds a
+    cricket against a wall, or between two roofs.
+  - It keeps what BSA.D380 got right, the gable's pitch, without BSA.D380's error, which was copying a trough
+    (BSA.D422). The drainage principle and `noInverseRidge` still govern: a cricket at the gable's pitch must leave no
+    inverse ridge.
+  - Draft 12 is its named case, adopted as a fixture.
+  - **SUPERSEDED by decision BSA.D429:** The user, 2026-12-13: too simplistic, since taking the gable's pitch from its
+    apex could give a cricket its own mini gable or another anomaly. BSA.D429 replaces it with a geometric rule.
+- **429. The user, 2026-12-13: A cricket must create no vertical face, and its ridge must meet an apex, another ridge or
+  an existing vertical face at each end.** (the user, 2026-12-13, replacing BSA.D428)
+  - This is the geometric rule the pitch bounds were standing in for. A cricket's shape, its pitch included, follows
+    from where its ridge must end, and `sinkPitch` and the other bounds serve it, never override it. On draft 12 the
+    ridge meets the 35° gable's apex at one end, and an apex, ridge or existing vertical face at the other.
+  - **Any vertical face a cricket would leave in view is a defect:** a band end, a mini gable, or a back face standing
+    out of the wall or gable it is embedded in. A back face embedded in an existing vertical face creates nothing.
+  - The drainage principle (BSA.D422, BSA.D423) and the stub (BSA.D425) stand beside it. Draft 12 is its named case,
+    adopted as a fixture.
 
 ## Findings
 
