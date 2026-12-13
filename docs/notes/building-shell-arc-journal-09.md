@@ -822,3 +822,11 @@ session 3's own.
   - **The C++ rises spec is `completed` and replays 33 rise goldens,** which bears on the user's reading in BSA.D456
     that the C++ side has not ported arbitrary gable rises.
   - The hand-off is `docs/notes/building-shell-cpp-handoff.md` (BSA.D457).
+- **F152. U4 verifies at `fbfa816`: 13,395 passed and 123 failed of 13,518, every file collecting, no timeout, the
+  typecheck printing no error. U4 is closed.** (a Haiku verifier at 30e714e (code fbfa816), 2026-12-13;
+  Saved/session-9/u4/verify/record.txt and compare.txt, totals checked by the lead against vitest.log)
+  - **Against BSA.F149:** the same 119 still red; nothing newly green; 1,840 new tests, of which 4 are red, each classed
+    (BSA.D458): prediction 57 for `GapAligned1`, `Seed4Fuzz134h250` and `Seed4Fuzz134h300`, and decision 64 for
+    `GapAligned1`.
+  - **Time:** 812 s; only the three `holed-grid-fuzz` aggregates and `viewer-draft`'s fuzz pass 5 s.
+  - `roof-parts-agreement`'s three reds remain the one unclassed group (BSA.D447 as amended).
