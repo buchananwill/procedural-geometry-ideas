@@ -71,8 +71,8 @@ the files' bytes.
 - `tags.ts`: `ShellKind`, `FaceTag`, `TagTable` (`faceID` to `FaceTag`).
 - `union.ts`: `unionShell` (all raw parts to one manifold) and the coplanar re-tag pass.
 - `faces.ts`: `ShellFace` assembly from the output triangles.
-- `edges.ts`: `EdgeKind`, `ShellEdge`, `ShellVertex`, `classifyEdge`.
-- `vertices.ts`: `vertexRecords`, `vertexFaces`, `insideEdges`. AMENDED 2026-12-13 (Cell removal, BSA.D398, [spec](./building-shell-cell-removal-decisions.md)): `cells.ts` (`ShellCell`, `layCells`) is deleted.
+- `edges.ts`: `EdgeKind`, `ShellEdge`, `classifyEdge`.
+- `vertices.ts`: `ShellVertex`, `vertexRecords`, `vertexFaces`, `insideEdges`. AMENDED 2026-12-13 (Cell removal, BSA.D398, [spec](./building-shell-cell-removal-decisions.md)): `cells.ts` (`ShellCell`, `layCells`) is deleted.
 - `shell.ts`: `BuildingShell`, `ShellReport`, `buildShell(fixture)`, the pipeline's one entry point.
 - `export.ts`: a node CLI writing `out/<fixture>.json` for every fixture.
 - `viewer/`: the three.js page (decisions 26 to 30).

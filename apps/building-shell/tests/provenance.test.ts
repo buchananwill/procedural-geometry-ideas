@@ -6,7 +6,8 @@ import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {plateRings} from '../src/cover.ts';
 import {EXPORTED_FIXTURES, RING_SIDES, ShellFixture, fixtureByName, ring, storeyRings} from '../src/fixture.ts';
 import type {ShellFace} from '../src/faces.ts';
-import {SideSource, SourceSpan, alongWall, faceSources, sourceAt} from '../src/provenance.ts';
+import {sortedUnique} from '../src/numbers.ts';
+import {SideSource, SourceSpan, alongWall, compareSources, faceSources, sourceAt} from '../src/provenance.ts';
 import type {FaceTag, Vec3} from '../src/tags.ts';
 import {ringSideLines} from '../src/ring-forms.ts';
 import type {BuildingShell} from '../src/shell.ts';
@@ -37,20 +38,38 @@ function sidesOnPlane(f: ShellFixture, shell: BuildingShell, face: number): Sour
   }));
 }
 
-/** A face's extent along its wall line: world y on a face facing ±x, world x on one facing ±y. */
+/** A face's extent along its wall line. */
 const extentOf = (face: ShellFace): [lo: number, hi: number] => {
-  const along = face.loops.flat().map(p => (Math.abs(face.normal[0]) > Math.abs(face.normal[1]) ? p[1] : p[0]));
+  const along = face.loops.flat().map(p => alongWall(face, p));
   return [Math.min(...along), Math.max(...along)];
 };
 
 /**
+ * What a Wall face's sources should be, read independently of the pipeline's spans: its extent cut at every side end
+ * inside it, each piece taking the lowest-index side on the plane that holds the piece's middle (decision 20). A piece no
+ * side holds is reported in `gaps`.
+ */
+function wallSourcesOf(face: ShellFace, sides: readonly SourceSpan[]): {sources: SideSource[]; gaps: string[]} {
+  const tol = SHELL_TOLERANCE_CM;
+  const [lo, hi] = extentOf(face);
+  const stops = sortedUnique([lo, hi, ...sides.flatMap(s => [s.lo, s.hi]).filter(x => x > lo + tol && x < hi - tol)]);
+  const sources: SideSource[] = [], gaps: string[] = [];
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const mid = (stops[i] + stops[i + 1]) / 2;
+    const [best] = sides.filter(x => x.lo - tol <= mid && mid <= x.hi + tol).sort((a, c) => compareSources(a.source, c.source));
+    if (!best) gaps.push(`${stops[i]} to ${stops[i + 1]}`);
+    else if (!sources.some(x => compareSources(x, best.source) === 0)) sources.push(best.source);
+  }
+  return {sources: sources.sort(compareSources), gaps};
+}
+
+/**
  * Every face's provenance against the independent reading: a face of any kind but Wall and Gable lists none; a Wall or
- * Gable face lists at least one, ascending, each a side that lies on its plane; and a Wall face stands on each listed side
- * (the side's span overlaps the face's extent by more than tolerance) and its extent lies within the listed sides' spans.
+ * Gable face lists at least one, ascending, each a side that lies on its plane; and a Wall face lists exactly the
+ * lowest-index sides that hold its pieces (`wallSourcesOf`), with no piece left unheld.
  */
 function provenanceViolations(f: ShellFixture, shell: BuildingShell): string[] {
   const out: string[] = [];
-  const tol = SHELL_TOLERANCE_CM;
   for (const face of shell.faces) {
     const kind = face.tag.kind;
     if (kind !== 'Wall' && kind !== 'Gable') {
@@ -58,24 +77,15 @@ function provenanceViolations(f: ShellFixture, shell: BuildingShell): string[] {
       continue;
     }
     if (!face.sources.length) { out.push(`face ${face.id}, a ${kind}, lists no source`); continue; }
-    const ascending = [...face.sources].sort((a, b) => a.ringModelIndex - b.ringModelIndex || a.side - b.side);
-    if (JSON.stringify(ascending) !== JSON.stringify(face.sources)) out.push(`face ${face.id} lists sources ${JSON.stringify(face.sources)}, not ascending`);
+    if (JSON.stringify([...face.sources].sort(compareSources)) !== JSON.stringify(face.sources)) out.push(`face ${face.id} lists sources ${JSON.stringify(face.sources)}, not ascending`);
     const sides = sidesOnPlane(f, shell, face.id);
-    const listed = face.sources.flatMap(s => {
-      const mine = sides.find(x => x.source.ringModelIndex === s.ringModelIndex && x.source.side === s.side);
-      if (!mine) out.push(`face ${face.id}'s source ${JSON.stringify(s)} lies on no side of its plane`);
-      return mine ? [mine] : [];
-    });
+    for (const s of face.sources) {
+      if (!sides.some(x => compareSources(x.source, s) === 0)) out.push(`face ${face.id}'s source ${JSON.stringify(s)} lies on no side of its plane`);
+    }
     if (kind === 'Gable') continue;
-    const [lo, hi] = extentOf(face);
-    for (const s of listed) {
-      if (Math.min(hi, s.hi) - Math.max(lo, s.lo) <= tol) out.push(`face ${face.id} lists Ring ${s.source.ringModelIndex}'s side ${s.source.side}, which it does not stand on`);
-    }
-    let reach = lo;
-    for (const s of [...listed].sort((a, b) => a.lo - b.lo)) {
-      if (s.lo <= reach + tol) reach = Math.max(reach, s.hi);
-    }
-    if (reach < hi - tol) out.push(`face ${face.id} spans ${lo} to ${hi}, its listed sources only to ${reach}`);
+    const {sources, gaps} = wallSourcesOf(face, sides);
+    for (const gap of gaps) out.push(`face ${face.id}: no side on its plane holds ${gap}`);
+    if (JSON.stringify(face.sources) !== JSON.stringify(sources)) out.push(`face ${face.id} lists sources ${JSON.stringify(face.sources)}, the lowest-index sides holding its pieces are ${JSON.stringify(sources)}`);
   }
   return out;
 }

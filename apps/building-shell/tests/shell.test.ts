@@ -2,7 +2,7 @@
 // fixture's own assertions (decisions 34 to 40). The vertex rules are `vertices.test.ts`'s.
 import {beforeAll, describe, expect, it} from 'vitest';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
-import {EdgeKind, ShellEdge, ShellVertex, snapPoint} from '../src/edges.ts';
+import {EdgeKind, ShellEdge, snapPoint} from '../src/edges.ts';
 import {errorMessage} from '../src/errors.ts';
 import {ShellFace, facePlane, loopArea} from '../src/faces.ts';
 import {FixtureRing, RingSides, SHELL_FIXTURES, STOREY_HEIGHT_CM, ShellFixture, fixtureByName, ring} from '../src/fixture.ts';
@@ -17,7 +17,8 @@ import {unionPlans} from '../src/union.ts';
 import {SNAP_STEPS_PER_CM} from '../src/weld.ts';
 import {AREA_TOL, dist, faceLoopViolations, planHolds, tagPlaneViolations} from './shell-invariants.ts';
 import {RISE_FRONTS_CM2, UPPER_GABLE_CM2, UPPER_ROOF_CM2, UPPER_WALL_ON_SIDE_CM2, UPPER_WALL_ON_Y0_CM2} from './narrow-upper.ts';
-import {HIP_TOUCH_OFF, HIP_TOUCH_ON} from './test-builds.ts';
+import {HIP_TOUCH_OFF, HIP_TOUCH_ON} from './robustness-fixtures.ts';
+import {facesWhere, is, near, planArea, vertexNear} from './shell-queries.ts';
 
 const TAN30 = Math.tan(Math.PI / 6);
 const TAN60 = Math.sqrt(3);
@@ -71,8 +72,6 @@ const ALL = [...SHELL_FIXTURES.map(f => f.name), U_PROBE.name, ...FIXTURE_PROBES
 
 // ---- Helpers ----------------------------------------------------------------------------------------------------
 
-const near = (p: Vec3, q: Vec3): boolean => dist(p, q) <= SHELL_TOLERANCE_CM;
-
 /** The ShellEdges of `kind` running between `p` and `q`, either way round. */
 function edgesBetween(b: ShellBuild, kind: EdgeKind, p: Vec3, q: Vec3): ShellEdge[] {
   return b.shell.edges.filter(e => e.kind === kind && ((near(e.a, p) && near(e.b, q)) || (near(e.a, q) && near(e.b, p))));
@@ -80,17 +79,9 @@ function edgesBetween(b: ShellBuild, kind: EdgeKind, p: Vec3, q: Vec3): ShellEdg
 function expectEdge(b: ShellBuild, kind: EdgeKind, p: Vec3, q: Vec3): void {
   expect(edgesBetween(b, kind, p, q).map(e => e.id), `${kind} from (${p}) to (${q})`).toHaveLength(1);
 }
-const facesWhere = (b: ShellBuild, pred: (t: FaceTag) => boolean): ShellFace[] => b.shell.faces.filter(f => pred(f.tag));
-const is = (kind: FaceTag['kind'], storey: number) => (t: FaceTag): boolean => t.kind === kind && t.storey === storey;
 const sumArea = (fs: ShellFace[]): number => fs.reduce((s, f) => s + f.area, 0);
-const planArea = (fs: ShellFace[]): number => fs.reduce((s, f) => s + f.area * Math.abs(f.normal[2]), 0);
 const loopXs = (fs: ShellFace[]): number[] => fs.flatMap(f => f.loops.flat().map(p => p[0]));
 const tagOf = (b: ShellBuild, f: number): FaceTag => b.shell.faces[f].tag;
-function vertexNear(b: ShellBuild, p: Vec3): ShellVertex {
-  const v = b.shell.vertices.find(x => near(x.p, p));
-  if (!v) throw new Error(`no vertex at (${p})`);
-  return v;
-}
 
 // ---- Decision 32's WP3 invariants -------------------------------------------------------------------------------
 
@@ -139,8 +130,8 @@ describe('vertices and Edges (journal decision 58)', () => {
 // ---- The report (decision 33) ---------------------------------------------------------------------------------------
 
 /** A fixture's report as measured: its conflict count (union.test.ts pins the strings) and the rest exactly. */
-type ReportPin = Pick<ShellReport, 'newEdgeKinds' | 'newConventions'> & {conflicts: number};
 type KindsPin = Pick<ShellReport, 'newEdgeKinds' | 'newConventions'>;
+type ReportPin = KindsPin & {conflicts: number};
 // The shell's conventions are the Cheek's and the corner's (Cell removal decisions 6 and 7).
 const SOFFIT: KindsPin = {newEdgeKinds: ['SoffitEdge', 'SoffitJunction'], newConventions: []};
 const NONE: KindsPin = {newEdgeKinds: [], newConventions: []};

@@ -33,7 +33,8 @@ import {planStorey} from '../src/storey.ts';
 import {CausedPin, causeOf, pinnedOutcome, throwsOutcome} from './pin-table.ts';
 import {rosterGenus} from './roster-genus.ts';
 import {FixtureRing, ring} from '../src/fixture.ts';
-import {ShellExpectation, dist, invariantViolations, roofUndersideLines} from './shell-invariants.ts';
+import {ShellExpectation, invariantViolations, roofUndersideLines} from './shell-invariants.ts';
+import {near} from './shell-queries.ts';
 import {shellFixture} from './test-builds.ts';
 
 /**
@@ -188,7 +189,6 @@ describe("journal decision 122's δ-nudges at 250 cm storeys: an apex or ridge a
 
 // ---- The named regression fixtures (journal decision 110) ---------------------------------------------------------
 
-const near = (p: Vec3, q: Vec3): boolean => dist(p, q) <= SHELL_TOLERANCE_CM;
 
 describe.each(HEIGHTS)('C1: an upper wall flush over a lower reflex corner (journal decision 110) at %i cm storeys', h => {
   it('FlushOverReflex: the overhang foot is two coincident ShellEdges (its pinch vertex is `vertices.test.ts`\'s)', async () => {

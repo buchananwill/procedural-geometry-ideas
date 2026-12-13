@@ -34,14 +34,8 @@ export interface ShellEdge {
   faces: [number, number];
 }
 
-/** Journal decision 58, Cell removal decisions 36 to 43: a ShellEdge endpoint, with its faces. */
-export interface ShellVertex {
-  id: number;
-  /** On the 1/1024 cm grid (spec decision 11). */
-  p: Vec3;
-  /** Face ids, counter-clockwise seen from outside, sheet by sheet. */
-  faces: number[];
-}
+/** The ShellEdges whose endpoint is vertex `vertex` (Cell removal decision 37). */
+export const edgesAtVertex = (edges: readonly ShellEdge[], vertex: number): ShellEdge[] => edges.filter(e => e.v.includes(vertex));
 
 // ---- Vertices ---------------------------------------------------------------------------------------------------
 

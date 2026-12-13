@@ -571,7 +571,7 @@ export const DRAWS_PER_SEED = 40;
 export const U8_SEED_6_H300: ShellFixture = named(randomUFixtures(6, DRAWS_PER_SEED, 300), 'U8', `randomUFixtures(6, ${DRAWS_PER_SEED}, 300)`);
 
 /**
- * BSA.F87's silent variants of `TuckRiseGable`: each builds with overlapping Cells and Unclassified Edges when the tuck
+ * BSA.F87's silent variants of `TuckRiseGable`: each builds with Unclassified Edges when the tuck
  * is not labelled Tuck (journal decision 272).
  */
 export const SILENT_TUCK_CASES: readonly TuckCase[] = [
@@ -654,3 +654,12 @@ export const gapFixture = (kind: GapKind, k: number): NamedFixture<GapName> => {
   const [y0, y1] = kind === 'Aligned' ? [0, 400] : [100, 300];
   return shellFixture(`Gap${kind}${k}`, [ring([0, 0, 500, 400], 0, 1, 45), ring([500 + k / 1024, y0, 1000, y1], 0, 1, 45)]);
 };
+
+/**
+ * The correctness reviewer's hip-touch probes (journal decision 96, F1 and F2): storey 1 stands on storey 0's 45 degree hip
+ * with one corner on the hip line x = y, at (70, 70) off the lattice and at (100, 100) on it.
+ */
+const hipTouch = <N extends string>(name: N, upper: Rect): NamedFixture<N> =>
+  shellFixture(name, [ring([0, 0, 600, 600], 0, 1, 45), ring(upper, 1, 1, 45)]);
+export const HIP_TOUCH_OFF = hipTouch('HipTouchOffLattice', [30, 70, 70, 170]);
+export const HIP_TOUCH_ON = hipTouch('HipTouchOnLattice', [50, 100, 100, 200]);

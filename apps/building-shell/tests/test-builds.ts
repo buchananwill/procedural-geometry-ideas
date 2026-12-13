@@ -1,7 +1,6 @@
-// Journal decision 145, N5: the tests' one fixture constructor and one memoised build helper.
+// Journal decision 145, N5: the tests' one fixture constructor and one memoised build helper, and two readers of a build.
 import type {ShellFace} from '../src/faces.ts';
-import {STOREY_HEIGHT_CM, FixtureRing, ShellFixture, ring} from '../src/fixture.ts';
-import type {Rect} from '../src/roof/model.ts';
+import {STOREY_HEIGHT_CM, FixtureRing, ShellFixture} from '../src/fixture.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
 
 /**
@@ -34,12 +33,3 @@ export function found<T>(item: T | undefined, what: string): T {
   if (item === undefined) throw new Error(`the build has no ${what}`);
   return item;
 }
-
-/**
- * The correctness reviewer's hip-touch probes (journal decision 96, F1 and F2): storey 1 stands on storey 0's 45 degree hip
- * with one corner on the hip line x = y, at (70, 70) off the lattice and at (100, 100) on it.
- */
-const hipTouch = <N extends string>(name: N, upper: Rect): NamedFixture<N> =>
-  shellFixture(name, [ring([0, 0, 600, 600], 0, 1, 45), ring(upper, 1, 1, 45)]);
-export const HIP_TOUCH_OFF = hipTouch('HipTouchOffLattice', [30, 70, 70, 170]);
-export const HIP_TOUCH_ON = hipTouch('HipTouchOnLattice', [50, 100, 100, 200]);

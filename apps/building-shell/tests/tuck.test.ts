@@ -107,10 +107,6 @@ describe.each(ALL_CASES.map(c => [c.fixture.name, c] as const))('covered-storey 
     expect(b.union.tuck).toEqual({tucks: 0, split: 0, neighbours: 0, added: 0});
     expect(b.shell.report.unclassifiedEdges).toBe(0);
   });
-
-  it('has a kind on every ShellEdge', async () => {
-    expectEdgesClassified(await build(c.fixture));
-  });
 });
 
 describe('journal decision 272 on U8Seed6h300, the labelling control (BSA.D378): the tuck it leaves is labelled, not removed', () => {
@@ -201,7 +197,7 @@ describe.each(MIRRORED.map(c => [c.fixture.name, c] as const))('journal decision
     expect(mirrorDifferences(tucked.shell, clean.shell, c.span).differences).toEqual([]);
   });
 
-  it('every Roof face has the same area, boundary ShellEdges as its mirror', async () => {
+  it('every Roof face has the same area and boundary ShellEdges as its mirror', async () => {
     const tucked = (await build(c.fixture)).shell;
     const clean = (await build(mirrorFixture(c.fixture, c.span))).shell;
     const roofs = (s: BuildingShell): number => s.faces.filter(f => f.tag.kind === 'Roof').length;

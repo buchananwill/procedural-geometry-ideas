@@ -1,12 +1,12 @@
 // The pipeline's one entry point: the four-step model end to end, from a fixture to its BuildingShell (spec decision
 // 33). Steps 1 to 3 are `union.ts`'s; step 4 lays faces, Edges and vertices on the final mesh only.
-import {EdgeAssembly, EdgeKind, NEW_EDGE_KINDS, ShellEdge, ShellVertex, buildShellEdges, makeVertexRegistry} from './edges.ts';
+import {EdgeAssembly, EdgeKind, NEW_EDGE_KINDS, ShellEdge, buildShellEdges, makeVertexRegistry} from './edges.ts';
 import {FaceAssembly, ShellFace, assembleFaces, reduceFaceLoops} from './faces.ts';
 import {swallowedIslands} from './cover.ts';
 import {ShellFixture, internalRings} from './fixture.ts';
 import {SourceSpan, faceSources, makeSourceSpans} from './provenance.ts';
 import {ShellUnion, unionShell} from './union.ts';
-import {vertexRecords} from './vertices.ts';
+import {ShellVertex, vertexRecords} from './vertices.ts';
 
 /** One island of a storey's roof Building: the storey, and the island's index among that plan's islands. */
 export interface PlateIslandRef { storey: number; island: number }
@@ -138,8 +138,7 @@ export function buildShellFromUnion(fixture: ShellFixture, u: ShellUnion): Shell
   const reg = makeVertexRegistry();
   const ea = buildShellEdges(u, asm, reg, fixture.storeyHeight);
   reduceFaceLoops(asm, u.mesh.positions, v => ea.endpoints.has(v));
-  // Cell removal decisions 20 to 28: each Wall and Gable face's Ring-side spans, read from the fixture's rectangles, and
-  // the face's distinct sources read along its own extent.
+  // Cell removal decisions 20 to 28: each Wall and Gable face's sources, read from the fixture's Ring rectangles.
   const spansOf = makeSourceSpans(fixture);
   const spans = asm.faces.map(spansOf);
   for (const face of asm.faces) face.sources = faceSources(face, spans[face.id]);

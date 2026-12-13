@@ -1,20 +1,18 @@
-// Spec decision 32's invariants as the Cell removal leaves them, as one function returning every violation found, so a sweep of hundreds of builds reports each failing case by name rather than one expect at a time.
+// Spec decision 32's invariants, as one function returning every violation found, so a sweep of hundreds of builds reports each failing case by name rather than one expect at a time.
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {snapPoint} from '../src/edges.ts';
-import {ShellFace, loopArea, meshPoint} from '../src/faces.ts';
+import {ShellFace, meshPoint} from '../src/faces.ts';
 import type {ShellMesh} from '../src/mesh.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import type {Vec3} from '../src/tags.ts';
 import {CLEAN_TOLERANCE_CM} from '../src/clean.ts';
 import {UnionFind, makeUnionFind, nextHalf, triOf} from '../src/halfedge.ts';
 import {Segment, add3, dist3, dot3, lineDistance, nearestOnSegments, nearestOnTriangle, scale3, segmentDistance, sub3} from '../src/vec3.ts';
-import {SNAP_STEPS_PER_CM} from '../src/weld.ts';
+import {foldViolations} from './roof-coverage.ts';
 import {winningRegionViolations} from './winning-regions.ts';
 
 /** Tagged and summed areas to 0.05 cm², as `union.test.ts` asserts them. */
 export const AREA_TOL = 0.05;
-/** The furthest `snapCm` moves a 3D point: half a 1/1024 cm step on each axis. */
-export const SNAP_MOVE = Math.sqrt(3) / (2 * SNAP_STEPS_PER_CM);
 
 /** Distance between two points: `vec3.ts`'s `dist3`, under the name the test files read it by (N8). */
 export const dist = dist3;
@@ -303,11 +301,11 @@ export function roofUndersideLines(b: Pick<ShellBuild, 'shell'>): string[] {
 }
 
 /**
- * Every violation of spec decision 32 as the Cell removal leaves it, in one build, as text; empty when it passes.
+ * Every violation of spec decision 32 in one build, as text; empty when it passes.
  * - Manifold's status OK; closed, with the expected genus per component; no near contact; `survivingInternal` 0; `cheeks`
  *   as expected;
  * - each face's loops and area accounted for (C5); every output triangle on its tag's plane and wholly in its winning
- *   region (WP3.5's `winningRegionViolations`); no Unclassified Edge, and no ShellEdge joining two faces of one
+ *   region (WP3.5's `winningRegionViolations`); no storey's Roof folded (BSA.D412's `foldViolations`); no Unclassified Edge, and no ShellEdge joining two faces of one
  *   identity (C3);
  * - vertices are distinct grid points, and every vertex names only real faces.
  */
@@ -331,7 +329,7 @@ export function invariantViolations(b: ShellBuild, want: ShellExpectation): stri
     out.push(`cheeks ${shell.report.cheeks}, expected ${want.cheeks}${at.length ? `, at ${places(at)}` : ''}`);
   }
 
-  out.push(...faceLoopViolations(b), ...tagPlaneViolations(b), ...winningRegionViolations(u));
+  out.push(...faceLoopViolations(b), ...tagPlaneViolations(b), ...winningRegionViolations(u), ...foldViolations(u));
   if (shell.report.unclassifiedEdges !== 0) {
     const at = shell.edges.filter(e => e.kind === 'Unclassified').map(e => segmentText(e.a, e.b));
     out.push(`${shell.report.unclassifiedEdges} Unclassified Edges: ${places(at)}`);

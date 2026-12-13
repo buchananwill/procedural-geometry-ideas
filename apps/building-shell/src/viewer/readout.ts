@@ -1,4 +1,5 @@
 // Spec decision 27: what a hover or a pin says, as plain text lines, naming things as the spec does.
+import {edgesAtVertex} from '../edges.ts';
 import {wallLabel} from '../roof/model.ts';
 import type {ShellBuild} from '../shell.ts';
 import type {FaceTag, Vec3} from '../tags.ts';
@@ -59,7 +60,7 @@ export function edgeLines(build: ShellBuild, id: number): string[] {
 
 export function vertexLines(build: ShellBuild, id: number): string[] {
   const v = build.shell.vertices[id];
-  const kinds = build.shell.edges.filter(e => e.v.includes(id)).map(e => e.kind);
+  const kinds = edgesAtVertex(build.shell.edges, id).map(e => e.kind);
   return [
     `Vertex ${id}`,
     `position ${fmtPoint(v.p)} cm`,

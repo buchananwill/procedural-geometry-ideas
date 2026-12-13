@@ -1,9 +1,19 @@
 // Step 4, last part: each ShellEdge endpoint's faces (journal decisions 58, 96, 100, 110 and 140; Cell removal decisions
 // 36 to 43), read from the manifold's triangle fans alone.
 import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {EdgeAssembly, MeshOrigin, ShellVertex, VertexRegistry, vertexFans} from './edges.ts';
+import {EdgeAssembly, MeshOrigin, VertexRegistry, vertexFans} from './edges.ts';
 import type {FaceAssembly, FaceSource} from './faces.ts';
+import type {Vec3} from './tags.ts';
 import {lineOffset, lineParam, dist3} from './vec3.ts';
+
+/** Journal decision 58, Cell removal decisions 36 to 43: a ShellEdge endpoint, with its faces. */
+export interface ShellVertex {
+  id: number;
+  /** On the 1/1024 cm grid (spec decision 11). */
+  p: Vec3;
+  /** Face ids, counter-clockwise seen from outside, sheet by sheet. */
+  faces: number[];
+}
 
 /**
  * Per vertex id: the ids of the ShellEdges the vertex lies inside, as a T-point (journal decision 96, F1), ascending. A
@@ -12,13 +22,11 @@ import {lineOffset, lineParam, dist3} from './vec3.ts';
  */
 export function insideEdges(ea: EdgeAssembly, reg: VertexRegistry): number[][] {
   const inside: number[][] = reg.positions.map(() => []);
-  const ends = [...new Set(ea.edges.flatMap(e => e.v))];
   for (const edge of ea.edges) {
     const A = reg.positions[edge.v[0]], B = reg.positions[edge.v[1]];
     const length = dist3(A, B);
-    for (const id of ends) {
+    for (const [id, P] of reg.positions.entries()) {
       if (id === edge.v[0] || id === edge.v[1]) continue;
-      const P = reg.positions[id];
       const t = lineParam(P, A, B);
       if (t * length <= SHELL_TOLERANCE_CM || (1 - t) * length <= SHELL_TOLERANCE_CM) continue;
       if (lineOffset(P, A, B, t) <= SHELL_TOLERANCE_CM) inside[id].push(edge.id);
@@ -29,17 +37,11 @@ export function insideEdges(ea: EdgeAssembly, reg: VertexRegistry): number[][] {
 
 /** A cyclic list rotated to the rotation that is least in lexicographic order, which is unique for a fan's face ids. */
 function leastRotation(faces: readonly number[]): number[] {
-  const rotated = (k: number): number[] => [...faces.slice(k), ...faces.slice(0, k)];
-  const before = (a: readonly number[], b: readonly number[]): boolean => {
-    const i = a.findIndex((x, k) => x !== b[k]);
-    return i >= 0 && a[i] < b[i];
-  };
-  let best = rotated(0);
-  for (let k = 1; k < faces.length; k++) {
-    const candidate = rotated(k);
-    if (before(candidate, best)) best = candidate;
-  }
-  return best;
+  const rotations = faces.map((_, k) => [...faces.slice(k), ...faces.slice(0, k)]);
+  return rotations.reduce((best, r) => {
+    const i = r.findIndex((x, k) => x !== best[k]);
+    return i >= 0 && r[i] < best[i] ? r : best;
+  });
 }
 
 /**

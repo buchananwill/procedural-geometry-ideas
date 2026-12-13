@@ -80,10 +80,10 @@ const PICK_TOLERANCE = 0.009;
 /** The selected Ring's box (viewer editing decision 15). Local to the scene: the palette is not part of this work. */
 const RING_COLOUR = 0x4dd0e1;
 
-function triGeometry(b: DrawBuffers, withColours: boolean): BufferGeometry {
+function triGeometry(b: DrawBuffers): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(b.positions, 3));
-  if (withColours) g.setAttribute('color', new BufferAttribute(b.colors, 3));
+  g.setAttribute('color', new BufferAttribute(b.colors, 3));
   g.computeVertexNormals();
   return g;
 }
@@ -318,7 +318,7 @@ export class ShellScene {
   private buildLayers(build: ShellBuild, storeys: ReadonlySet<number>): void {
     const L = this.layers, owners = this.owners;
     const mesh = (b: DrawBuffers, mat: Material, order: number): Mesh => {
-      const m = new Mesh(triGeometry(b, true), mat);
+      const m = new Mesh(triGeometry(b), mat);
       m.renderOrder = order;
       return m;
     };

@@ -8,7 +8,7 @@ import {WallLine, loopRuns, ringLoops, ringSideLines} from './ring-forms.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {sortedUnique} from './numbers.ts';
 import {plateRings} from './cover.ts';
-import {roofForms} from './storey.ts';
+import {axisAlong, roofForms} from './storey.ts';
 import {Vec3, tagLabel} from './tags.ts';
 import type {ShellKind} from './tags.ts';
 import {snapCm} from './weld.ts';
@@ -37,6 +37,8 @@ function onFaceLine(l: WallLine, axis: 'x' | 'y', at: number, outward: number): 
 
 /** The face kinds that name a Ring side as their source. */
 export type SourcedKind = Extract<ShellKind, 'Wall' | 'Gable'>;
+
+const isSourcedKind = (kind: ShellKind): kind is SourcedKind => kind === 'Wall' || kind === 'Gable';
 
 /** The Rings whose sides a face of one kind can name, and the stretches of their lines where those sides show. */
 export interface Visible { rings: StoreyRing[]; stretches: WallLine[] }
@@ -81,10 +83,9 @@ export function makeSourceSpans(fixture: ShellFixture): (face: ShellFace) => Sou
   };
   return face => {
     const kind = face.tag.kind;
-    if (kind !== 'Wall' && kind !== 'Gable') return [];
-    const [nx, ny] = face.normal;
-    const axis = Math.abs(ny) > Math.abs(nx) ? 'y' : 'x';
-    const outward = axis === 'y' ? ny : nx;
+    if (!isSourcedKind(kind)) return [];
+    const axis = axisAlong(face.normal) === 0 ? 'y' : 'x';
+    const outward = face.normal[axis === 'y' ? 1 : 0];
     const at = face.offset * outward;
     const {rings, stretches} = visibleOf(face.tag.storey, kind);
     const visible = stretches.filter(l => onFaceLine(l, axis, at, outward));
@@ -151,28 +152,22 @@ export function sourceBoundaries(spans: readonly SourceSpan[], reach: boolean): 
   return out;
 }
 
-/** The kinds `faceSources` reads a source for. */
-const isSourcedKind = (kind: ShellKind): kind is SourcedKind => kind === 'Wall' || kind === 'Gable';
-
 const faceWhere = (face: ShellFace): string => `face ${face.id} (${tagLabel(face.tag)})`;
 
 /** A point's coordinate along a Wall or Gable face's line: world x on a face facing ±y, world y on one facing ±x. */
-export const alongWall = (face: ShellFace, p: Vec3): number => (Math.abs(face.normal[1]) > Math.abs(face.normal[0]) ? p[0] : p[1]);
+export const alongWall = (face: ShellFace, p: Vec3): number => p[axisAlong(face.normal)];
 
 /**
- * Cell removal decisions 20 to 28: a Wall or Gable face's sources, read from its own extent along its line, never from
- * Cells. The extent `[lo, hi]` is the least and greatest `alongWall` of its loop vertices, on the 1/1024 cm grid. It is cut
- * at every `sourceBoundaries` value strictly between `lo` and `hi` and further than `SHELL_TOLERANCE_CM` from both, and
- * each piece between consecutive cuts takes `sourceAt` at its middle. A face is one piece when no boundary lies that far
- * inside it. A piece whose middle no span holds is a hard error, never an empty source list.
- * [] for every kind but Wall and Gable. A Wall or Gable face off an axis-aligned vertical plane is a hard error.
+ * Cell removal decisions 20 to 28: a Wall or Gable face's sources, each piece of its extent cut at the source boundaries.
+ * A piece whose middle no span holds is a hard error, never an empty source list; so is a Wall or Gable face off an
+ * axis-aligned vertical plane. [] for every other kind.
  */
 export function faceSources(face: ShellFace, spans: readonly SourceSpan[]): SideSource[] {
   const kind = face.tag.kind;
   if (!isSourcedKind(kind)) return [];
   const [nx, ny, nz] = face.normal;
   if (Math.abs(nz) > 1e-6 || Math.max(Math.abs(nx), Math.abs(ny)) < 1 - 1e-6) {
-    throw new Error(`${faceWhere(face)}: a ${kind} face of storey ${face.tag.storey} off an axis-aligned vertical plane has no wall line to read its sources along`);
+    throw new Error(`${faceWhere(face)}: off an axis-aligned vertical plane, so it has no wall line to read its sources along`);
   }
   const along = face.loops.flat().map(p => snapCm(alongWall(face, p)));
   const lo = Math.min(...along), hi = Math.max(...along);
@@ -183,9 +178,9 @@ export function faceSources(face: ShellFace, spans: readonly SourceSpan[]): Side
   for (let i = 0; i + 1 < stops.length; i++) {
     const source = sourceAt(spans, (stops[i] + stops[i + 1]) / 2, reach);
     if (!source) {
-      throw new Error(`${faceWhere(face)}: a ${kind} piece from ${stops[i]} to ${stops[i + 1]} lies on no Ring side of storey ${face.tag.storey}`);
+      throw new Error(`${faceWhere(face)}: the piece from ${stops[i]} to ${stops[i + 1]} lies on no Ring side`);
     }
-    if (!found.some(s => compareSources(s, source) === 0)) found.push(source);
+    if (!found.some(s => sameSource(s, source))) found.push(source);
   }
   return found.sort(compareSources);
 }

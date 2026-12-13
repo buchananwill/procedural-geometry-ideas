@@ -6,7 +6,8 @@ import {PORT_FIXTURES, ShellFixture} from '../src/fixture.ts';
 import {ShellBuild, ShellReport, buildShellDetailed} from '../src/shell.ts';
 import type {Vec3} from '../src/tags.ts';
 import {ClassedPinTable, pinnedOutcome} from './pin-table.ts';
-import {dist, invariantViolations} from './shell-invariants.ts';
+import {invariantViolations} from './shell-invariants.ts';
+import {is, near, planArea} from './shell-queries.ts';
 
 const TAN60 = Math.sqrt(3);
 
@@ -19,7 +20,6 @@ const get = (name: string): ShellBuild => {
   if (!b) throw new Error(`no shell built for ${name}`);
   return b;
 };
-const near = (p: Vec3, q: Vec3): boolean => dist(p, q) <= SHELL_TOLERANCE_CM;
 
 /** A port fixture's measured topology: its record counts, its genus and its report. `vertices` counts the ShellEdge endpoints. */
 interface PortPin {
@@ -96,7 +96,7 @@ describe.each([
 ] as const)('%s: defect 1, the lower roof tiled around the upper storey', (name, lowerPlan, upperPlan) => {
   it(`roofs the lower storey over a plan area of ${lowerPlan}, and storey 1's Roof stands over the other ${upperPlan}`, () => {
     const {shell} = get(name);
-    const planOf = (storey: number): number => shell.faces.filter(x => x.tag.kind === 'Roof' && x.tag.storey === storey).reduce((s, f) => s + f.area * Math.abs(f.normal[2]), 0);
+    const planOf = (storey: number): number => planArea(shell.faces.filter(x => is('Roof', storey)(x.tag)));
     const plan = planOf(0), roof1 = planOf(1);
     expect(Math.abs(plan - lowerPlan)).toBeLessThan(0.05);
     expect(Math.abs(roof1 - upperPlan)).toBeLessThan(0.05);

@@ -2,7 +2,7 @@
 // reserved for the two defects, and measured ΔE76 floors between Edge colours and the fills they lie on (over each
 // fill's whole lit range), each other, and the interaction colours.
 import {beforeAll, describe, expect, it} from 'vitest';
-import {EDGE_KINDS, EdgeKind} from '../src/edges.ts';
+import {EDGE_KINDS, EdgeKind, edgesAtVertex} from '../src/edges.ts';
 import {SHELL_FIXTURES} from '../src/fixture.ts';
 import {buildShell} from '../src/shell.ts';
 import type {ShellKind} from '../src/tags.ts';
@@ -51,7 +51,7 @@ beforeAll(async () => {
   for (const fixture of SHELL_FIXTURES) {
     const shell = await buildShell(fixture);
     for (const v of shell.vertices) {
-      const kinds = [...new Set(shell.edges.filter(x => x.v.includes(v.id)).map(x => x.kind))].sort();
+      const kinds = [...new Set(edgesAtVertex(shell.edges, v.id).map(x => x.kind))].sort();
       for (let i = 0; i < kinds.length; i++) for (let j = i + 1; j < kinds.length; j++) seen.add(`${kinds[i]}|${kinds[j]}`);
     }
   }

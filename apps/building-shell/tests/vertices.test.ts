@@ -1,37 +1,32 @@
 // The vertex rules (Cell removal decisions 36 to 43): a ShellVertex is exactly a ShellEdge endpoint, with its id, and lists
-// its faces alone, sheet by sheet, each fan at its least rotation. The F1 T-point, the F3 face-twice and the C1 pinch are
-// held on the builds that found them.
+// its faces alone, sheet by sheet, each fan at its least rotation. The F1 T-point, the F5 across sheet, the F3 face-twice
+// and the C1 pinch are held on the builds that found them.
 import {describe, expect, it} from 'vitest';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
-import {VertexRegistry, snapPoint} from '../src/edges.ts';
-import type {ShellFace} from '../src/faces.ts';
+import {VertexRegistry, edgesAtVertex, meshOrigin, snapPoint, vertexAt, vertexFans} from '../src/edges.ts';
 import {fixtureByName} from '../src/fixture.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import type {FaceTag, Vec3} from '../src/tags.ts';
 import {insideEdges} from '../src/vertices.ts';
-import {flushOverReflexFixture} from './robustness-fixtures.ts';
-import {dist} from './shell-invariants.ts';
-import {HIP_TOUCH_OFF, memoBuilds} from './test-builds.ts';
+import {HIP_TOUCH_OFF, UPPER_U_EDGE_CONTACT, flushOverReflexFixture} from './robustness-fixtures.ts';
+import {facesWhere, is, near, vertexNear} from './shell-queries.ts';
+import {memoBuilds} from './test-builds.ts';
 
 const build = memoBuilds();
 
-const near = (p: Vec3, q: Vec3): boolean => dist(p, q) <= SHELL_TOLERANCE_CM;
-const facesWhere = (b: ShellBuild, pred: (t: FaceTag) => boolean): ShellFace[] => b.shell.faces.filter(f => pred(f.tag));
-const is = (kind: FaceTag['kind'], storey: number) => (t: FaceTag): boolean => t.kind === kind && t.storey === storey;
-
-function vertexNear(b: ShellBuild, p: Vec3): ShellBuild['shell']['vertices'][number] {
-  const v = b.shell.vertices.find(x => near(x.p, p));
-  if (!v) throw new Error(`no vertex at (${p})`);
-  return v;
+/** The registry of a build's vertices: each ShellVertex's position, registered in id order. */
+function registryOf(b: ShellBuild): VertexRegistry {
+  const reg: VertexRegistry = {positions: [], origins: [], byKey: new Map()};
+  for (const v of b.shell.vertices) vertexAt(reg, v.p, meshOrigin(v.id, v.p));
+  return reg;
 }
 
-/** The lexicographically least rotation of a list, found by trying every rotation: the oracle for the fan's order. */
-function leastRotationOf(xs: readonly number[]): number[] {
-  const rotations = xs.map((_, k) => [...xs.slice(k), ...xs.slice(0, k)]);
-  return rotations.reduce((best, r) => {
-    const i = r.findIndex((x, k) => x !== best[k]);
-    return i >= 0 && r[i] < best[i] ? r : best;
-  });
+/** The faces every triangle fan at the manifold's vertices at `p` reaches. */
+function fanFacesAt(b: ShellBuild, p: Vec3): number[] {
+  const {positions} = b.union.mesh;
+  const at = Array.from({length: positions.length / 3}, (_, i) => i)
+    .filter(i => near(snapPoint([positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]]), p));
+  return at.flatMap(vertex => vertexFans(b.union, b.faces, vertex).flatMap(fan => fan.faces));
 }
 
 const ROSTER = ['SingleStoreyT', 'Overhang', 'OverhangApexOnEave', 'ValleyWingsPierced', 'Courtyard'] as const;
@@ -50,19 +45,19 @@ describe('the vertex set (decision 36)', () => {
   });
 });
 
-describe('a fan at its least rotation (decision 39)', () => {
-  it('lists the pinched west roof face twice at (70, 70, 320), where one face meets the vertex twice, from the least rotation of the fan', async () => {
+describe('a fan at its least rotation (decision 39) and a face meeting a vertex twice (F3)', () => {
+  it("lists storey 0's pinched west roof face twice at (70, 70, 320), the fan from its least rotation", async () => {
     const b = await build(HIP_TOUCH_OFF);
     const x = vertexNear(b, [70, 70, HIP_TOUCH_OFF.storeyHeight + 70]);
     const west = facesWhere(b, is('Roof', 0)).filter(f => near(f.normal, [-Math.SQRT1_2, 0, Math.SQRT1_2]));
-    expect(west).toHaveLength(1);
-    expect(x.faces.filter(f => f === west[0].id)).toHaveLength(2);
-    expect(x.faces).toEqual(leastRotationOf(x.faces));
+    expect(west.map(f => f.id)).toEqual([5]);
+    // Faces 5 and 6 are storey 0's west and south roof faces, 9 and 11 storey 1's south and east walls.
+    expect(x.faces).toEqual([5, 6, 5, 11, 9]);
   });
 });
 
 describe('F1: a ShellEdge end inside another ShellEdge is a T-point', () => {
-  it("is listed inside storey 0's hip at storey 1's corner (70, 70, 320), off the lattice, which the hip passes through", async () => {
+  it("is listed inside storey 0's hip at storey 1's corner (70, 70, 320), which the hip passes through", async () => {
     const b = await build(HIP_TOUCH_OFF);
     const X: Vec3 = [70, 70, HIP_TOUCH_OFF.storeyHeight + 70];
     const x = vertexNear(b, X);
@@ -70,22 +65,26 @@ describe('F1: a ShellEdge end inside another ShellEdge is a T-point', () => {
       && Math.abs(e.a[0] - e.a[1]) <= SHELL_TOLERANCE_CM && Math.abs(e.b[0] - e.b[1]) <= SHELL_TOLERANCE_CM);
     const through = hips.filter(e => !near(e.a, X) && !near(e.b, X) && Math.min(e.a[0], e.b[0]) < 70 && Math.max(e.a[0], e.b[0]) > 70);
     expect(through).toHaveLength(1);
-    expect(b.shell.edges.filter(e => e.v.includes(x.id)).length).toBeGreaterThan(0);
-    const reg: VertexRegistry = {positions: b.shell.vertices.map(v => v.p), origins: [], byKey: new Map()};
-    const inside = insideEdges(b.edges, reg);
+    expect(edgesAtVertex(b.shell.edges, x.id).length).toBeGreaterThan(0);
+    const inside = insideEdges(b.edges, registryOf(b));
     expect(inside[x.id]).toEqual([through[0].id]);
     expect(inside.flatMap((edges, id) => (edges.length && id !== x.id ? [id] : []))).toEqual([]);
     for (const f of through[0].faces) expect(x.faces).toContain(f);
   });
 });
 
-describe('F3: a face meeting a vertex twice', () => {
-  it("names storey 0's pinched west roof face twice at (70, 70, 320)", async () => {
-    const b = await build(HIP_TOUCH_OFF);
-    const x = vertexNear(b, [70, 70, HIP_TOUCH_OFF.storeyHeight + 70]);
-    const west = facesWhere(b, is('Roof', 0)).filter(f => near(f.normal, [-Math.SQRT1_2, 0, Math.SQRT1_2]));
-    expect(west).toHaveLength(1);
-    expect(x.faces.filter(f => f === west[0].id).length).toBe(2);
+describe('F5: a vertex inside a ShellEdge that no fan at it reaches lists that ShellEdge\'s two faces as their own sheet', () => {
+  // WP5's review: storey 1's band touches storey 0 only along storey 0's north eave, y = 400 at z = 250, and its Underside
+  // (face 10) runs straight past the U's inner corners there, so each corner lies inside the SoffitJunction between
+  // storey 0's north Wall (face 3) and that Underside, which the fans at the corner (6, 11, 9 and 6, 13, 11) never reach.
+  it.each([
+    [[200, 400, 250], [3, 10, 6, 11, 9]],
+    [[800, 400, 250], [3, 10, 6, 13, 11]],
+  ] as const)('UpperUJoinedByEdgeContact at %j lists %j', async (p, faces) => {
+    const b = await build(UPPER_U_EDGE_CONTACT);
+    expect(fanFacesAt(b, [...p])).not.toContain(3);
+    expect(fanFacesAt(b, [...p])).not.toContain(10);
+    expect(vertexNear(b, [...p]).faces).toEqual(faces);
   });
 });
 
@@ -100,5 +99,7 @@ describe('C1: an upper wall flush over a lower reflex corner pinches one vertex 
     expect(sheets.map(s => s.length > 0)).toEqual([true, true]);
     const [first, second] = [...sheets].sort((a, c) => Math.min(...a) - Math.min(...c));
     expect(v[0].faces).toEqual([...first, ...second]);
+    // Faces 4 and 5 are storey 0's walls and 17 storey 1's underside; 10 and 12 are storey 0's roof faces and 16 storey 1's wall.
+    expect(v[0].faces).toEqual([4, 5, 17, 10, 16, 12]);
   });
 });

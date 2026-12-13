@@ -62,6 +62,7 @@ export const meshOrigin = (vertex: number, point: Vec3): MeshOrigin;    // was: 
 export interface VertexRegistry { positions: Vec3[]; origins: MeshOrigin[]; byKey: Map<string, number> }  // was: origins: VertexOrigin[]
 export function vertexAt(reg: VertexRegistry, p: Vec3, origin: MeshOrigin): number;                      // was: origin: VertexOrigin
 export interface FaceFan { halves: number[]; faces: number[] }                                           // was: also faceAt: number[]
+export const edgesAtVertex = (edges: readonly ShellEdge[], vertex: number): ShellEdge[];                // new (BSA.D413): decision 37's ShellEdges at a vertex
 // deleted: NetEdge, EdgeOrigin, FaceOrigin, VertexOrigin, findVertex
 ```
 

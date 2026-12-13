@@ -1,7 +1,7 @@
 // Spec decision 28: a legend that lists every colour in use. Built from the shell's own records and the same
 // visibility rules the draw buffers use (journal decision 98, F7), so a colour drawn is a colour listed and a count is
 // the count of what is shown.
-import {EDGE_KINDS, EdgeKind} from '../edges.ts';
+import {EDGE_KINDS} from '../edges.ts';
 import type {ShellBuild} from '../shell.ts';
 import type {ShellKind} from '../tags.ts';
 import {
@@ -42,10 +42,10 @@ function faceEntries(build: ShellBuild, storeys: ReadonlySet<number>): LegendEnt
   });
 }
 
-function edgeEntries(build: ShellBuild, storeys: ReadonlySet<number>, o: LegendOptions): LegendEntry[] {
-  const shell = o.layers.edges ? tally(build.shell.edges.filter(e => edgeShown(build, storeys, e.id)).map(e => e.kind)) : new Map<EdgeKind, number>();
+function edgeEntries(build: ShellBuild, storeys: ReadonlySet<number>): LegendEntry[] {
+  const count = tally(build.shell.edges.filter(e => edgeShown(build, storeys, e.id)).map(e => e.kind));
   return EDGE_KINDS.flatMap((k): LegendEntry[] => {
-    const n = shell.get(k);
+    const n = count.get(k);
     return k === 'Unclassified' || n === undefined ? [] : [{group: 'Edges', label: k, colour: EDGE_KIND_COLOUR[k], count: n}];
   });
 }
@@ -93,7 +93,7 @@ export function legendEntries(build: ShellBuild, options: LegendOptions): Legend
     : [];
   return [
     ...(layers.faces ? faceEntries(build, storeys) : []),
-    ...edgeEntries(build, storeys, options),
+    ...(layers.edges ? edgeEntries(build, storeys) : []),
     ...vertices,
     ...(options.raw ? rawEntries(build, storeys) : []),
     {group: 'Interaction', label: 'Hovered (outline)', colour: HOVER_COLOUR, count: null},

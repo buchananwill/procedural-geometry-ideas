@@ -368,8 +368,8 @@ export function divideAtZoneEnds(corners: Vec3[], g: Generating, storey: number)
 
 const vertexOf = (P: number[], i: number): Vec3 => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
 
-/** A vertical plane's coordinate along its line: y on a plane facing ±x, x on one facing ±y. */
-const axisAlong = (p: Plane3): AlongAxis => (Math.abs(p.n[0]) > 0.5 ? 1 : 0);
+/** A vertical plane's coordinate along its line, from its normal: y on a plane facing ±x, x on one facing ±y. */
+export const axisAlong = (n: Vec3): AlongAxis => (Math.abs(n[0]) > 0.5 ? 1 : 0);
 
 /**
  * The stretches of the vertical plane `plane`, measured along axis `along`, over which a wall of a storey that cuts `plan` stands
@@ -426,7 +426,7 @@ export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number, cut
     {n: inward, d: lineD + far},
   ];
   for (const plane of vertical) {
-    const along = axisAlong(plane);
+    const along = axisAlong(plane.n);
     const span = (o: Wall): GableZone => {
       const a = along === 0 ? o.a.x : o.a.y, c = along === 0 ? o.b.x : o.b.y;
       return {wall: o.id, lo: Math.min(a, c), hi: Math.max(a, c)};
