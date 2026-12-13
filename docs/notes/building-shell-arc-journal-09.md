@@ -658,6 +658,17 @@ session 3's own.
     cricket's plan is its piece rectangle.
   - **No second review cycle:** U4 is test-only, and the Opus audit over `fde018d..` reviews it again.
   - **Spec decisions 53, 58, 65 and 66 are amended in place, marked BSA.D453,** as BSA.D453 states them.
+- **459. `roof-parts-agreement`'s three reds are closed at `8da79dc`, an expected value a correct change moved: the test
+  compared a crickets-on union with algorithm B's run, which places none.** It now builds its union crickets-off
+  (`{crickets: false}`); cases 2d, 4j and 8a are green, 54 of 54 pass, and a 1 cm mutation turns 53 of them red. The
+  amendment to BSA.D447 is answered. Every red on the branch is now classed: the 119 of BSA.F149 less these three, plus
+  U4's four (BSA.F152).
+- **460. The merge-gating Opus audit is dispatched over `fde018d..8da79dc`** (U3, U4 and the `roof-parts-agreement`
+  fix), with BSA.D418's mandate past the diff: the interplay across units, the specs' claims of exactness and
+  equivalence (the closed-form ends, the crickets-off byte identity, the committed baseline), vacuous tests, and every
+  red's class. Brief: `Saved/session-9/audit-2/brief-audit.md`; report:
+  `Saved/Reviews/feature-covered-storey-roofs/audit-fde018d-crickets.md`. An upheld safety or correctness finding blocks
+  the merge until fixed through the normal loop.
 
 ## Findings
 
