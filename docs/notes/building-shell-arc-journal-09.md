@@ -717,6 +717,10 @@ session 3's own.
     their crickets. `cricketEnds`' other readings need a `ShellBuild`, which a Ring-less case cannot give.
   - **Next:** a review scoped to the fixes, `2931849..` the follow-ups, with the shape and safety reviewers; then full
     verification, which the merge cites with this audit.
+  - **AMENDED:** Done at 24bfacb and 62f961f: BridgeOverBlockAt45 is a fourth refused golden (class 10), all 13 re-pins
+    of 80d4909 converted; the SplitCourt8 twins are the note's class 12. golden.test.ts's green test
+    'BridgeOverBlockAt45 measures genus 2 where its pin expects 1' pins the defect's signature, so it is deleted
+    (BSA.D266).
 
 ## Findings
 
