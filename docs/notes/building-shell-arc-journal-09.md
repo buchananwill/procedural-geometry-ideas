@@ -43,10 +43,10 @@ surrounds a gable, and that what has no objective answer is the author's setting
 - Branch `feature/covered-storey-roofs`, cut from `main` at `afe94a6`. No upstream, nothing pushed or merged. Head at
   bootstrap `4884b2e`; the code is `767c1b2` (U3's rebuild), and `46c5515` and `4884b2e` touch only journals. The tree
   is clean but for the untracked `Saved/`.
-- **The last full-suite figure is BSA.F139's at `58e4125`: 9,584 passed of 9,615.** Nothing since has had a full suite.
-  BSA.F142's figures for `767c1b2` are the rebuild implementer's targeted runs and harness, not re-run by the lead.
-- **Being re-measured:** a verifier runs the full building-shell suite and typecheck at `4884b2e`, cleared by MCF,
-  recording to `Saved/session-9/state/record.md`. Its figure replaces this line.
+- **Measured at `4884b2e` (BSA.F143): 8,465 passed, 79 failed of 8,544, typecheck clean; four test files, the golden
+  drift test among them, do not collect (`no pin GapAligned1`).** The 31 reds of BSA.F139 are all still red; the other
+  48 are U3's.
+- The last green-by-class figure is BSA.F139's at `58e4125`: 9,584 passed of 9,615.
 
 ## 3. Operational manual
 
@@ -289,3 +289,23 @@ session 3's own.
     user before approving, as the user asked (§4).
 
 ## Findings
+
+- **F143. The full suite at `767c1b2` is 8,465 passed, 79 failed of 8,544, with typecheck clean; four test files do not
+  collect, because the rebuild removed `GapAligned1`'s pin and `tests/golden-fixtures.ts:77` still looks it up.** (a
+  Haiku verifier at 4884b2e (code 767c1b2), 2026-12-13; Saved/session-9/state/, totals checked by the lead against
+  test.log) It is the first full suite since BSA.F139's 9,584 of 9,615 at `58e4125`.
+  - **The uncollected files** are `golden.test.ts`, `viewer-catalogue.test.ts`, `viewer-defects.test.ts` and
+    `viewer-facts.test.ts`, all throwing `no pin GapAligned1`. BSA.F142 lists the cure of `GapAligned1` but not this
+    breakage, and the golden drift test is among what did not run. The 1,071 fewer tests than at `58e4125` are mostly
+    these files; the exact split is not counted.
+  - **All 31 of BSA.F139's reds are still red.** The other 48 sit in BSA.F142's classes 1 to 6 where named: `P56.330u`,
+    `G74h250u`, `Overhang@40`, `RidgeEdge8`; the `cleanMesh` caps of `Seed4Fuzz134` (eight tests), `Fuzz68` (two) and
+    `BridgeOverBlock@40` to `@43`; `GableUnderTowerCorner`'s tuck; `OppositeGablesTPartFacing`; `Court3` at two heights;
+    and about 14 stale `BridgeOverBlock` pins.
+  - **Red beyond BSA.F142's list:** `ColumnBesideGable35` (draft 12; BSA.F142 names it red in its text);
+    `export.test.ts`'s key list, which lacks `pointSinks`; `viewer-readout`; `roof-parts-agreement` cases 2d, 4j and 8a;
+    the `SplitCourt8` 300 cm twin; and the nudges `ApexEdge12`, `RidgeEdge12` and `OverhangApexOnEave12`.
+  - **Time:** the suite ran 1,945 s, of which `robustness.test.ts` took 1,941 s over 5,568 tests and
+    `holed-grid-fuzz.test.ts` 911 s. No per-test durations were recorded (`vitest.json` was not written).
+  - These reds belong to the tree the rebuild replaces. They are ruled by class after the rebuild (§4 item 3), with this
+    as the starting list beside BSA.F142's.
