@@ -595,6 +595,26 @@ session 3's own.
   - **Expected reds from here:** the 23 cutter-rim cases and the 8 baseline reds of BSA.F134.
   - **Three units have closed since `513b6c5` (U1, U2, the Cell removal), so the Opus audit runs now,** over
     `513b6c5..fde018d`, under `Saved/audit-1/brief-audit.md`.
+- **416. The Opus audit is ruled: all 9 findings upheld, the unconfirmed F4 included; they are fixed before U3 through
+  the normal loop (a fresh reviser, a review scoped to the fixes, full verification), and they block the merge until
+  then.** (BSA.F138)
+  - **F1 to F3, the thin-triangle hole:** an Internal triangle too thin to erode takes a real face's tag only where that
+    face's raw triangles cover all of it, uneroded, within the area tolerance; otherwise it stays Internal and is
+    counted. The region invariant reads it the same way, and a test reaches the branch with the audit's probe sliver.
+    Erring toward a counted survivor keeps a defect visible (BSA.D404). If `survivingInternal` then rises on any roster
+    build, the reviser stops and reports it.
+  - **F4, upheld:** `coveredZones` reads every island of storey n + 1's plan whose wall stands on the gable's plane over
+    the span, cut or not. This is prediction 54: the flush upper wall is the outer surface whether or not its island
+    cuts. It is measured: a visible face change on any golden, beyond conflicts cured, stops the reviser.
+  - **F5 and F6, the imprint (the audit's first ruling, adopted):** the region cut is kept. It is anchored by a
+    synthetic mesh that straddles a winner boundary, and the absence pins and the vacuous clause are deleted. If F4's
+    change shows the cut dead after all, it is measured again before any removal.
+  - **F8:** the linearity net checks each quarter's own middle as well, so a kink in any quarter shows; it stays a net,
+    not the proof. **F9:** decision 39's counter-clockwise fan order is checked as an invariant on every build again.
+  - **F7** is corrected by the amendments to BSA.F134 and BSA.F137.
+  - **Lost assertions:** the six deleted `NarrowUpperStorey` and `Port` replay inputs pass to U4, which re-measures the
+    goldens; F-C's link-refused clustering is recorded as held by engineered tests only; and tuck labelling on one
+    control fixture is accepted. The robustness counters need no restoring (the audit's second ruling, adopted).
 
 ## Findings
 
@@ -668,6 +688,8 @@ session 3's own.
     `golden.test.ts` fails to collect because the goldens lack `report.stranded`. All of these wait on the re-export.
   - The suite holds 834 fewer tests than BSA.F130's 9,813. `golden.test.ts`'s are uncounted while it fails to collect,
     and the rest are the pins U2 removed as cures (BSA.D403); the Opus audit accounts for them with BSA.F130's 74.
+  - **AMENDED by finding BSA.F138:** Its count of 834 fewer tests is wrong: it leaves out `golden.test.ts`'s tests,
+    uncounted while that file failed to collect. The audit's accounting from 513b6c5 to fde018d is BSA.F138.
 - **F135. The game never reads the shell document: production builds its own shell in C++ from an in-memory
   `building-shell/input@2` value (`ModularRoofSolver.cpp:661` → `BuildBuildingShell`), and the shell JSON is read only
   by C++ test support, from goldens vendored at prototype `8687136` into
@@ -701,3 +723,32 @@ session 3's own.
   - **The cutter-rim note, 23,** and **the baseline of BSA.F134, 8,** exactly as at U2's close. The ten `G5` and `G6`
     `u` members now read one Unclassified Edge, as the spec's decision 17 says.
   - The per-storey fold check (BSA.D412) adds no red over the full suite.
+  - **AMENDED by finding BSA.F138:** Its 8,785 leaves out `golden.test.ts`'s 810 tests, uncounted while that file failed
+    to collect; at `fde018d` the suite holds 9,595.
+- **F138. The Opus audit over `513b6c5..fde018d` (U1, U2 and the Cell removal) finds 9 findings, one unconfirmed. The
+  chief one, confirmed by probe: `holdersOfTriangle` (`regions.ts:134`) reads an Internal triangle under 0.005 cm
+  inradius at its centroid, the read BSA.D404 forbids, so a true survivor can be retagged and hidden from
+  `survivingInternal`.** (the Opus audit over 513b6c5..fde018d, 2026-12-13,
+  Saved/Reviews/feature-covered-storey-roofs/audit-513b6c5-cell-removal.md; probes in its own copies; not re-run by the
+  lead) A probe sliver `[[1,5],[19,5],[1,5.004]]` over a roof covering only `[0,10]²` was retagged Roof although x 10 to
+  19 is held by no real face. The region invariant copies the same fallback (`winning-regions.ts:77-81`), and no test
+  reaches that branch.
+  - **The specs' claims:** `buryDepth`'s sweep has no blind spot found, though its linearity net checks only quarters
+    and middle (`bury.ts:47-49`). The re-tag rule holds for ordinary triangles. `faceSources` matches by construction
+    save at the three tolerance cases the spec names; the measurement behind it is not committed, so no test re-runs it.
+    The cut condition holds along the island and cutter outlines.
+  - **Unconfirmed:** `coveredZones` reads only `plan.cuts`, so a gable kept under a flush wall of an island that cuts
+    nothing still contests that wall; four probes reported "Wall storey 1 over Gable storey 0" conflicts. No roster
+    fixture is named.
+  - **Vacuous or pinning tests:** `imprint.test.ts`'s closure clause cannot fail with `IMPRINTED` empty, and two
+    assertions pin "the imprint cuts nothing". Decision 39's counter-clockwise fan order is checked on no build since
+    `cyclicOrderViolations` was deleted.
+  - **The test count:** 9,887 at `513b6c5`, 9,595 at `fde018d`, a drop of 292: −22 `cells.test.ts`; −158 `shell.test.ts`
+    (152 Cell-only); −122 `viewer-pinned` and −76 `viewer-facts`, entries removed with their pins; −39 `tuck.test.ts`
+    (cures merged); −4 `golden`; −12 others; +112 new files; +18 `provenance`; +3 `robustness`; +8 others.
+  - **Lost assertions nothing remaining checks:** fan order; the C++ replay of the six `NarrowUpperStorey` and `Port`
+    golden inputs, deleted in U1; the imprint's cut on any production build; tuck labelling on the rise-gable tuck
+    class, now on one control fixture; production builds reaching F-C's link-refused clustering, now held by engineered
+    tests only.
+  - **On the open items:** the imprint's region cut is not dead, since towers that cut nothing still make 4 or 5 winner
+    boundaries each, but nothing anchors it. The lost robustness counters need no restoring.
