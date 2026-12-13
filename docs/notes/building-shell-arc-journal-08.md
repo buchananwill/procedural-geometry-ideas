@@ -9,8 +9,10 @@ record_of: ["./building-shell-covered-storey-roofs-decisions.md", "./building-sh
 
 # Building shell arc: session 8 journal
 
-**This is the head of the thread**, continuing [session 7](./building-shell-arc-journal-07.md). Decisions continue at
-387 and findings at F131, cited project-wide as BSA.D387 and BSA.F131.
+**Superseded as head by [session 9](./building-shell-arc-journal-09.md),** closed at a fresh context for session 9:
+cricket placement by construction, the off switch, then U3's rebuild on 2026-12-13 with decision 432 and finding F142.
+Continues [session 7](./building-shell-arc-journal-07.md). Decisions continue at 387 and findings at F131, cited
+project-wide as BSA.D387 and BSA.F131.
 
 ## Reading order for a fresh context
 
