@@ -3,7 +3,7 @@
 import {describe, expect, it} from 'vitest';
 import {CLEAN_MAX_MOVE_CM, CLEAN_TOLERANCE_CM, NO_CLEAN, cleanMesh, float32Ulp, meetMargin, meshOf} from '../src/clean.ts';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
-import {SHELL_FIXTURES, ShellFixture, internalRings, ring, storeysOf} from '../src/fixture.ts';
+import {COVERED_STOREY_FIXTURES, SHELL_FIXTURES, ShellFixture, internalRings, named, ring, storeysOf} from '../src/fixture.ts';
 import {getManifold} from '../src/manifold.ts';
 import type {ShellMesh} from '../src/mesh.ts';
 import {StoreyPlan, buildStoreyParts, makePartContext, planChecked, planStorey, storeyForms} from '../src/storey.ts';
@@ -35,15 +35,17 @@ async function capUnion(): Promise<ShellUnion> {
     const rings = CAP.rings.flatMap((ring, index) => (ring.baseStorey <= n && n < ring.baseStorey + ring.storeys ? [{index, ring}] : []));
     return planChecked(CAP.name, n, n * CAP.storeyHeight, (n + 1) * CAP.storeyHeight, storeyForms(rings).building);
   });
-  return unionUncut(CAP.name, plans);
+  return unionWithoutCutOrEnds(CAP.name, plans);
 }
 
 /**
- * `plans` unioned with no cut: the raw parts the pipeline built before covered-storey roofs decision 23. The cut removes the roof
- * under a storey above, so it removes the near pairs and the cap these tests feed the cleaning; the cleaning's cases are built here
- * as they were (BSA.F132).
+ * `plans` unioned with neither the cut nor the wedges' ends: the raw parts the pipeline built before covered-storey roofs
+ * decisions 17 and 23, so no build the pipeline makes now. `withCutsAndEnds` is skipped whole: the wedges run to their own far
+ * ends as well as the roof under a storey above staying uncut. The cut removes the near pairs and the cap these tests feed the
+ * cleaning, and the ends move the wedges around them; the cleaning's engineered cases are built here as they were (BSA.F132).
+ * The cleaning's paths that a production build does reach are anchored beside them, on the pipeline's own builds.
  */
-async function unionUncut(label: string, plans: StoreyPlan[]): Promise<ShellUnion> {
+async function unionWithoutCutOrEnds(label: string, plans: StoreyPlan[]): Promise<ShellUnion> {
   const wasm = await getManifold();
   const tags = makeShellTags();
   const ctx = makePartContext(wasm, tags);
@@ -52,7 +54,7 @@ async function unionUncut(label: string, plans: StoreyPlan[]): Promise<ShellUnio
   return unionRawParts(wasm, label, decided, ctx.parts, tags);
 }
 
-const unionFixtureUncut = (f: ShellFixture): Promise<ShellUnion> => unionUncut(f.name, storeysOf(f).map(n => planStorey(f, n)));
+const unionFixtureWithoutCutOrEnds = (f: ShellFixture): Promise<ShellUnion> => unionWithoutCutOrEnds(f.name, storeysOf(f).map(n => planStorey(f, n)));
 
 /** The union's mesh before the cleaning, taken again from the parts `unionShell` kept. */
 async function rawUnion(u: ShellUnion): Promise<ShellMesh> {
@@ -102,7 +104,7 @@ describe('the cleaning tolerance (journal decision 101, F36)', () => {
 
   it("is beyond manifold-3d 3.2.1's own simplify, whose short-edge collapse stops at the mesh's float32 epsilon", async () => {
     const wasm = await getManifold();
-    const u = await unionFixtureUncut(NEAR_PAIRS);
+    const u = await unionFixtureWithoutCutOrEnds(NEAR_PAIRS);
     const ms = u.parts.map(p => partManifold(wasm, p));
     const m = wasm.Manifold.union(ms);
     const s = m.simplify(CLEAN_TOLERANCE_CM);
@@ -117,9 +119,23 @@ describe('the cleaning tolerance (journal decision 101, F36)', () => {
   });
 });
 
+describe('cleanMesh on the pipeline\'s own builds', () => {
+  // The merge, anchored where no engineered input is needed: GableUnderTowerCorner, cut and ended as `unionShell` builds it, leaves vertices
+  // nearer than the tolerance for the cleaning to cluster (found by sweeping every roster at BSA.D404, with Seed4Fuzz134, which `robustness.test.ts` holds).
+  it('merges the near-coincident vertices of GableUnderTowerCorner, leaving no edge under the tolerance and a closed manifold of the union\'s area', async () => {
+    const u = await unionShell(named(COVERED_STOREY_FIXTURES, 'GableUnderTowerCorner', 'the covered-storey fixtures'));
+    const raw = await rawUnion(u);
+    expect(u.clean.merged).toBeGreaterThan(0);
+    expect(Math.min(...edgeLengths(u.mesh))).toBeGreaterThanOrEqual(CLEAN_TOLERANCE_CM);
+    expect({status: u.status, closed: u.closed}).toEqual({status: 'NoError', closed: true});
+    expect(Math.abs(surface(u.mesh) - surface(raw))).toBeLessThan(AREA_TOL);
+    expect(offPlane(u)).toEqual([]);
+  });
+});
+
 describe('cleanMesh', () => {
   it("merges the near-coincident pairs, leaving no edge under the tolerance and a closed manifold of the union's area", async () => {
-    const u = await unionFixtureUncut(NEAR_PAIRS);
+    const u = await unionFixtureWithoutCutOrEnds(NEAR_PAIRS);
     const raw = await rawUnion(u);
     expect(Math.min(...edgeLengths(raw))).toBeLessThan(3e-4);
     expect(u.clean.merged).toBe(4);

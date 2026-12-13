@@ -90,9 +90,10 @@ const standsOutBetween = (events: readonly number[], runs: readonly Interval[]):
  *
  * The depth returned is the first at which the section is inside, found exactly: every gap is linear between two events, so a
  * run of inside depths is found however narrow, down to `ROOT_MARGIN_CM`, four orders under the shell's tolerance. A narrower
- * run, and an interval between events no wider than `MIN_SPAN_CM`, are read once. Where the run begins at a step, an event
- * depth, the end is `SHELL_TOLERANCE_CM` past it, if the section stays inside by the clearance that far, so the end face lies
- * inside the host and never coplanar with the step's wall.
+ * run, and an interval between events no wider than `MIN_SPAN_CM`, are read once. Where the run begins at a step, within
+ * `SHELL_TOLERANCE_CM` of an event depth (a post-step gap just above the clearance has its root a hair past the step, BSA.D404),
+ * the end is `SHELL_TOLERANCE_CM` past where the run begins, if the section stays inside by the clearance that far, so the end
+ * face lies inside the host and never coplanar with the step's wall.
  */
 export function buryDepth(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[]): number | undefined {
   const reach = pieceFar(plan.building, piece);
@@ -103,7 +104,7 @@ export function buryDepth(plan: StoreyPlan, piece: Piece, above: readonly Storey
   const burial = runs.find((run, k) => k > 0 || run.lo - events[0] > MIN_RUN_CM);
   if (!burial) return standsOutBetween(events, runs) ? undefined : 0;
   if (burial.lo <= SHELL_TOLERANCE_CM) return 0;
-  const atStep = events.includes(burial.lo) && burial.hi - burial.lo >= SHELL_TOLERANCE_CM;
+  const atStep = events.some(event => Math.abs(event - burial.lo) <= SHELL_TOLERANCE_CM) && burial.hi - burial.lo >= SHELL_TOLERANCE_CM;
   return atStep ? burial.lo + SHELL_TOLERANCE_CM : burial.lo;
 }
 

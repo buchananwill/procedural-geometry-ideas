@@ -253,17 +253,19 @@ describe("the wire format's pitch ends (journal decision 143): the sweep's box f
 
 describe("journal decision 122's fresh-seed reproducers, each cured", () => {
   // The cleaning's cures G1 and F-C (journal decision 122) were anchored here by a counter (`sheetTris`, `merged` above 0). Covered-storey
-  // roofs decision 23's cut moved the unions of `Seed12Fuzz17`, `Seed8Fuzz73` and `Seed5Fuzz89`, so none reaches its cleaning step now:
-  // each is held clean by every invariant, and the counter is dropped. `Seed5Fuzz46` still reaches it.
+  // roofs decision 23's cut moved the unions of `Seed12Fuzz17`, `Seed8Fuzz73` and `Seed5Fuzz89`: a sweep of every roster at BSA.D404 finds
+  // `sheetTris` 0 in all three at each height, and `merged` 0 in `Seed5Fuzz89`. Each is held clean by every invariant, and its test says
+  // only that. `Seed5Fuzz46` (`sheetTris` 4 at each height) anchors G1's dropped and stitched sheet, and `Seed4Fuzz134` (`merged` 1, below)
+  // the clustering.
   it.each([[250], [263], [300]] as const)('G1: Seed5Fuzz46 at %i cm, its unfused pillow dropped as a zero-volume sheet', async h => {
     expect((await holds(seededFixture(5, 46, h))).union.clean.sheetTris).toBeGreaterThan(0);
   });
 
-  it.each([[12, 17, 250], [8, 73, 300]] as const)('G1: Seed%iFuzz%i at %i cm, once its prism top and gable bottom left unfused, dropped and stitched', async (s, k, h) => {
+  it.each([[12, 17, 250], [8, 73, 300]] as const)('Seed%iFuzz%i at %i cm builds and keeps every invariant', async (s, k, h) => {
     await holds(seededFixture(s, k, h));
   });
 
-  it.each([[250], [263], [300]] as const)('F-C: Seed5Fuzz89 at %i cm, once three vertices 1.2e-4 cm apart clustered, where the link check refused the collapse', async h => {
+  it.each([[250], [263], [300]] as const)('Seed5Fuzz89 at %i cm builds and keeps every invariant', async h => {
     await holds(seededFixture(5, 89, h));
   });
 

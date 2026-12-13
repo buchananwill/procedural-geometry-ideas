@@ -68,7 +68,8 @@ const underStack = (readings: readonly StretchReading[]): boolean => readings.ev
  * inside the island's: a steep roof can stand under the stack at the outline and through it a centimetre in, and the rim
  * the cutter leaves would show its cut face above the storey over it (BSA.F132, `Seed11Fuzz10`). Every stretch of
  * each outline is read between the places the roof changes plane, so no peak between two read points is missed
- * (BSA.D388). `PlanIsland.island` indexes the wall outline's islands, and `storey` is n + 1.
+ * (BSA.D388). An island too thin to inset has no cutter outline, so it is no cut island: it stays out of the result, and so
+ * out of the cut and the rim tagging (BSA.D404). `PlanIsland.island` indexes the wall outline's islands, and `storey` is n + 1.
  */
 export function cutIslandsOver(wasm: Wasm, plan: StoreyPlan, above: StackAbove): PlanIsland[] {
   const over = above.plans[0];
@@ -78,7 +79,8 @@ export function cutIslandsOver(wasm: Wasm, plan: StoreyPlan, above: StackAbove):
     const planIsland: PlanIsland = {storey: plan.storey + 1, island, loops: compLoops(comp)};
     const outline = readLoops(plan, above, lines, planIsland.loops);
     if (outline.length === 0 || !underStack(outline)) return [];
-    return underStack(readLoops(plan, above, lines, cutterLoops(wasm, planIsland))) ? [planIsland] : [];
+    const cutter = cutterLoops(wasm, planIsland);
+    return cutter.length > 0 && underStack(readLoops(plan, above, lines, cutter)) ? [planIsland] : [];
   });
 }
 
@@ -87,7 +89,7 @@ export function cutIslandsOver(wasm: Wasm, plan: StoreyPlan, above: StackAbove):
 /** How high a cutter reaches above its start: without limit, as far as any storey stands. */
 const CUTTER_RISE_CM = 100_000;
 
-/** A cut island's cutter outline: its loops inset `CUTTER_INSET_CM`, outer loops counter-clockwise and holes clockwise, as Manifold gives them. Empty where the island is too thin to inset. */
+/** A cut island's cutter outline: its loops inset `CUTTER_INSET_CM`, outer loops counter-clockwise and holes clockwise, as Manifold gives them. Empty where the island is too thin to inset, and then it is no cut island (`cutIslandsOver`). */
 function cutterLoops(wasm: Wasm, island: PlanIsland): Pt[][] {
   return withSections(keep => keep(regionOf(wasm, keep, island.loops, 'EvenOdd').offset(-CUTTER_INSET_CM, 'Miter')).toPolygons().map(loop => loop.map(fromVec2)));
 }
@@ -96,7 +98,7 @@ function cutterLoops(wasm: Wasm, island: PlanIsland): Pt[][] {
 export interface PlanCut { wasm: Wasm; plan: StoreyPlan; cutters: Pt[][][] }
 
 export const planCut = (wasm: Wasm, plan: StoreyPlan): PlanCut =>
-  ({wasm, plan, cutters: plan.cuts.map(island => cutterLoops(wasm, island)).filter(loops => loops.length > 0)});
+  ({wasm, plan, cutters: plan.cuts.map(island => cutterLoops(wasm, island))});
 
 /**
  * The vertical plane through the edge `a` to `b` of a cutter's outline, facing out of the part the cutter is cut from: into

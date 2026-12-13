@@ -1,8 +1,11 @@
 // Spec decision 15's winning regions, read off the raw faces. On one oriented plane, a point's holders are the
 // identities (decision 10) whose raw triangles hold it; its winner is the strongest of them by decision 14's order.
 // The re-tag pass (`union.ts`) reads the winner at each output triangle's centroid, and the imprint (`imprint.ts`) cuts
-// the output mesh along every line where the winner changes, so that one centroid speaks for the whole triangle.
+// the output mesh along every line where the winner changes, so that one centroid speaks for the whole triangle. An Internal
+// triangle is never imprinted, so it is read whole instead (`holdersOfTriangle`), never at its centroid.
+import type {Vec2} from 'manifold-3d';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
+import {AREA_EPS_PER_CM2, Convex, area2, ccw, erode, uncoveredArea} from './convex-2d.ts';
 import type {RawPart} from './storey.ts';
 import {FaceTag, Plane3, ShellTags, Vec3, identityKey, retagCompare, samePlane} from './tags.ts';
 import {cross3, dot3, scale3, sub3, unit3} from './vec3.ts';
@@ -44,6 +47,20 @@ export function ontoPlane(q: Vec3, p: Plane3): Vec3 {
   return sub3(q, scale3(p.n, dot3(p.n, q) - p.d));
 }
 
+/** A point's 2D coordinates in plane `p`'s own frame, unforeshortened: the point is projected onto the plane first. */
+export function planeFrame(p: Plane3): (q: Vec3) => Vec2 {
+  const e1 = unit3(cross3(p.n, Math.abs(p.n[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]));
+  const e2 = cross3(p.n, e1);
+  return q => { const r = ontoPlane(q, p); return [dot3(r, e1), dot3(r, e2)]; };
+}
+
+/**
+ * How far inside every side of an Internal triangle the whole-triangle read looks, in cm: half the shell's tolerance, beyond
+ * the re-tag slack plus the 1.6e-3 cm a cleaned vertex may have moved (journal decision 110), so the eroded triangle meets only
+ * the faces on its own side of any boundary it lies along. A triangle too thin to erode is read at its centroid.
+ */
+export const HELD_INSET_CM = SHELL_TOLERANCE_CM / 2;
+
 /** One build's raw faces, prepared for reading winning regions on any face's plane. */
 export interface RegionModel {
   tags: ShellTags;
@@ -59,6 +76,13 @@ export interface RegionModel {
    * peer does.
    */
   holdersAt(f: number, q: Vec3): FaceTag[];
+  /**
+   * The identities whose raw triangles hold every part of the triangle `corners`, projected onto faceID `f`'s plane, strongest
+   * first: the triangle, eroded by `HELD_INSET_CM`, less their raw triangles leaves no area. An identity that holds only part
+   * of it is no holder. One tag each, the lowest peer's whose raw triangles stand under the triangle. A triangle too thin to
+   * erode is read at its centroid (`holdersAt`).
+   */
+  holdersOfTriangle(f: number, corners: readonly Vec3[]): FaceTag[];
 }
 
 /** Prepares every raw part's triangles, per faceID, for the region reads. */
@@ -104,5 +128,25 @@ export function makeRegionModel(parts: RawPart[], tags: ShellTags): RegionModel 
     }
     return [...found.values()].sort(retagCompare);
   };
-  return {tags, raw, peersOf, identitiesOn, holdersAt};
+  const holdersOfTriangle = (f: number, corners: readonly Vec3[]): FaceTag[] => {
+    const to2 = planeFrame(planes[f]);
+    const eroded = erode(ccw(corners.map(to2)), HELD_INSET_CM);
+    if (!eroded) return holdersAt(f, scale3(corners.reduce((s, c) => [s[0] + c[0], s[1] + c[1], s[2] + c[2]]), 1 / corners.length));
+    const eps = AREA_EPS_PER_CM2 * Math.max(1, area2(eroded));
+    const lo = [0, 1, 2].map(a => Math.min(...corners.map(c => c[a])));
+    const hi = [0, 1, 2].map(a => Math.max(...corners.map(c => c[a])));
+    const standsUnder = (r: RawTri): boolean => [0, 1, 2].every(a => r.lo[a] <= hi[a] && r.hi[a] >= lo[a]);
+    const byIdentity = new Map<string, number[]>();
+    for (const g of peersOf(f)) {
+      const k = identityKey(table[g], planes[f], clusters);
+      byIdentity.set(k, [...byIdentity.get(k) ?? [], g]);
+    }
+    const held: FaceTag[] = [];
+    for (const faces of byIdentity.values()) {
+      const near = faces.map(g => ({g, tris: raw[g].filter(standsUnder).map((r): Convex => ccw(r.edges.map(e => to2(e.o))))})).filter(x => x.tris.length > 0);
+      if (near.length && uncoveredArea([eroded], near.flatMap(x => x.tris)) <= eps) held.push(table[near[0].g]);
+    }
+    return held.sort(retagCompare);
+  };
+  return {tags, raw, peersOf, identitiesOn, holdersAt, holdersOfTriangle};
 }

@@ -19,7 +19,7 @@ import type {StrandedPiece} from './shell.ts';
 import {PartContext, RawPart, StoreyPlan, buildStoreyParts, makePartContext, planStorey} from './storey.ts';
 import {FaceTag, Plane3, ShellTags, Vec3, identityKey, makeShellTags, planeLabel, tagLabel} from './tags.ts';
 import {TuckModel, TuckStats, cutTucks, findTucks, labelTucks} from './tuck.ts';
-import {cross3, sub3} from './vec3.ts';
+import {cross3, pointAt, sub3} from './vec3.ts';
 
 export {RETAG_SLACK_CM, prepareRawTri, rawTriHolds} from './regions.ts';
 export type {RawTri, RawTriEdge} from './regions.ts';
@@ -144,8 +144,9 @@ function remeshedGenus(wasm: Wasm, mesh: ShellMesh, what: string): number {
 /**
  * Spec decision 15 as amended (journal decision 111): each output triangle is tagged by the winner at its centroid among
  * the raw triangles on its oriented plane that hold it, its own faceID's included only when they hold it. The imprint
- * has already cut the mesh so that every triangle lies within one winning region. A centroid no raw face holds keeps
- * its faceID's tag.
+ * has already cut the mesh so that every non-Internal triangle lies within one winning region. A centroid no raw face holds keeps
+ * its faceID's tag. An Internal triangle is never imprinted, so it is judged whole, never at its centroid (BSA.D404): it takes a
+ * real face's tag only where that face holds all of it, and otherwise stays Internal, to be counted as a survivor.
  */
 export function retagPass(label: string, mesh: ShellMesh, model: RegionModel): RetagResult {
   const {table, planes} = model.tags;
@@ -156,9 +157,10 @@ export function retagPass(label: string, mesh: ShellMesh, model: RegionModel): R
     const f = mesh.faceIDs[t];
     const own = table[f];
     if (!own) throw new Error(`${label}: output triangle ${t} carries faceID ${f}, which no raw part issued`);
-    const mean = (ax: number): number => (P[3 * mesh.tris[3 * t] + ax] + P[3 * mesh.tris[3 * t + 1] + ax] + P[3 * mesh.tris[3 * t + 2] + ax]) / 3;
-    const held = model.holdersAt(f, [mean(0), mean(1), mean(2)]);
-    // An Internal triangle a real face holds is that face: the rim a cut leaves lies under the wall that covers it, so Manifold's pick of the coplanar overlap's faceID is no leak.
+    const corners = [0, 1, 2].map(j => pointAt(P, mesh.tris[3 * t + j]));
+    const mean = (ax: number): number => (corners[0][ax] + corners[1][ax] + corners[2][ax]) / 3;
+    // An Internal triangle a real face holds whole is that face: the rim a cut leaves lies under the wall that covers it, so Manifold's pick of the coplanar overlap's faceID is no leak.
+    const held = own.kind === 'Internal' ? model.holdersOfTriangle(f, corners) : model.holdersAt(f, [mean(0), mean(1), mean(2)]);
     const ranked = held.length ? held : [own];
     const winner = ranked[0];
     for (const loser of ranked.slice(1)) conflicts.add(`${label}: ${planeLabel(planes[f])}: ${tagLabel(winner)} over ${tagLabel(loser)}`);

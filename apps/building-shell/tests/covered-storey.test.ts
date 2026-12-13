@@ -18,7 +18,7 @@ import {pieceFar} from '../src/rise.ts';
 import {Pt, Rect, Wall, buildFromRects, compLoops, polyArea} from '../src/roof/model.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import {strandedWarning, swallowedWarning} from '../src/shell.ts';
-import {PartKind, RawPart, StoreyPlan, buildStoreyParts, makePartContext, planBuilding, planStorey} from '../src/storey.ts';
+import {PartKind, RawPart, StoreyPlan, buildStoreyParts, coveredZones, makePartContext, planBuilding, planStorey} from '../src/storey.ts';
 import {makeShellTags} from '../src/tags.ts';
 import {strandedPieces, unionPlans} from '../src/union.ts';
 import {weldAndSnap} from '../src/weld.ts';
@@ -524,6 +524,16 @@ describe('decisions 22 to 24: which islands cut', () => {
     });
   });
 
+  it('an island too thin to inset is no cut island, though the roof stands under the stack at its outline (BSA.D404): it stays out of the cuts, so no cutter and no rim face is made for it', () => {
+    const wideEnough = (w: number): ShellFixture => shellFixture(`Strip${w}`, [ring([0, 0, 1000, 1000], 0, 1, 45), ring([100, 100, 100 + w, 600], 1, 1, 45)]);
+    // With an inset of 1 cm each side, a strip 3 cm wide keeps a cutter outline 1 cm wide, and one 1.5 cm wide keeps none.
+    expect(cutIslands(wideEnough(3), 0).map(c => [c.storey, c.island])).toEqual([[1, 0]]);
+    expect(cutIslands(wideEnough(1.5), 0)).toEqual([]);
+    const [ended] = withCutsAndEnds(wasm, [planStorey(wideEnough(1.5), 0), planStorey(wideEnough(1.5), 1)]);
+    expect(ended.cuts).toEqual([]);
+    expect(planCut(wasm, ended).cutters).toEqual([]);
+  });
+
   it('an island the roof pokes above at its outline cuts nothing, all or nothing: the tower of the long block', () => {
     const f = covered('LongBlockTower');
     expect(cutIslands(f, 0)).toEqual([]);
@@ -615,6 +625,17 @@ describe('decisions 17 to 19: where a wedge ends', () => {
     expect(buryDepth(lower, piece, [sliver])).toBeCloseTo(100, 6);
   });
 
+  it('a wedge buried a hair past a step, where the gap after the step is just above the clearance, still ends a tolerance inside the run it begins (BSA.D404)', () => {
+    const lower = gabledWest(30);
+    const [piece] = lower.roof.pieces;
+    // The wedge's apex stands 300 tan 30 over its plate. The storey above is 100 cm wide at x = 100 to 200 with its plate 0.003 cm over that apex, so
+    // its roof, 1 cm higher per cm in, buries the section from 0.007 cm in: the run's root is 0.007 cm past the step, not at it.
+    const apex = 250 + 300 * tanDeg(30);
+    const over = 0.003;
+    const slab = storeyOver(1, [100, 0, 200, 600], 250, apex + over - 250);
+    expect(buryDepth(lower, piece, [slab])).toBeCloseTo(100 + (-INSIDE - over) + SHELL_TOLERANCE_CM, 4);
+  });
+
   it('a wedge wholly inside the storey above stands out nowhere: it ends at depth 0, builds no part, its roof cut away under that storey', () => {
     const [lower, upper] = hiddenPair();
     const [piece] = lower.roof.pieces;
@@ -673,8 +694,9 @@ describe('decisions 17 to 19: where a wedge ends', () => {
       const cut = {...s1, cuts: [{storey: 2, island: 0, loops: compLoops(s2.building.comps[0])}]};
       // The join is a step at 600 - 500 - tolerance cm in, and the wedge ends a tolerance past it.
       expect(buryDepth(steep, steepPiece, [s1, s2])).toBeCloseTo(600 - 500, 4);
-      // Without the lower roof the wedge's flanks stand on the hip roof's own planes, and the wedge is buried only where its far plane sinks under the lower storey's prism (500).
-      expect(buryDepth(steep, steepPiece, [cut, s2])).toBeCloseTo(1000 - (500 - 250 - SHELL_TOLERANCE_CM) / tanDeg(60), 4);
+      // Without the lower roof the wedge's flanks stand on the hip roof's own planes, and the wedge is buried only where its far plane sinks under the lower storey's prism (500) by the clearance.
+      // That depth is an event of the search (where the far plane crosses the clearance under the prism's top), so the run begins at an event and the wedge ends a tolerance past it (BSA.D404).
+      expect(buryDepth(steep, steepPiece, [cut, s2])).toBeCloseTo(1000 - (500 - 250 - SHELL_TOLERANCE_CM) / tanDeg(60) + SHELL_TOLERANCE_CM, 4);
     });
   });
 
@@ -732,8 +754,34 @@ describe('decision 23: the cutter', () => {
     for (const loop of loops) expect(polyArea(loop)).toBeCloseTo(48 ** 2, 3);
   });
 
-  it('an island too thin to inset makes no cutter', () => {
-    expect(cutterOf([square(0, 0, 1.5, 100)])).toEqual([]);
+  describe('the zones a cut island\'s walls cover on a gable piece\'s planes (`coveredZones`)', () => {
+    const cutBy = (...islands: Pt[][][]): StoreyPlan => ({...plan, cuts: islands.map((loops, island): PlanIsland => ({storey: 1, island, loops}))});
+    const wall = (lo: number, hi: number) => [{wall: -1, lo, hi, internal: true}];
+
+    it('is Internal over the span of the wall the plane carries, and only there, measured along the plane\'s line', () => {
+      const island = cutBy([square(100, 100, 400, 300)]);
+      expect(coveredZones(island, {n: [0, -1, 0], d: -100}, 0)).toEqual(wall(100, 400));
+      expect(coveredZones(island, {n: [1, 0, 0], d: 400}, 1)).toEqual(wall(100, 300));
+    });
+
+    it('matches a plane only where it faces the way the wall does, and stands where the wall does', () => {
+      const island = cutBy([square(100, 100, 400, 300)]);
+      expect(coveredZones(island, {n: [0, 1, 0], d: 100}, 0)).toEqual([]);
+      expect(coveredZones(island, {n: [0, -1, 0], d: -101}, 0)).toEqual([]);
+    });
+
+    it('matches the wall of a hole, which faces into the hole', () => {
+      const island = cutBy([square(0, 0, 1000, 600), square(300, 200, 700, 400).reverse()]);
+      expect(coveredZones(island, {n: [0, -1, 0], d: -400}, 0)).toEqual(wall(300, 700));
+      expect(coveredZones(island, {n: [0, 1, 0], d: 400}, 0)).toEqual([]);
+      expect(coveredZones(island, {n: [0, 1, 0], d: 600}, 0)).toEqual(wall(0, 1000));
+    });
+
+    it('lists the walls of every cut island on the plane, and none where nothing cuts', () => {
+      const two = cutBy([square(100, 100, 400, 300)], [square(600, 100, 900, 300)]);
+      expect(coveredZones(two, {n: [0, -1, 0], d: -100}, 0)).toEqual([...wall(100, 400), ...wall(600, 900)]);
+      expect(coveredZones(plan, {n: [0, -1, 0], d: -100}, 0)).toEqual([]);
+    });
   });
 
   it('cuts a gable piece, leaving it closed and showing no Internal face: a gabled wing under a storey that covers part of its band', async () => {

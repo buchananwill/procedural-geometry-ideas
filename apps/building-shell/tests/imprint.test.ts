@@ -21,7 +21,11 @@ const robustnessCases = (h: number): ShellFixture[] => [...sweepFixtures(h), ...
  * The cases the imprint cuts: none. Four 300 cm sweep cases needed it (`P30.380u`, `P31.937u`, `P36.089u`, `P39.376u`) while a
  * gable stood under the storey above's wall as raw faces that contested its identity; the rim a cut leaves of that gable is now
  * Internal under the wall that covers it (covered-storey roofs decision 23, BSA.F132), so the contest, and the winner boundary
- * the imprint cut along, are gone.
+ * the imprint cut along, are gone. A sweep at BSA.D404 of 5,400 builds (the fixtures, the covered-storey fixtures, the pitch sweeps, the
+ * pitch by storey height grid, the random Ring seeds 1 to 4, the courtyards, U shapes and split bands of seeds 1 and 2, the nudges, the pitch
+ * ends, the roster's 130 pitch cases each, the near-touching pairs and decision 122's reproducers, at 250 and 300 cm where the roster has
+ * both) found `imprint.added` 0 in every one: no production build in the roster needs the imprint's cut, so `imprintRegions`' cut is anchored
+ * by none (the tuck pass runs `cutAlongBoundaries` on its own builds). The winner boundaries themselves (`imprint.boundaries`) are found in most.
  */
 const IMPRINTED: Record<number, string[]> = {
   300: [],
@@ -59,7 +63,8 @@ describe('the imprint on the fixtures (spec decision 15 as amended)', () => {
 
   // Covered-storey roofs predictions 54 and 58 (amended): NarrowUpperStoreyGabled, the one fixture the imprint cut (F41), has no
   // Wall over Gable on y = 0 now, since the lower gable is clipped off the covered stretch.
-  it('cuts no fixture, and leaves NarrowUpperStoreyGabled closed', () => {
+  it('finds the winner boundaries of NarrowUpperStoreyGabled, cuts no fixture, and leaves it closed', () => {
+    expect(get('NarrowUpperStoreyGabled').imprint.boundaries).toBeGreaterThan(0);
     expect(SHELL_FIXTURES.filter(f => get(f.name).imprint.added > 0).map(f => f.name)).toEqual([]);
     const u = get('NarrowUpperStoreyGabled');
     expect({status: u.status, closed: u.closed, genus: u.genus}).toEqual({status: 'NoError', closed: true, genus: 0});
@@ -92,7 +97,7 @@ describe.each([REVIEWER_STOREY_HEIGHT_CM, STOREY_HEIGHT_CM])('the imprint on the
     expect(found).toEqual([]);
   });
 
-  it('cuts exactly the measured cases, each left a closed manifold of genus 0', () => {
+  it('cuts no sweep or random case, and would leave each it did cut a closed manifold of genus 0', () => {
     const cut = [...results.values()].filter(u => u.imprint.added > 0);
     expect(cut.map(u => u.label).sort()).toEqual(IMPRINTED[h]);
     for (const u of cut) expect({label: u.label, status: u.status, closed: u.closed, genus: u.genus}).toEqual({label: u.label, status: 'NoError', closed: true, genus: 0});

@@ -376,10 +376,11 @@ const axisAlong = (p: Plane3): AlongAxis => (Math.abs(p.n[0]) > 0.5 ? 1 : 0);
 
 /**
  * The stretches of the vertical plane `plane`, measured along axis `along`, over which a wall of a storey that cuts `plan` stands
- * on it, facing the way the plane does (covered-storey roofs decision 23). The rim a cut leaves in a piece has its face there, and
- * the storey above's wall covers it: the face is Internal, so it never contests the wall's identity.
+ * on it, facing the way the plane does (covered-storey roofs decision 23), one Internal zone per such wall, over that wall's span along
+ * the plane's line: a hole's wall faces into the hole, and matches the plane that faces that way. The rim a cut leaves in a piece has
+ * its face there, and the storey above's wall covers it: the face is Internal, so it never contests the wall's identity.
  */
-function coveredZones(plan: StoreyPlan, plane: Plane3, along: AlongAxis): GableZone[] {
+export function coveredZones(plan: StoreyPlan, plane: Plane3, along: AlongAxis): GableZone[] {
   return plan.cuts.flatMap(island => island.loops.flatMap(loop => loop.flatMap((a, i) => {
     const b = loop[(i + 1) % loop.length];
     const dir = norm(sub(b, a));
@@ -395,14 +396,16 @@ function coveredZones(plan: StoreyPlan, plane: Plane3, along: AlongAxis): GableZ
  * the part and listed once.
  * - A Roof plane for each piece plane.
  * - Every vertical plane its faces can stand on: each island wall line, both band ends and the far side. A face on
- *   one is Cheek with the piece's wall, except within a zone, where it is Gable. The zones, first match winning, are:
- *   - the own-wall zone of every piece of the island whose promoted line the plane is, over that piece's whole band,
+ *   one is Cheek with the piece's wall, except within a zone, where it is Gable, or Internal in a covered zone. The zones, first match winning, are:
+ *   - first, the covered zones (`coveredZones`): over the span of each wall of a cut island standing on the plane and facing the way
+ *     it does, the face is Internal, and this zone wins over every one below;
+ *   - then the own-wall zone of every piece of the island whose promoted line the plane is, over that piece's whole band,
  *     this piece first and then the storey's pieces in order (journal decision 82: one face, one identity, whichever
  *     piece made it);
  *   - then each island wall on the plane over that wall's own span, in `comp.walls` order, a hole's walls among them.
  * - The plate, Cheek.
  * - The planes `cutFaces` gives, the faces the storey's cuts leave in the piece (covered-storey roofs decision 23): Internal.
- * No zone is Internal: the holed roof places no courtyard cut, so no piece stands on one (holed roof decision 27).
+ * Only the covered zones are Internal; the holed roof places no courtyard cut, so no piece stands on one (holed roof decision 27).
  */
 export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number, cutFaces: readonly Plane3[] = []): Generating[] {
   const b = plan.building;
