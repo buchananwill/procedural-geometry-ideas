@@ -486,6 +486,28 @@ session 3's own.
   - The three unconfirmed findings (decision 9's axis-alignment throws, decision 22's two-ends case, and a Wall face
     across a gap between two spans of one source) are confirmed or dropped by the writer with evidence. The atomicity
     and process findings are answered in the revision.
+- **406. U2's golden re-export is accepted as attributed: of 145 changed files, the `stranded` field (decision 25)
+  touches all 107 reports, 9 fixtures change hidden geometry only (prediction 50), 28 change raw parts and hidden faces
+  only (prediction 67), and `TallerUpper` loses its conflict (prediction 54); nothing is unattributed.** (the close-out
+  delegate's comparison, Saved/u2/golden-attribution.md; not re-run by the lead)
+  - **A Roof face whose `part` index flips with identical geometry is no identity change** (`Court14Seed7h250`,
+    `Court16Seed1h250`, `Seed2Fuzz109h250`, `Seed2Fuzz109h300`, `Seed4Fuzz134h300`, and `TallerUpper`'s two Roof faces):
+    face identity is (storey, wall, plane), and prediction 67 allows raw parts to change. A part whose wedge is now
+    buried builds nothing, so later part ids shift; BSA.D388's order rule forbids reordering, not dropping. Whether MCF
+    reads `tag.part` joins the Cell removal's questions to MCF (BSA.F133).
+  - **`viewer-facts.test.ts`'s Court25 label assertion is re-pointed, not dropped,** to an entry that still carries
+    facts in the rebuilt table, since Court25's conflict pin was removed as a cure (BSA.D403). It lands in the re-export
+    commit.
+  - The rebuilt catalogue table closes BSA.D385's stale-table wait and BSA.D393.
+- **407. U2 is closed at `3a1f058`:** code verified at `92e7a25` (BSA.F134), and the golden set, the catalogue table and
+  the `ValleyWings` seed re-exported and attributed in `3a1f058` (BSA.D406).
+  - `3a1f058` changes only generated artefacts and one re-pointed assertion over the verified tree. Its three affected
+    files were run green by the close-out delegate: `golden` 808, `viewer-facts` 255, `wire-seeds` 11. No second full
+    verifier runs on it; the full sweep before the trunk covers it.
+  - **U2's expected reds from here:** the 23 cutter-rim cases under their issue note, and the 8 baseline reds of
+    BSA.F134.
+  - The Opus audit's count of units since `513b6c5` is now two (U1, U2). The Cell removal is the third, so the audit
+    runs when it closes.
 
 ## Findings
 
