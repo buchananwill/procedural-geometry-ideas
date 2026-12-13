@@ -6,7 +6,8 @@ import {SHELL_FIXTURES, STOREY_HEIGHT_CM, ShellFixture, named, ring} from '../sr
 import {imprintRegions} from '../src/imprint.ts';
 import {makeRegionModel} from '../src/regions.ts';
 import {FaceTag, addFace, makeShellTags} from '../src/tags.ts';
-import {ShellUnion, retagPass, taggedArea, triArea, unionShell} from '../src/union.ts';
+import {triArea} from '../src/mesh.ts';
+import {ShellUnion, retagPass, taggedArea, unionShell} from '../src/union.ts';
 import {FlatPoint, UP, flatMesh, flatPart} from './flat-mesh.ts';
 import {REVIEWER_STOREY_HEIGHT_CM, randomFixtures, sweepFixtures} from './robustness-fixtures.ts';
 import {RISE_FRONTS_CM2, UPPER_WALL_ON_SIDE_CM2, UPPER_WALL_ON_Y0_CM2} from './narrow-upper.ts';

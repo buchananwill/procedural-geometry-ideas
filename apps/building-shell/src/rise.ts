@@ -651,10 +651,25 @@ export const inwardOf = (n: WallLine['n']): Pt => ({'+x': {x: 1, y: 0}, '-x': {x
 /** `p`'s coordinate along `line`: x on a line at constant y, y on one at constant x. */
 export const alongLine = (line: LineId, p: Pt): number => (line.axis === 'y' ? p.x : p.y);
 
+/** `p`'s coordinate across `line`: y on a line at constant y, x on one at constant x. */
+export const acrossLine = (line: LineId, p: Pt): number => (line.axis === 'y' ? p.y : p.x);
+
 /** The plan point at `s` along `line`, `d` in from it (toward the side the line's walls face). */
 export const onLineAt = (line: LineId, s: number, d: number): Pt => {
   const n = inwardOf(line.n);
   return line.axis === 'y' ? {x: s, y: line.at + n.y * d} : {x: line.at + n.x * d, y: s};
+};
+
+/** The two world axes of a line's plane, as indices into a point: `along` the line, `across` it. */
+export interface LineAxes { along: 0 | 1; across: 0 | 1 }
+
+/** The axes of a line on `axis`: it runs along x where it lies at constant y, and along y at constant x. */
+export const axesOfLine = (axis: LineId['axis']): LineAxes => (axis === 'y' ? {along: 0, across: 1} : {along: 1, across: 0});
+
+/** Which way `line` faces along its `across` axis: +1 toward larger coordinates, -1 toward smaller. */
+export const facingOfLine = (line: LineId): 1 | -1 => {
+  const n = inwardOf(line.n);
+  return (line.axis === 'y' ? n.y : n.x) > 0 ? 1 : -1;
 };
 
 /** The storey walls standing on a line, facing its way. */

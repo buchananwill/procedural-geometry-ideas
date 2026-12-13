@@ -5,10 +5,11 @@ import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {SHELL_FIXTURES, fixtureByName, storeysOf} from '../src/fixture.ts';
 import {getManifold} from '../src/manifold.ts';
 import {makeRegionModel} from '../src/regions.ts';
+import {triArea} from '../src/mesh.ts';
 import {buildStoreyParts, makePartContext, planStorey} from '../src/storey.ts';
 import {FaceTag, addFace, makeShellTags} from '../src/tags.ts';
 import {
-  RETAG_SLACK_CM, ShellUnion, areaByIdentity, prepareRawTri, rawTriHolds, retagPass, taggedArea, triArea, unionRawParts, unionShell,
+  RETAG_SLACK_CM, ShellUnion, areaByIdentity, prepareRawTri, rawTriHolds, retagPass, taggedArea, unionRawParts, unionShell,
 } from '../src/union.ts';
 import {FlatPoint, UP, flatMesh, flatPart} from './flat-mesh.ts';
 import {AREA_TOL} from './shell-invariants.ts';

@@ -18,7 +18,7 @@ import {SNAP_STEPS_PER_CM} from '../src/weld.ts';
 import {AREA_TOL, dist, faceLoopViolations, planHolds, tagPlaneViolations} from './shell-invariants.ts';
 import {RISE_FRONTS_CM2, UPPER_GABLE_CM2, UPPER_ROOF_CM2, UPPER_WALL_ON_SIDE_CM2, UPPER_WALL_ON_Y0_CM2} from './narrow-upper.ts';
 import {HIP_TOUCH_OFF, HIP_TOUCH_ON} from './robustness-fixtures.ts';
-import {CRICKET_SINK_CM} from '../src/cricket.ts';
+import {CRICKET_SINK_CM, CRICKET_TOP_MARGIN_CM} from '../src/cricket.ts';
 import {facesWhere, is, near, planArea, vertexNear} from './shell-queries.ts';
 
 const TAN30 = Math.tan(Math.PI / 6);
@@ -206,7 +206,7 @@ const H = STOREY_HEIGHT_CM;
 // there is a hip slope, the S wall's two outer bands are rises, and the upper storey emerges instead of being swallowed. The
 // values below are the golden set's (`golden/NarrowUpperStorey.json`).
 describe.each(['NarrowUpperStorey', 'NarrowUpperStoreyGabled'])('%s (decisions 34 and 35, as predictions 54 and 58 change them)', name => {
-  it("has storey 1's Roof faces over a surface of 39830.1: 45570.7 less the roof-roof cricket's 5740.5", () => {
+  it("has storey 1's Roof faces over a surface of 39747.7: 45570.7 less the roof-roof cricket's 5822.9", () => {
     expect(Math.abs(sumArea(facesWhere(get(name), is('Roof', 1))) - UPPER_ROOF_CM2)).toBeLessThan(AREA_TOL);
   });
 
@@ -328,13 +328,14 @@ describe('Bridge (decision 38)', () => {
 describe('BridgeOverBlock (decision 38)', () => {
   const apex = H + 300 * TAN30; // 423.2
   const low = H + 200 * TAN30; // 365.5
-  // The crickets (covered-storey roofs decisions 26 and 29): the block's W and E hip faces fall toward the towers' inner walls, so a cricket stands on each,
-  // at the roof's own 30 degrees. Its rakes lie `CRICKET_SINK_CM` under the S and N slopes, which run on to the walls, and the Ridge with them, whole from x 200 to 800.
-  const ridgeTop = apex - CRICKET_SINK_CM;
-  /** The horizontal stub of the junction that the rakes' start under the roof leaves at each anchor. */
-  const stub = CRICKET_SINK_CM / TAN30;
+  // The crickets (covered-storey roofs decisions 26, 29 and 30): the block's W and E hip faces fall toward the towers' inner walls, so a cricket stands on each. Its
+  // ridge is at y = 300, `CRICKET_TOP_MARGIN_CM` under the block's Ridge, and runs from the tower's wall to where the block's hip face stands over it.
+  const ridgeTop = apex - CRICKET_TOP_MARGIN_CM;
+  const ridgeEnd = (ridgeTop - H) / TAN30;
+  // Its rakes start `CRICKET_SINK_CM` under the junction's tips, 100 cm from the ridge, so each tip keeps a level stub of that sink over the rakes' tangent.
+  const stub = CRICKET_SINK_CM / ((ridgeTop - low + CRICKET_SINK_CM) / 100);
 
-  it("has storey 0's Roof over x 200 to 800, its Ridge whole from x 300 to 700 at z 423.2 and a cricket's Ridge from each tower's wall to it, 0.1 cm lower", () => {
+  it("has storey 0's Roof over x 200 to 800, its Ridge whole from x 300 to 700 at z 423.2 and a cricket's Ridge from each tower's wall to under it, 0.1 cm lower", () => {
     const b = get('BridgeOverBlock');
     const r = facesWhere(b, is('Roof', 0));
     expect(Math.abs(planArea(r) - 360000)).toBeLessThan(AREA_TOL);
@@ -342,7 +343,7 @@ describe('BridgeOverBlock (decision 38)', () => {
     const ridge = edgesBetween(b, 'Ridge', [300, 300, apex], [700, 300, apex]);
     expect(ridge).toHaveLength(1);
     expect(ridge[0].faces.every(f => is('Roof', 0)(tagOf(b, f)))).toBe(true);
-    for (const [x0, x1] of [[200, 300 - stub], [700 + stub, 800]]) expect(edgesBetween(b, 'Ridge', [x0, 300, ridgeTop], [x1, 300, ridgeTop])).toHaveLength(1);
+    for (const [x0, x1] of [[200, ridgeEnd], [1000 - ridgeEnd, 800]]) expect(edgesBetween(b, 'Ridge', [x0, 300, ridgeTop], [x1, 300, ridgeTop])).toHaveLength(1);
   });
 
   it('has no Roof face of storey 1', () => {
@@ -523,12 +524,14 @@ describe('F2: a hole touching its face\'s outer loop is two simple loops', () =>
     expect(rest).toEqual([]);
     for (const loop of [outer, hole]) expect(new Set(loop.map(p => snapPoint(p).join(','))).size).toBe(loop.length);
     expect(loopArea(outer, west[0].normal)).toBeGreaterThan(0);
-    // The footprint [50, 100] x [100, 200] on z = 250 + x, and the cricket on its E wall (covered-storey roofs decision 26) at the roof's own 45 degrees: its rakes lie
-    // `CRICKET_SINK_CM` under the slopes it meets, so the hole is the footprint with the cricket's triangle joined by two stubs, its apex 1 cm under the W face at (149, 150, 399).
+    // The footprint [50, 100] x [100, 200] on z = 250 + x, and the cricket on its E wall (covered-storey roofs decisions 26 and 33): its ridge stands `CRICKET_TOP_MARGIN_CM` under
+    // the W face's own height 150 cm from the wall, so the hole is the footprint with the cricket's triangle joined by two stubs, its apex at (149.9, 150, 399.9). Its plan is the
+    // footprint's 5000 cm2 and the triangle's 2446.0 (a base of 98.04 over a height of 49.9), 7446.0 cm2, which the 45 degree face makes 10530.24.
     const corners: Vec3[] = [[50, 100, H + 50], [100, 100, H + 100], [100, 200, H + 100], [50, 200, H + 50]];
+    expect(Math.abs(loopArea(hole, west[0].normal) + 10530.24)).toBeLessThan(AREA_TOL);
     expect(hole).toHaveLength(7);
-    for (const c of corners) expect(hole.some(p => near(p, c, 0.2))).toBe(true);
-    expect(hole.some(p => near(p, [150 - CRICKET_SINK_CM, 150, H + 150 - CRICKET_SINK_CM], 0.2))).toBe(true);
+    for (const c of corners) expect(hole.some(p => near(p, c))).toBe(true);
+    expect(hole.some(p => near(p, [150 - CRICKET_TOP_MARGIN_CM, 150, H + 150 - CRICKET_TOP_MARGIN_CM]))).toBe(true);
     expect(outer.some(p => near(p, [100, 100, H + 100]))).toBe(true);
   });
 });

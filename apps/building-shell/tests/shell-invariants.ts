@@ -10,7 +10,7 @@ import type {Vec3} from '../src/tags.ts';
 import {CLEAN_TOLERANCE_CM} from '../src/clean.ts';
 import {inverseRidges} from '../src/trough.ts';
 import {UnionFind, makeUnionFind, nextHalf, triOf} from '../src/halfedge.ts';
-import {Segment, add3, dist3, dot3, lineDistance, nearestOnSegments, nearestOnTriangle, scale3, segmentDistance, sub3} from '../src/vec3.ts';
+import {Segment, add3, cmpPoint, dist3, dot3, lineDistance, nearestOnSegments, nearestOnTriangle, scale3, segmentDistance, sub3} from '../src/vec3.ts';
 import {fanOrderViolations} from './fan-order.ts';
 import {foldViolations} from './roof-coverage.ts';
 import {winningRegionViolations} from './winning-regions.ts';
@@ -182,9 +182,6 @@ const triCentroid = (mesh: ShellMesh, t: number): Vec3 => {
   const [x, y, z] = add3(add3(a, b), c);
   return [x / 3, y / 3, z / 3];
 };
-
-/** Points in order of x, then y, then z. */
-const cmpPoint = (p: Vec3, q: Vec3): number => p[0] - q[0] || p[1] - q[1] || p[2] - q[2];
 
 /** A point as a pin names it: snapped to the 1/1024 cm grid (journal decision 150, F4). */
 export const placeText = (p: Vec3): string => `(${snapPoint(p).join(', ')})`;

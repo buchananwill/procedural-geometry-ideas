@@ -53,7 +53,10 @@ function fallsToward(face: ShellFace, along: Vec3, left: boolean): boolean {
   return (left ? into[2] : -into[2]) > FALL_TOL;
 }
 
-/** Whether a ShellEdge is level and both its faces fall toward it. */
+/**
+ * Whether a ShellEdge is level and both its faces fall toward it. An edge no longer than `LEVEL_TOL_CM` is a point of the mesh, no trough: a cricket on a run that short would
+ * rake at atan((rise + sink) / (half its length)), a hair from vertical, the face BSA.D429 forbids. The shortest trough of the cricket sweep is 0.0101 cm (the nudge cases).
+ */
 function isTroughEdge(faces: readonly ShellFace[], e: ShellEdge): boolean {
   if (Math.abs(e.b[2] - e.a[2]) > LEVEL_TOL_CM || dist3(e.a, e.b) <= LEVEL_TOL_CM) return false;
   const along = unit3(sub3(e.b, e.a));

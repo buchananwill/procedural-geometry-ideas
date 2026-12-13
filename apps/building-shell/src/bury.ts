@@ -120,16 +120,13 @@ export function buryDepth(plan: StoreyPlan, piece: Piece, above: readonly Storey
   return atStep ? burial.lo + SHELL_TOLERANCE_CM : burial.lo;
 }
 
-/** The wedge `piece` of `plan` ended at its `buryDepth` below `above`: `farDist` the lesser of that depth and its own. A wedge of an island that builds no roof stands as it was. */
-function ended(plan: StoreyPlan, above: readonly StoreyPlan[], piece: Piece): Piece {
-  if (plan.drops[piece.wall.comp] !== 'kept') return piece;
-  const depth = buryDepth(plan, piece, above);
-  return depth === undefined || depth >= piece.farDist ? piece : {...piece, farDist: depth};
-}
-
-/** `plan` with each wedge of its kept islands ended at its `buryDepth` below `above`. */
+/** `plan` with each wedge of its kept islands ended at its `buryDepth` below `above`: `farDist` the lesser of that depth and its own. A wedge of an island that builds no roof stands as it was. */
 function withEnds(plan: StoreyPlan, above: readonly StoreyPlan[]): StoreyPlan {
-  const end = (piece: Piece): Piece => ended(plan, above, piece);
+  const end = (piece: Piece): Piece => {
+    if (plan.drops[piece.wall.comp] !== 'kept') return piece;
+    const depth = buryDepth(plan, piece, above);
+    return depth === undefined || depth >= piece.farDist ? piece : {...piece, farDist: depth};
+  };
   return {
     ...plan,
     roof: {...plan.roof, pieces: plan.roof.pieces.map(end)},

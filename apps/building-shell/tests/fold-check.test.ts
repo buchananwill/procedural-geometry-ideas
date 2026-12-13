@@ -14,7 +14,7 @@ describe('foldViolations', () => {
     expect(foldViolations(await stacked())).toEqual([]);
   });
 
-  // Eight more than before the crickets (and 8 more face-down triangles) (covered-storey roofs decision 26): the two crickets on the towers' inner walls cut eight more Roof triangles.
+  // Ten more than before the crickets (and 10 more face-down triangles) (covered-storey roofs decision 26): the two crickets on the towers' inner walls cut ten more Roof triangles.
   it("finds BridgeOverBlock's 14430 plan points under two Roof layers once its Roofs are read as one storey's", async () => {
     const u = await stacked();
     const oneStorey: ShellUnion = {...u, triTags: u.triTags.map(t => ({...t, storey: 0}))};

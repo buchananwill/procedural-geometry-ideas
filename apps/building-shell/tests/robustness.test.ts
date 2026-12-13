@@ -22,17 +22,17 @@ import {writeFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {errorMessage} from '../src/errors.ts';
-import {SHELL_FIXTURES, STOREY_HEIGHT_CM, ShellFixture} from '../src/fixture.ts';
+import {SHELL_FIXTURES, ShellFixture} from '../src/fixture.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
 import type {Vec3} from '../src/tags.ts';
 import {
   CRICKETS_OFF, Layout, LAYOUTS, beyondTheList, buildCricketFree, cricketFreeInvariants, cricketFreeOutcome, layout, lazyLayout,
 } from './cricket-free.ts';
 import {
-  CAP_CHAIN_SEED, COVERED_RISE_CELL_CLASH, CRICKET_SWEEP_CASES, LISTED_CRICKET_GROUPS, DRAWS_PER_SEED, COVERED_RISE_ON_HOLE_LINE, PINCH_SEEDS, REVIEWER_STOREY_HEIGHT_CM, cricketCaseKey, cricketKey, drawnCricketKey,
-  flushOverReflexFixture, gridFixtures, nudgeFixtures, randomCourtyardFixtures,
-  F2_COURTYARDS, UPPER_U_EDGE_CONTACT, courtyardJutFixtures, gapFixture, pitchEndFixtures, randomFixtures, randomSplitCourtyardFixtures, randomSplitCourtyards, randomUFixtures, rosterPitchCases, seededFixture, sweepFixture,
-  sweepFixtures, holdsAHalf, onePitch, unsplitTwin, type CourtName, type CricketKey, type SeededGenerator, type SeededGroup, type SplitCourtName, type SplitCourtyard,
+  CAP_CHAIN_SEED, COURTYARD_EXPECTED, COVERED_RISE_CELL_CLASH, CRICKET_SWEEP_CASES, DRAWN_KINDS, GAP_KS, G4_HEIGHT_CM, G4_PITCH_DEG, HEIGHTS, LISTED_CRICKET_GROUPS, DRAWS_PER_SEED,
+  COVERED_RISE_ON_HOLE_LINE, PINCH_SEEDS, RANDOM_DRAWS_PER_SEED, SOLID_EXPECTED, cricketKey, cricketCaseKey, drawnCricketKey, drawnFixture, flushOverReflexFixture, gridFixtures, nudgeFixtures, parseCricketKey,
+  randomCourtyardFixtures, regressionHeights, F2_COURTYARDS, UPPER_U_EDGE_CONTACT, courtyardJutFixtures, gapFixture, pitchEndFixtures, randomFixtures, randomSplitCourtyardFixtures, randomSplitCourtyards, randomUFixtures, rosterPitchCases,
+  seededFixture, sweepFixture, sweepFixtures, holdsAHalf, onePitch, unsplitTwin, type CourtName, type CricketKey, type SeededGroup, type SplitCourtName, type SplitCourtyard,
 } from './robustness-fixtures.ts';
 import {canonicalOfShell, diffCanonical, isEmptyDiff} from '../src/wire/canonical.ts';
 import {
@@ -40,7 +40,7 @@ import {
   SPLIT_COURTYARD_DEFECTS, SeededKey, U_DEFECTS, seededKey,
 } from './residue-pins.ts';
 import {RISE_ORACLE_TOL_CM, riseOracle} from './rise-oracle.ts';
-import {planStorey} from '../src/storey.ts';
+import {cricketsOf, planStorey} from '../src/storey.ts';
 import {CausedPin, PinOutcome, causeOf, pinnedOutcome} from './pin-table.ts';
 import {rosterGenus} from './roster-genus.ts';
 import {FixtureRing, ring} from '../src/fixture.ts';
@@ -49,18 +49,13 @@ import {near} from './shell-queries.ts';
 import {shellFixture} from './test-builds.ts';
 
 /**
- * Every sweep, grid and random case as measured: genus 0 and no Cheek face (a box with a storey on its wall, or
- * rectangles overlapping at a corner, never close a tunnel). Fuzz46, whose 559 cm Hip passes through one mesh vertex
+ * Every sweep, grid and random case is held to `SOLID_EXPECTED`. Fuzz46, whose 559 cm Hip passes through one mesh vertex
  * 2.47e-4 cm off its chord, is held by the loop checks like every other case, with no pin of its own.
  */
-const EXPECTED: ShellExpectation = {genus: 0, cheeks: 0};
+const EXPECTED = SOLID_EXPECTED;
 
-/** The reviewer's storey height, so its measured cases reproduce, and the fixtures' (journal decision 102). */
-const HEIGHTS = [REVIEWER_STOREY_HEIGHT_CM, STOREY_HEIGHT_CM];
-
-/** Journal decision 110, C4: the random seeds gated on every run, 140 fixtures each (the reviewer's run). */
+/** Journal decision 110, C4: the random seeds gated on every run (140 fixtures each, `RANDOM_DRAWS_PER_SEED`). */
 const SEEDS = [1, 2, 3, 4];
-const PER_SEED = 140;
 
 /** The layout of a regression case: keyed by its name and storey height (`cricketKey`). */
 const regressLayout = (f: ShellFixture): Layout => layout(f, cricketKey('regress', f));
@@ -97,7 +92,7 @@ describe('the pitch by storey-height grid (journal decision 108): 250 to 300 cm 
 });
 
 describe.each(SEEDS.flatMap(s => HEIGHTS.map(h => [s, h] as const)))('the random Ring fixtures (journal decision 110, C4): seed %i at %i cm storeys', (seed, h) => {
-  it.each(randomFixtures(seed, PER_SEED, h).map(f => [f.name, layout(f, drawnCricketKey('random', seed, f))] as const))('%s builds and keeps every invariant', async (_, l) => {
+  it.each(randomFixtures(seed, RANDOM_DRAWS_PER_SEED, h).map(f => [f.name, layout(f, drawnCricketKey('random', seed, f))] as const))('%s builds and keeps every invariant', async (_, l) => {
     await holds(l);
   });
 });
@@ -106,9 +101,6 @@ describe.each(SEEDS.flatMap(s => HEIGHTS.map(h => [s, h] as const)))('the random
 
 /** The courtyard seeds gated on every run, 40 fixtures each, at both storey heights. */
 const COURTYARD_SEEDS = [1, 2];
-
-/** A courtyard runs from the ground to the sky: genus 1. */
-const COURTYARD_EXPECTED: ShellExpectation = {genus: 1, cheeks: 0};
 
 /** A courtyard's cricket-free outcome. */
 const courtyardOutcome = (l: Layout): Promise<string[]> => cricketFreeOutcome(l, COURTYARD_EXPECTED);
@@ -192,7 +184,7 @@ describe.each(HEIGHTS)('C1: an upper wall flush over a lower reflex corner (jour
     expect(invariantViolations(b, EXPECTED)).toEqual([]);
     const P: Vec3 = [300, 300, h], Q: Vec3 = [450, 300, h];
     // Before the crickets (covered-storey roofs decision 26) the foot was two coincident ShellEdges, a RingJunction and a SoffitJunction: the roof met the wall above in a level trough.
-    const [c, ...rest] = b.union.plans.flatMap(p => p.crickets ?? []);
+    const [c, ...rest] = cricketsOf(b.union.plans);
     expect(rest).toEqual([]);
     expect([c.junction.line.axis, c.junction.line.at, c.junction.lo, c.junction.hi, c.junction.z]).toEqual(['y', 300, 300, 450, 0]);
     const foot = b.shell.edges.filter(e => (near(e.a, P) && near(e.b, Q)) || (near(e.a, Q) && near(e.b, P)));
@@ -244,24 +236,24 @@ describe("journal decision 122's fresh-seed reproducers, each cured", () => {
   // `sheetTris` 0 in all three at each height, and `merged` 0 in `Seed5Fuzz89`. Each is held clean by every invariant, and its test says
   // only that. `Seed5Fuzz46` (`sheetTris` 4 at each height) anchors G1's dropped and stitched sheet, and `Seed4Fuzz134` (`merged` 1, below)
   // the clustering.
-  it.each([250, 263, 300].map(h => [h, regressLayout(seededFixture(5, 46, h))] as const))('G1: Seed5Fuzz46 at %i cm, its unfused pillow dropped as a zero-volume sheet', async (_, l) => {
+  it.each(regressionHeights(5, 46).map(h => [h, regressLayout(seededFixture(5, 46, h))] as const))('G1: Seed5Fuzz46 at %i cm, its unfused pillow dropped as a zero-volume sheet', async (_, l) => {
     expect((await holds(l)).union.clean.sheetTris).toBeGreaterThan(0);
   });
 
-  it.each([[12, 17, 250], [8, 73, 300]].map(([s, k, h]) => [s, k, h, regressLayout(seededFixture(s, k, h))] as const))('Seed%iFuzz%i at %i cm builds and keeps every invariant', async (_s, _k, _h, l) => {
+  it.each([[12, 17], [8, 73]].flatMap(([s, k]) => regressionHeights(s, k).map(h => [s, k, h, regressLayout(seededFixture(s, k, h))] as const)))('Seed%iFuzz%i at %i cm builds and keeps every invariant', async (_s, _k, _h, l) => {
     await holds(l);
   });
 
-  it.each([250, 263, 300].map(h => [h, regressLayout(seededFixture(5, 89, h))] as const))('Seed5Fuzz89 at %i cm builds and keeps every invariant', async (_, l) => {
+  it.each(regressionHeights(5, 89).map(h => [h, regressLayout(seededFixture(5, 89, h))] as const))('Seed5Fuzz89 at %i cm builds and keeps every invariant', async (_, l) => {
     await holds(l);
   });
 
-  const seed11Fuzz10 = regressLayout(seededFixture(11, 10, 300));
+  const seed11Fuzz10 = regressLayout(seededFixture(11, 10, regressionHeights(11, 10)[0]));
   it('G3: Seed11Fuzz10 at 300 cm, a Roof with a hole, builds and keeps every invariant', async () => {
     await holds(seed11Fuzz10);
   });
 
-  it.each([false, true].map(upper => [upper, regressLayout(sweepFixture(61.866, upper, 263))] as const))('G4: P61.866 at 263 cm (upper storey %s), a steep Roof rake, builds and keeps every invariant', async (_, l) => {
+  it.each([false, true].map(upper => [upper, regressLayout(sweepFixture(G4_PITCH_DEG, upper, G4_HEIGHT_CM))] as const))('G4: P61.866 at 263 cm (upper storey %s), a steep Roof rake, builds and keeps every invariant', async (_, l) => {
     await holds(l);
   });
 });
@@ -274,7 +266,7 @@ describe("journal decision 135, F2: floor-standing holed hip solids' two cleanMe
 
 describe('near-touching islands (journal decision 150, F6)', () => {
   // Journal decision 163, N1: each pin is read by the fixture's own name.
-  const cases = [1, 3, 5, 8, 12].flatMap(k => (['Aligned', 'Offset'] as const).map(kind => gapFixture(kind, k))).map(f => [f.name, regressLayout(f)] as const);
+  const cases = GAP_KS.flatMap(k => (['Aligned', 'Offset'] as const).map(kind => gapFixture(kind, k))).map(f => [f.name, regressLayout(f)] as const);
   it.each(cases)('%s keeps every invariant, or exactly its measured defect', async (name, l) => {
     expect(await cricketFreeOutcome(l, {genus: [0, 0], cheeks: 0})).toEqual(pinnedOutcome(GAP_DEFECTS, name));
   });
@@ -313,7 +305,7 @@ const COURT_FUZZ_SEEDS = seedList(process.env.SHELL_COURT_SEEDS ?? '');
 
 if (FUZZ_SEEDS.length) {
   describe.each(FUZZ_SEEDS.flatMap(s => FUZZ_HEIGHTS.map(h => [s, h] as const)))('the opt-in fuzz: seed %i at %i cm storeys', (seed, h) => {
-    it.each(randomFixtures(seed, Number(process.env.SHELL_FUZZ_COUNT ?? PER_SEED), h).map(f => [f.name, beyondTheList(f)] as const))('%s', async (_, l) => {
+    it.each(randomFixtures(seed, Number(process.env.SHELL_FUZZ_COUNT ?? RANDOM_DRAWS_PER_SEED), h).map(f => [f.name, beyondTheList(f)] as const))('%s', async (_, l) => {
       await holds(l);
     });
   });
@@ -366,12 +358,10 @@ describe('the widened pitch sweep (journal decisions 146 and 148, F3): every ros
 
 // ---- Journal decision 156, F6 and F7: every pinned case on the default run, and the two new signatures -------------
 
-/** What the tests know of each seeded generator whose cases are pinned: its generator, its pins, and what its builds are expected to keep. */
+/** What the tests know of each seeded generator whose cases are pinned, beyond its draws (`DRAWN_KINDS`): its label and its pins. */
 export interface SeededKind {
   label: string;
-  generator: SeededGenerator<string>;
   pins: typeof COURTYARD_DEFECTS | typeof U_DEFECTS | typeof SPLIT_COURTYARD_DEFECTS;
-  want: ShellExpectation;
 }
 
 /**
@@ -380,39 +370,20 @@ export interface SeededKind {
  * opt-in path (`SHELL_COURT_SEEDS`) stays for discovering new failures.
  */
 const SEEDED: Readonly<Record<SeededGroup, SeededKind>> = {
-  courtyard: {label: 'courtyard', generator: randomCourtyardFixtures, pins: COURTYARD_DEFECTS, want: COURTYARD_EXPECTED},
-  ushape: {label: 'U shape', generator: randomUFixtures, pins: U_DEFECTS, want: EXPECTED},
-  splitband: {label: 'split-band courtyard', generator: randomSplitCourtyardFixtures, pins: SPLIT_COURTYARD_DEFECTS, want: COURTYARD_EXPECTED},
+  courtyard: {label: 'courtyard', pins: COURTYARD_DEFECTS},
+  ushape: {label: 'U shape', pins: U_DEFECTS},
+  splitband: {label: 'split-band courtyard', pins: SPLIT_COURTYARD_DEFECTS},
 };
 
 /** The seeded groups, in the order the pinned cases are listed. */
 const SEEDED_GROUPS: readonly SeededGroup[] = ['courtyard', 'ushape', 'splitband'];
 
-/** The draws of one seeded generator at one seed and height, made once: `s<seed>h<height>` under the group. */
-const DRAWS = new Map<string, readonly ShellFixture[]>();
-
-/** A seeded generator's case by its pin key, `s<seed>h<height>/<name>`. */
-function seededCase(group: SeededGroup, key: string): ShellFixture {
-  const m = /^s(\d+)h(\d+)\/(.+)$/.exec(key);
-  if (!m) throw new Error(`a pin key ${key} names no seed, height and case`);
-  const [, seed, height, name] = m;
-  const drawn = `${group}|s${seed}h${height}`;
-  let draws = DRAWS.get(drawn);
-  if (!draws) {
-    draws = SEEDED[group].generator(Number(seed), DRAWS_PER_SEED, Number(height));
-    DRAWS.set(drawn, draws);
-  }
-  const f = draws.find(x => x.name === name);
-  if (!f) throw new Error(`no case ${key}`);
-  return f;
-}
-
 /** The layout of a seeded generator's case by its pin key, which is also its name in `CRICKET_SWEEP_CASES`. */
-const seededLayout = (group: SeededGroup, key: string): Layout => lazyLayout(() => seededCase(group, key), cricketCaseKey(group, key));
+const seededLayout = (group: SeededGroup, key: string): Layout => lazyLayout(() => drawnFixture(group, key), cricketCaseKey(group, key));
 
 describe('every pinned case of the seeded generators, built on the default run (journal decision 156, F6)', () => {
   const cases = SEEDED_GROUPS.flatMap(group => {
-    const {label, pins, want} = SEEDED[group];
+    const {label, pins} = SEEDED[group], {want} = DRAWN_KINDS[group];
     return Object.entries(pins).map(([key, pin]) => {
       const outcome: PinOutcome = pin?.outcome ?? [];
       return [`${label} ${key}`, seededLayout(group, key), want, outcome] as const;
@@ -623,7 +594,7 @@ const CURED_BY_TUCKS: readonly CuredCase[] = [
 ];
 
 describe('ISSUE-building-shell-union-tuck.md: the pinned cases the tuck pass cured are clean', () => {
-  it.each(CURED_BY_TUCKS.map(([key, group]) => [`${SEEDED[group].label} ${key}`, key, seededLayout(group, key), SEEDED[group].want] as const))('%s', async (_, key, l, want) => {
+  it.each(CURED_BY_TUCKS.map(([key, group]) => [`${SEEDED[group].label} ${key}`, key, seededLayout(group, key), DRAWN_KINDS[group].want] as const))('%s', async (_, key, l, want) => {
     const b = await holds(l, want);
     expect(b.shell.report.tucks > 0).toBe(!TUCKS_GONE_WITH_THE_CUT.has(key));
   });
@@ -679,7 +650,7 @@ if (CRICKET_TABLE_PATH) {
       }
     }
     const groups = LISTED_CRICKET_GROUPS.map(group => {
-      const names = [...holding].filter(key => key.startsWith(`${group}|`)).map(key => key.slice(group.length + 1)).sort(naturalOrder);
+      const names = [...holding].map(parseCricketKey).filter(k => k.group === group).map(k => k.name).sort(naturalOrder);
       return `  ${group}: [\n${tableRows(names)}\n  ],`;
     });
     writeFileSync(CRICKET_TABLE_PATH, [...groups, ...threw].join('\n'), 'utf8');

@@ -23,7 +23,7 @@ import {SHELL_TOLERANCE_CM} from '../constants.ts';
 import {EDGE_KINDS, EdgeKind, snapPoint} from '../edges.ts';
 import type {BuildingShell} from '../shell.ts';
 import {SHELL_KINDS, ShellKind, Vec3} from '../tags.ts';
-import {dist3} from '../vec3.ts';
+import {cmpPoint, dist3} from '../vec3.ts';
 import {SNAP_STEPS_PER_CM} from '../weld.ts';
 import type {InputReport} from './input-adapter.ts';
 
@@ -55,7 +55,6 @@ export const CANONICAL_TOLERANCE: CanonicalTolerance = {areaFloorCm2: 0.05, area
 export const areaTolerance = (f: CanonicalFace, g: CanonicalFace, tol: CanonicalTolerance = CANONICAL_TOLERANCE): number =>
   Math.max(tol.areaFloorCm2, Math.max(f.perimeter ?? 0, g.perimeter ?? 0) * tol.areaPerPerimeterCm);
 
-const cmpPoint = (p: Vec3, q: Vec3): number => p[0] - q[0] || p[1] - q[1] || p[2] - q[2];
 const cmpStr = (s: string, t: string): number => (s < t ? -1 : s > t ? 1 : 0);
 const byFace = (f: CanonicalFace, g: CanonicalFace): number => cmpStr(f.kind, g.kind) || f.area - g.area;
 const byEdge = (e: CanonicalEdge, f: CanonicalEdge): number => cmpStr(e.kind, f.kind) || cmpPoint(e.a, f.a) || cmpPoint(e.b, f.b);

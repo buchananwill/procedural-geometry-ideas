@@ -5,7 +5,7 @@ import type {Piece} from '../src/roof/algoB.ts';
 import {Building, Pt, dot, planeAt, sub} from '../src/roof/model.ts';
 import {evalFaces} from '../src/roof/surface.ts';
 import {storeyPieces} from '../src/rise.ts';
-import type {StoreyPlan} from '../src/storey.ts';
+import {StoreyPlan, cricketsOfPlan} from '../src/storey.ts';
 import type {ShellUnion} from '../src/union.ts';
 
 /** How far the storey's bounding box reaches from a wall's line inward (`storey.ts`'s `bboxReach`). */
@@ -36,7 +36,7 @@ export function oracleHeight(plan: StoreyPlan, p: Pt): number | null {
   const b = plan.building;
   if (!b.inside(p)) return null;
   let best = evalFaces(plan.roof.defaults, p)?.h ?? null;
-  for (const piece of [...storeyPieces(plan), ...(plan.crickets ?? []).map(c => c.piece)]) {
+  for (const piece of [...storeyPieces(plan), ...cricketsOfPlan(plan).map(c => c.piece)]) {
     const h = pieceHeight(b, piece, p);
     if (h !== null && (best === null || h > best)) best = h;
   }

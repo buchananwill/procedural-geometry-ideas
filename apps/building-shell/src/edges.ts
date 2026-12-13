@@ -1,7 +1,7 @@
 // Step 4, second part: the shell's Edges read off the manifold's edges (spec decisions 19 to 21) and the registry of
 // their endpoints (journal decision 58).
 import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {FaceAssembly, FaceSource, destOf, meshPoint, originOf, prevHalf, triOf} from './faces.ts';
+import {FaceAssembly, FaceSource, assembleFaces, destOf, meshPoint, originOf, prevHalf, triOf} from './faces.ts';
 import {FaceTag, ShellKind, Vec3, samePlane} from './tags.ts';
 import {dist3, dot3, lineDistance, lineParam, sub3} from './vec3.ts';
 import {snapCm} from './weld.ts';
@@ -490,4 +490,14 @@ export function vertexFans(src: FaceSource, asm: FaceAssembly, vertex: number): 
     fans.push(fan);
   }
   return fans;
+}
+
+/** Step 4's first two parts on one union: its faces, the vertex registry, and its Edges. */
+export interface FacesAndEdges { asm: FaceAssembly; reg: VertexRegistry; ea: EdgeAssembly }
+
+/** The faces (decision 18) and Edges (decisions 19 to 21) of `src`: all the junctions of a first union are read from, and the first two parts of `buildShellFromUnion`. */
+export function facesAndEdgesOf(src: FaceSource, storeyHeight: number): FacesAndEdges {
+  const asm = assembleFaces(src);
+  const reg = makeVertexRegistry();
+  return {asm, reg, ea: buildShellEdges(src, asm, reg, storeyHeight)};
 }

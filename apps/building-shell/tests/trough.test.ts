@@ -4,7 +4,8 @@ import {describe, expect, it} from 'vitest';
 import {ring} from '../src/fixture.ts';
 import type {ShellEdge} from '../src/edges.ts';
 import type {ShellFace} from '../src/faces.ts';
-import {inverseRidges, Stub, TroughShell} from '../src/trough.ts';
+import {cricketStubs} from '../src/cricket.ts';
+import {FALL_TOL, LEVEL_TOL_CM, inverseRidges, Stub, TroughShell} from '../src/trough.ts';
 import type {Vec3} from '../src/tags.ts';
 import {memoBuilds, shellFixture} from './test-builds.ts';
 
@@ -34,15 +35,16 @@ describe('decision 76: the check on builds, its two controls', () => {
 
   it('negative: a hipped box\'s ridge is level, both its faces fall away from it, and it holds none', async () => {
     const b = await build(shellFixture('ControlHippedBox', [ring([0, 0, 1000, 600], 0, 1, 30)]));
-    expect(b.shell.edges.filter(e => Math.abs(e.a[2] - e.b[2]) < 0.01 && e.a[2] > 250 + 1).length).toBeGreaterThan(0);
+    expect(b.shell.edges.filter(e => Math.abs(e.a[2] - e.b[2]) < LEVEL_TOL_CM && e.a[2] > 250 + 1).length).toBeGreaterThan(0);
     expect(inverseRidges(b.shell, [])).toEqual([]);
     expect(b.cricketFree).toBe(b.shell);
   });
 
-  it('a build with a cricket holds none outside its stubs: case #1\'s shell', async () => {
+  it('a build with a cricket holds no trough outside its stubs: case #1\'s cricket-free shell holds one, its build none', async () => {
     const b = await build(CASE_1);
     expect(b.cricketFree).not.toBe(b.shell);
     expect(inverseRidges(b.cricketFree, [])).toHaveLength(1);
+    expect(inverseRidges(b.shell, cricketStubs(b.union.plans))).toEqual([]);
   });
 });
 
@@ -81,5 +83,43 @@ describe('decisions 28 and 76: a run within a cricket\'s stubs is no inverse rid
   it('keeps a run beside a stub that is not on its line or its height', () => {
     expect(inverseRidges(shell, [{a: [3, 0, 10], b: [3, 100, 10]}])).toHaveLength(1);
     expect(inverseRidges(shell, [{a: [0, 0, 12], b: [0, 100, 12]}])).toHaveLength(1);
+  });
+});
+
+describe('decision 26: a trough at the edge of each tolerance', () => {
+  /** Two faces falling toward a trough along +y, each rising `rise` per cm from it. */
+  const falling = (rise: number): ShellFace[] => {
+    const len = Math.hypot(rise, 1);
+    return [roofFace(0, [rise / len, 0, 1 / len]), roofFace(1, [-rise / len, 0, 1 / len])];
+  };
+  /** One edge along +y from y = 0 to `length`, rising `drop` over it. */
+  const edgeOf = (length: number, drop = 0): ShellEdge => levelEdge(0, [0, 0, 10], [0, length, 10 + drop], [0, 1]);
+  const ridges = (faces: ShellFace[], edges: ShellEdge[]): number => inverseRidges({faces, edges}, []).length;
+
+  it('an edge is level to LEVEL_TOL_CM over its run: 0.009 cm over 100 is a trough, 0.011 is not', () => {
+    expect(ridges(falling(0.5), [edgeOf(100, LEVEL_TOL_CM - 0.001)])).toBe(1);
+    expect(ridges(falling(0.5), [edgeOf(100, LEVEL_TOL_CM + 0.001)])).toBe(0);
+  });
+
+  it('an edge no longer than LEVEL_TOL_CM is a point of the mesh, no trough: 0.009 cm long is none, 0.011 is one', () => {
+    expect(ridges(falling(0.5), [edgeOf(LEVEL_TOL_CM - 0.001)])).toBe(0);
+    expect(ridges(falling(0.5), [edgeOf(LEVEL_TOL_CM + 0.001)])).toBe(1);
+  });
+
+  it('a face falls toward an edge where it rises by more than FALL_TOL per cm from it: 2 x FALL_TOL does, FALL_TOL / 2 does not', () => {
+    expect(ridges(falling(2 * FALL_TOL), [edgeOf(100)])).toBe(1);
+    expect(ridges(falling(FALL_TOL / 2), [edgeOf(100)])).toBe(0);
+  });
+
+  it('a face that faces down falls toward nothing', () => {
+    const [left, right] = falling(0.5);
+    expect(ridges([{...left, normal: [0, 0, -1]}, right], [edgeOf(100)])).toBe(0);
+  });
+
+  it('a run is within stubs that meet to within STUB_SLACK_CM: a gap of 0.009 cm between two stubs is exempt, 0.011 is not', () => {
+    const faces = falling(0.5), edges = [edgeOf(100)];
+    const stub = (from: number, to: number): Stub => ({a: [0, from, 10], b: [0, to, 10]});
+    expect(inverseRidges({faces, edges}, [stub(0, 49.995), stub(100, 50.004)])).toEqual([]);
+    expect(inverseRidges({faces, edges}, [stub(0, 49.995), stub(100, 50.006)])).toHaveLength(1);
   });
 });

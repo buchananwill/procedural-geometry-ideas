@@ -5,11 +5,11 @@ import {CLEAN_MAX_MOVE_CM, CLEAN_TOLERANCE_CM, NO_CLEAN, cleanMesh, float32Ulp, 
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {COVERED_STOREY_FIXTURES, SHELL_FIXTURES, ShellFixture, internalRings, named, ring, storeysOf} from '../src/fixture.ts';
 import {getManifold} from '../src/manifold.ts';
-import type {ShellMesh} from '../src/mesh.ts';
+import {ShellMesh, triArea} from '../src/mesh.ts';
 import {StoreyPlan, buildStoreyParts, makePartContext, planChecked, planStorey, storeyForms} from '../src/storey.ts';
 import {makeShellTags} from '../src/tags.ts';
 import {withDrops} from '../src/cover.ts';
-import {ShellUnion, partManifold, triArea, unionRawParts, unionShell} from '../src/union.ts';
+import {ShellUnion, partManifold, unionRawParts, unionShell} from '../src/union.ts';
 import {dist3, pointAt} from '../src/vec3.ts';
 import {SNAP_STEPS_PER_CM} from '../src/weld.ts';
 import {CAP_CHAIN_SEED, randomFixtures, seededFixture} from './robustness-fixtures.ts';

@@ -402,7 +402,7 @@ export const TOWER_STOREY_COUNTS: readonly number[] = [1, 2, 3, 4, 5, 6];
  * - `ColumnBesideTallGable` (test 75, adopted from `examples/NarrowUpperStorey-draft.input (11).json`): three layouts of one plan
  *   at y offsets of 0, 2000 and 4000. Case 1: a 45 slab with a 22.5 box on its left half. Case 2: a two-storey column beside an 18
  *   wing gabled against it. Case 3: the slab split, its covered half stacked with the box into a column, beside a 45 wing gabled
- *   against it. Case 3's top surface, moved by -4000 in y, equals case 1's.
+ *   against it.
  * - `ColumnBesideGable35` (BSA.D429, adopted from `examples/NarrowUpperStorey-draft.input (12).json`): case 3's layout at y offset 4000 with
  *   its wing's gable at 35, over the column's 22.5 roof: the cricket's ridge must meet the gable's apex, and it must leave no vertical face in view.
  */

@@ -13,7 +13,7 @@
 // Step 4 then reads each rim Edge through the tuck (`edges.ts`).
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {Boundary, IMPRINT_SIDE_CM, IMPRINT_TOLERANCE_CM, CutResult, cutAlongBoundaries} from './imprint.ts';
-import type {ShellMesh} from './mesh.ts';
+import {ShellMesh, triArea} from './mesh.ts';
 import {sortedUnique} from './numbers.ts';
 import {RawTri, ontoPlane, prepareRawTri, rawTriHolds} from './regions.ts';
 import {FaceTag, Plane3, ShellTags, Vec3, samePlane} from './tags.ts';
@@ -195,11 +195,6 @@ export function cutTucks(mesh: ShellMesh, model: TuckModel, tags: ShellTags): Cu
 
 /** A triangle's centroid. */
 const centroid = (mesh: ShellMesh, t: number): Vec3 => scale3(add3(add3(triCorner(mesh, t, 0), triCorner(mesh, t, 1)), triCorner(mesh, t, 2)), 1 / 3);
-
-const triArea = (mesh: ShellMesh, t: number): number => {
-  const a = triCorner(mesh, t, 0);
-  return Math.hypot(...cross3(sub3(triCorner(mesh, t, 1), a), sub3(triCorner(mesh, t, 2), a))) / 2;
-};
 
 /**
  * Labels both layers of every tuck on the cut mesh: a triangle of either orientation whose centroid lies in the tuck

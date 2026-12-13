@@ -35,37 +35,24 @@ const keptIslands = (plan: StoreyPlan): number[] => plan.building.comps.flatMap(
 export const hipPatches = (plan: StoreyPlan): RoofPatch[] => keptIslands(plan).flatMap(island =>
   islandRoof(plan, island).faces.map((f): RoofPatch => ({comp: island, poly: ccwLoop(f.poly), planes: [f.plane]})));
 
-/** A wedge as a patch of island `comp`: the lowest of its planes over its region as its far distance sets it. */
-export const piecePatch = (plan: StoreyPlan, comp: number, piece: Piece): RoofPatch =>
-  ({comp, poly: ccwLoop(pieceRect(plan.building, piece)), planes: piece.planes});
-
-/** The gable pieces of `plan`'s kept islands as patches, a rise's included. */
+/** The gable pieces of `plan`'s kept islands as patches, a rise's included, each over its region as its far distance sets it. */
 const piecePatches = (plan: StoreyPlan): RoofPatch[] => keptIslands(plan).flatMap(island =>
-  islandRoof(plan, island).pieces.map(p => piecePatch(plan, island, p)));
+  islandRoof(plan, island).pieces.map((p): RoofPatch => ({comp: island, poly: ccwLoop(pieceRect(plan.building, p)), planes: p.planes})));
 
 /** The patches of `plan`'s kept islands: their hip faces, then their pieces; the lists `keptRoofHeight` reads. */
 export const roofPatches = (plan: StoreyPlan): RoofPatch[] => [...hipPatches(plan), ...piecePatches(plan)];
 
 /**
- * The plane of storey `plan`'s kept roof as solved at plan point `p`, by its island and its id in `plan.building`: the hip roof
- * raised by its algorithm B gable pieces and rises, as the plan holds them (a plan `withCutsAndEnds` has ended reads its shortened
- * pieces), read by `builtSurface` over `islandRoof`. Only the islands whose roof is kept (`plan.drops`) stand. Undefined where `p`
- * is off every kept island's hip roof.
- */
-export function keptRoofPlane(plan: StoreyPlan, p: Pt): {island: number; plane: number} | undefined {
-  for (const island of keptIslands(plan)) {
-    const {faces, pieces} = islandRoof(plan, island);
-    const plane = builtSurface(plan.building, plan.building.comps[island], faces, pieces)(p);
-    if (plane !== undefined) return {island, plane};
-  }
-  return undefined;
-}
-
-/**
- * The world height of storey `plan`'s kept roof as solved at plan point `p` (`keptRoofPlane`); undefined where `p` is off every kept
- * island's hip roof. The surface the cut condition reads, and the surface `roofAbove` reads as regions.
+ * The world height of storey `plan`'s kept roof as solved at plan point `p`: the hip roof raised by its algorithm B gable
+ * pieces and rises, as the plan holds them (a plan `withCutsAndEnds` has ended reads its shortened pieces), read by
+ * `builtSurface` over `islandRoof`. Only the islands whose roof is kept (`plan.drops`) stand. Undefined where `p` is off every
+ * kept island's hip roof. The surface the cut condition reads, and the surface `roofAbove` reads as regions.
  */
 export function keptRoofHeight(plan: StoreyPlan, p: Pt): number | undefined {
-  const hit = keptRoofPlane(plan, p);
-  return hit && planeAt(worldPlane(plan, hit.plane), p);
+  for (const island of keptIslands(plan)) {
+    const {faces, pieces} = islandRoof(plan, island);
+    const id = builtSurface(plan.building, plan.building.comps[island], faces, pieces)(p);
+    if (id !== undefined) return planeAt(worldPlane(plan, id), p);
+  }
+  return undefined;
 }

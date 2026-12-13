@@ -11,6 +11,16 @@ export type SeededKey<N extends string> = `s${number}h${number}/${N}`;
 /** The one builder of a seeded case's pin key (journal decision 160, N1): `s<seed>h<height>/<name>`. */
 export const seededKey = <N extends string>(seed: number, storeyHeight: number, name: N): SeededKey<N> => `s${seed}h${storeyHeight}/${name}`;
 
+/** The parts of a seeded case's key. */
+export interface SeededKeyParts { seed: number; height: number; name: string }
+
+/** A seeded case's key read back: the inverse of `seededKey`, a throw naming the key where it is no `s<seed>h<height>/<name>`. */
+export function parseSeededKey(key: string): SeededKeyParts {
+  const m = /^s(\d+)h(\d+)\/(.+)$/.exec(key);
+  if (!m) throw new Error(`a seeded key ${key} names no seed, height and case`);
+  return {seed: Number(m[1]), height: Number(m[2]), name: m[3]};
+}
+
 /**
  * Measured at WP3.8.2 over seeds 1 to 14 at 250, 263 and 300 cm (journal decision 156, F7), findings, not waivers:
  * every random courtyard that breaks an invariant, with its class and exactly its violations (or `throws:` and the
@@ -198,15 +208,15 @@ export const PITCH_END_DEFECTS: ClassedPinTable<GridName> = {
  * of k/1024 cm beyond x = 500, its corners aligned with the first's or offset to y 100 to 300. Each is two islands as
  * authored, genus 0 each. Measured at WP3.8:
  * - aligned, at gaps under `CLEAN_TOLERANCE_CM` (1 and 3), the cleaning clustered the facing corners and fused the two
- *   into one component, until the crickets (BSA.D424) stood on the trough between their eaves;
+ *   into one component, measured with crickets off, so each is unpinned and red (below);
  * - offset, at those gaps, no corner meets a corner, so the two stay apart within the tolerance: loud, by the
  *   near-contact invariant, never fused;
  * - at 5/1024 and beyond, two components, clean.
  * Integer-quantum C++ corners cannot produce either, and the wire's 1/1024 snap makes them mis-authoring.
  */
 export const GAP_DEFECTS: ClassedPinTable<GapName> = {
-  // 'GapAligned1' and 'GapAligned3': cured by the crickets (covered-storey roofs decision 26, BSA.D424): the two islands' eaves meet in a level trough, which takes a cricket, and the build is the
-  // two components, clean. Each asserts the correct result and is no longer pinned. Was: ["genus per component 0, expected 0,0: genus 0 at (0, 0, 0)"].
+  // 'GapAligned1' and 'GapAligned3': no longer pinned. Each asserts the correct result, two components, and is red while its trough keeps no cricket: the two islands' eaves meet in a level
+  // trough whose back roof lies on another island, which decision 32 refuses (`ISSUE-building-shell-cricket-residuals.md`, classes 3 and 9). Was: ["genus per component 0, expected 0,0: genus 0 at (0, 0, 0)"].
   'GapOffset1': {residueClass: 'near-touching islands', outcome: ["two components lie 9.766e-4 cm apart, within CLEAN_TOLERANCE_CM, at (500.0009765625, 100, 0) and (500, 100, 0)"]},
   'GapOffset3': {residueClass: 'near-touching islands', outcome: ["two components lie 2.930e-3 cm apart, within CLEAN_TOLERANCE_CM, at (500.0029296875, 100, 0) and (500, 100, 0)"]},
 };

@@ -30,7 +30,7 @@ export interface StretchReading { roof: number; stack: number }
 export interface RoofLines { polys: Pt[][]; planes: HeightPlane[] }
 
 /** The boundaries the roof of `plan` is made of (`roofPatches`, the islands' loops) and every plan above, and its planes. */
-export function roofLines(plan: StoreyPlan, above: StackAbove): RoofLines {
+function roofLines(plan: StoreyPlan, above: StackAbove): RoofLines {
   const patches = roofPatches(plan);
   return {
     polys: [...patches.map(x => x.poly), ...plan.building.comps.flatMap(compLoops), ...above.plans.flatMap(b => b.comps.flatMap(compLoops))],

@@ -1,8 +1,8 @@
 // The pipeline's one entry point: the four-step model end to end, from a fixture to its BuildingShell (spec decision
 // 33). Steps 1 to 3 are `union.ts`'s; step 4 lays faces, Edges and vertices on the final mesh only.
 import {BuildOptions, DEFAULT_BUILD_OPTIONS} from './build-options.ts';
-import {EdgeAssembly, EdgeKind, NEW_EDGE_KINDS, ShellEdge, buildShellEdges, makeVertexRegistry} from './edges.ts';
-import {FaceAssembly, ShellFace, assembleFaces, reduceFaceLoops} from './faces.ts';
+import {EdgeAssembly, EdgeKind, NEW_EDGE_KINDS, ShellEdge, facesAndEdgesOf} from './edges.ts';
+import {FaceAssembly, ShellFace, reduceFaceLoops} from './faces.ts';
 import {swallowedIslands} from './cover.ts';
 import {ShellFixture, internalRings} from './fixture.ts';
 import {pointSinks} from './point-sinks.ts';
@@ -152,9 +152,7 @@ function report(fixture: ShellFixture, u: ShellUnion, faces: ShellFace[], edges:
  * build's first union (`unionStaged`), and the shell itself where the build has none.
  */
 export function buildShellFromUnion(fixture: ShellFixture, u: ShellUnion, cricketFree?: BuildingShell): ShellBuild {
-  const asm = assembleFaces(u);
-  const reg = makeVertexRegistry();
-  const ea = buildShellEdges(u, asm, reg, fixture.storeyHeight);
+  const {asm, reg, ea} = facesAndEdgesOf(u, fixture.storeyHeight);
   reduceFaceLoops(asm, u.mesh.positions, v => ea.endpoints.has(v));
   // Cell removal decisions 20 to 28: each Wall and Gable face's sources, read from the fixture's Ring rectangles.
   const spansOf = makeSourceSpans(fixture);

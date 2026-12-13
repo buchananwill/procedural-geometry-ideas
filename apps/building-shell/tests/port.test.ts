@@ -2,6 +2,7 @@
 // each defect's assertions, and the full measured topology pinned as reference data for the port.
 import {beforeAll, describe, expect, it} from 'vitest';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
+import {CRICKET_LABEL} from '../src/cricket.ts';
 import {PORT_FIXTURES, ShellFixture} from '../src/fixture.ts';
 import {ShellBuild, ShellReport, buildShellDetailed} from '../src/shell.ts';
 import type {Vec3} from '../src/tags.ts';
@@ -90,11 +91,11 @@ describe.each(PORT_NAMES.map(name => [name, portFixture(name)] as const))('%s', 
 });
 
 // Defects 1 and 2 as predictions 54 and 58 (amended) change them. Storey 1 now emerges over the lower roof rather than being swallowed. Each fixture also holds one cricket (covered-storey
-// roofs decision 26, BSA.D424): the 45 degree cricket between the two roofs of the NarrowUpper pair moves 6726.07 cm2 of plan from storey 1's Roof to storey 0's (the lower storey owns it), and PokeOut's stands on
-// the lower storey's roof beside the rises; its Ridge is no rise's.
+// roofs decisions 26 and 33): the 45.3 degree cricket between the two roofs of the NarrowUpper pair, its ridge at x = 300 and z = 399.9, moves 6800.83 cm2 of plan from storey 1's Roof
+// to storey 0's (the lower storey owns it), and PokeOut's stands on the lower storey's roof beside the rises; its Ridge is no rise's.
 describe.each([
-  ['PortNarrowUpper300', 330290.14, 29709.85],
-  ['PortNarrowUpperGabled300', 330290.14, 29709.85],
+  ['PortNarrowUpper300', 330364.9, 29635.12],
+  ['PortNarrowUpperGabled300', 330364.9, 29635.12],
 ] as const)('%s: defect 1, the lower roof tiled around the upper storey', (name, lowerPlan, upperPlan) => {
   it(`roofs the lower storey over a plan area of ${lowerPlan}, and storey 1's Roof stands over the other ${upperPlan}`, () => {
     const {shell} = get(name);
@@ -113,7 +114,7 @@ describe.each([
   it(`has the rises' Ridges at x = ${x0 / 2} and x = ${x1 + (600 - x1) / 2}, ${x0 / 2} cm long at z = ${(h + (x0 / 2) * TAN60).toFixed(1)}, and no lower Ridge at x = 300`, () => {
     const {shell} = get(name);
     const z = h + (x0 / 2) * TAN60;
-    const crickets = new Set(get(name).union.parts.filter(p => p.name.includes('cricket')).map(p => p.id));
+    const crickets = new Set(get(name).union.parts.filter(p => p.name.includes(CRICKET_LABEL)).map(p => p.id));
     const lower = shell.edges.filter(e => e.kind === 'Ridge' && e.faces.every(fi => shell.faces[fi].tag.storey === 0 && !crickets.has(shell.faces[fi].tag.part)));
     expect(lower).toHaveLength(2);
     const has = (p: Vec3, q: Vec3): boolean => lower.some(r => (near(r.a, p) && near(r.b, q)) || (near(r.a, q) && near(r.b, p)));

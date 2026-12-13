@@ -14,10 +14,10 @@ export const UPPER_WALL_ON_Y0_CM2 = 50000;
 export const UPPER_WALL_ON_SIDE_CM2 = 18042.2;
 
 /**
- * Storey 1's Roof area: 45570.66 less the 5740.55 cm2 the cricket between the two roofs covers (covered-storey roofs decision 26, BSA.D424), the 45 degree
- * cricket on y = 164.711 from x = 235.29 to 364.71.
+ * Storey 1's Roof area: 45570.66 less the 5822.93 cm2 the cricket between the two roofs covers (covered-storey roofs decision 26, BSA.D433): the cricket on
+ * y = 164.711 from x = 235.29 to 364.71, its ridge at x = 300 under the lower of the two roofs' peaks (349.9) and its rakes at 45.4 degrees.
  */
-export const UPPER_ROOF_CM2 = 39830.11;
+export const UPPER_ROOF_CM2 = 39747.73;
 
 /** NarrowUpperStoreyGabled's storey-1 Gable on y = 0. */
 export const UPPER_GABLE_CM2 = 10000;

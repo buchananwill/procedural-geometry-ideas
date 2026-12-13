@@ -177,7 +177,7 @@ export function coverClip(f: ShellFixture, n: number): BandClip {
 }
 
 /** `poly`, convex, cut to the points where `plane` stands at least `least` above the plate. */
-export function clipAtLeast(poly: Pt[], plane: HeightPlane, least: number): Pt[] {
+function clipAtLeast(poly: Pt[], plane: HeightPlane, least: number): Pt[] {
   const gap = (p: Pt): number => planeAt(plane, p) - least;
   return poly.flatMap((p, i) => {
     const q = poly[(i + 1) % poly.length];

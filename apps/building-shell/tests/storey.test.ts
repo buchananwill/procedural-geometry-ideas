@@ -12,7 +12,8 @@ import {
   matchGenerating, planBuilding, planChecked, planStorey,
 } from '../src/storey.ts';
 import {FaceTag, ShellTags, Vec3, makeShellTags} from '../src/tags.ts';
-import {ShellUnion, partManifold, triArea, unionPlans} from '../src/union.ts';
+import {triArea} from '../src/mesh.ts';
+import {ShellUnion, partManifold, unionPlans} from '../src/union.ts';
 import {TriSoup, snapCm} from '../src/weld.ts';
 import {RISE_FRONT_CM2} from './narrow-upper.ts';
 

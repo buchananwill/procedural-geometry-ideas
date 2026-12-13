@@ -375,3 +375,13 @@ export function wallSel(w: UnionWall): Sel {
 }
 
 export const tanDeg = (deg: number): number => Math.tan((deg * Math.PI) / 180);
+
+/**
+ * The degrees whose tangent is `tan`: snapped to a whole millionth when that keeps the tangent (a case's `deg: 30` comes
+ * back as 30), else the exact arctangent (a case's `tan: 0.5`).
+ */
+export function degOfTan(tan: number): number {
+  const deg = (Math.atan(tan) * 180) / Math.PI;
+  const snapped = Math.round(deg * 1e6) / 1e6;
+  return Math.abs(tanDeg(snapped) - tan) <= 1e-12 * Math.max(1, Math.abs(tan)) ? snapped : deg;
+}

@@ -11,10 +11,9 @@ import {CleanStats, NO_CLEAN, cleanMesh, meshOf} from './clean.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {withCrickets} from './cricket.ts';
 import {withDrops} from './cover.ts';
-import {assembleFaces} from './faces.ts';
 import {ShellFixture, storeysOf} from './fixture.ts';
 import {Wasm, getManifold, soupManifold, withSections} from './manifold.ts';
-import {buildShellEdges, makeVertexRegistry} from './edges.ts';
+import {facesAndEdgesOf} from './edges.ts';
 import {errorMessage} from './errors.ts';
 import {ShellMesh, triArea} from './mesh.ts';
 import {ImprintStats, imprintRegions} from './imprint.ts';
@@ -28,7 +27,6 @@ import {pointAt} from './vec3.ts';
 
 export {RETAG_SLACK_CM, prepareRawTri, rawTriHolds} from './regions.ts';
 export type {RawTri, RawTriEdge} from './regions.ts';
-export {triArea} from './mesh.ts';
 
 
 export interface ShellUnion {
@@ -295,8 +293,8 @@ const storeyHeightOf = (plans: readonly StoreyPlan[]): number => plans[0].plate 
 
 /** The faces and Edges of a union, step 4's first two parts: what the junctions are read from. */
 function readTroughShell(u: ShellUnion): TroughShell {
-  const asm = assembleFaces(u);
-  return {faces: asm.faces, edges: buildShellEdges(u, asm, makeVertexRegistry(), storeyHeightOf(u.plans)).edges};
+  const {asm, ea} = facesAndEdgesOf(u, storeyHeightOf(u.plans));
+  return {faces: asm.faces, edges: ea.edges};
 }
 
 /**

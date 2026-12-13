@@ -17,7 +17,7 @@ import type {Building, Rect, Wall} from '../roof/model.ts';
 import {errorMessage} from '../errors.ts';
 import {RING_SIDES, STOREY_HEIGHT_CM, ring, storeyRings} from '../fixture.ts';
 import type {FixtureRing, RingForm, RingSide, RingSides, ShellFixture, SideForm, SideRun} from '../fixture.ts';
-import {edgeLine, ringLoops, ringSideLines, tanDeg, unionWallForms} from '../ring-forms.ts';
+import {degOfTan, edgeLine, ringLoops, ringSideLines, tanDeg, unionWallForms} from '../ring-forms.ts';
 import {sortedUnique} from '../numbers.ts';
 import type {UnionWall, WallLine} from '../ring-forms.ts';
 
@@ -133,16 +133,6 @@ export interface ResearchEntry {
 
 /** The fixture name of research case `id`. */
 export const researchName = (id: string): string => `research-${id}`;
-
-/**
- * The degrees whose tangent is `tan`: snapped to a whole millionth when that keeps the tangent (a case's `deg: 30` comes
- * back as 30), else the exact arctangent (a case's `tan: 0.5`).
- */
-export function degOfTan(tan: number): number {
-  const deg = (Math.atan(tan) * 180) / Math.PI;
-  const snapped = Math.round(deg * 1e6) / 1e6;
-  return Math.abs(tanDeg(snapped) - tan) <= 1e-12 * Math.max(1, Math.abs(tan)) ? snapped : deg;
-}
 
 /** One stretch of a Ring side that a research wall lies on, in cm from the side's start, with the wall's form and pitch. */
 export type SideStretch = Pick<SideRun, 'from' | 'to' | 'form'> & {deg: number};
