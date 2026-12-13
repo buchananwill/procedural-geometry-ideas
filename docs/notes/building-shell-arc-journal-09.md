@@ -796,3 +796,7 @@ session 3's own.
     - `rise` 1 (`OppositeGablesTPartFacing`, class 8).
   - **Time:** 946 s. The only tests over 5 s are the three `holed-grid-fuzz` aggregates and `viewer-draft`'s fuzz, all
     older than U3.
+- **F150. MCF has merged into the C++ repo's main at 5a16153f1 and closed its arc, so it runs no more benches; future
+  heavy-CPU warnings go to whichever MCF follow-on session is active.** (MCF's lead session, message to BSA, 2026-12-13)
+  BSA.D409 held any golden re-vendor until MCF's U4 deleted the C++ Cell checks; the hand-off writer verifies at the C++
+  main whether those reads are gone and writes the re-vendor section from that.
