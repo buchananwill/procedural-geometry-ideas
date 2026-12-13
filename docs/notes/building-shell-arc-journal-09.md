@@ -265,6 +265,9 @@ session 3's own.
 14. **Deferred by the user (BSA.D456): the selective wall-top cap.** U4 measured the cap's flat top visible where the
     wedge ending alone sinks the rise cleanly on `s1 Fuzz9` and `s1 Fuzz57` at 250 and 300 cm; `Fuzz54` breaks through
     with the cap (70.4 and 20.4 cm). BSA.D454's brief is `Saved/session-9/cap/brief-spec.md`.
+15. **`journal.py verify` reports "D gaps: 468-477" for BSA, an artifact:** its gap check counts entry labels, not the
+    id table's canonical numbers, which give the skeleton-holes tail's ten entries those ids (BSA.D478). A fix in
+    `cmd_verify` with a test is owed to the vendored script; not done this session.
 
 ## Decisions
 
