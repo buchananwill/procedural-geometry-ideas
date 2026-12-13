@@ -97,39 +97,29 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 
 ## 4. Next work
 
-**As at 2026-12-12, branch `feature/covered-storey-roofs`, head `5cbd4b9`, nothing pushed or merged.** The spec is
-`building-shell-covered-storey-roofs-decisions.md`, approved and amended in place by BSA.D372, BSA.D375, BSA.D377 and
-BSA.D380; its four units are BSA.D370's, re-sliced by BSA.D376.
-
-**U1, the plate outline and the drops, is built, reviewed twice and closed (BSA.D386); its verification at `5cbd4b9` is
-recorded in §2.** Expected reds: the eight tuck tests of BSA.D384, the three `viewer-facts` tests over the stale
-generated `src/viewer/catalogue-facts.ts`, and `uniform-1-129`. Regenerating that table was refused to a delegate by the
-permission classifier; it waits on the user (BSA.D385).
+**As at 2026-12-13, branch `feature/covered-storey-roofs`, nothing pushed or merged.** The lead has the steer for the
+rest of the arc (BSA.D401); merging into `main` and pushing stay the user's. The spec is
+`building-shell-covered-storey-roofs-decisions.md`, amended in place by BSA.D396 (decision 19's clearance) and BSA.D400
+(decision 20 and prediction 56 struck: the wall-top cap stays).
 
 **The work, in order:**
-1. **U2, the ends and the cuts.** Spec decisions 17 to 25 and 36, the `stranded` field, tests 43 to 45, and the deletion
-   of the wall-top cap (spec decision 20), which BSA.D376 moved here from U1 because the cut and the wedge ends replace
-   it. U1 left two things for it: `stackTopAt` (built, in `cover.ts`) and `keptRoofHeight`, the roof-as-solved surface
-   the cut condition reads (BSA.D385). Expect the robustness rises that BSA.D376 saw standing 589 to 689 cm through a
-   storey above to be held by the cut and `buryDepth`, and prediction 56 (the wall-top cap's flat top gone) to land
-   here.
-2. **U3, crickets.** Spec decisions 26 to 35 and 71 to 75, tests 40, 41, 70 and 75, and the cricket clauses of 39
-   and 42. Crickets against a gable follow it (BSA.D380); crickets against a wall keep the user's six rules. It measures
-   `CRICKET_TOP_MARGIN_CM` and the grazing tolerance of spec decision 19.
-3. **U4, the predictions and locality.** Predictions 48 to 59, 67 and 68 measured over the golden set and the fixture
-   roster, the locality decisions 60 to 66 with the perturbation test, and the spec's §4 amendments. Note for its spec
-   amendments: `RoofDrop`'s `'covered'` is unreachable through Rings (BSA.D372).
-4. **An Opus audit** over `513b6c5..` at the merge or after three units, whichever comes first (`arc-lead`).
+1. **U2, the ends and the cuts.** Draft `6037be4`, revisions `5273c41` and `55361db`, each reviewed (BSA.D392,
+   BSA.D394). Revision 2 failed verification (BSA.F131), and the cause was diagnosed (BSA.F132). Revision 3 is with a
+   Sonnet reviser under `Saved/u2/brief-reviser-3.md` (BSA.D397), with the cap's restoration added (BSA.D400). Then: a
+   verifier on its commit, after warning MCF; the golden re-export with every change attributed (BSA.D389); and the
+   catalogue table rebuilt (BSA.D393), in one commit. No third review cycle (BSA.D394, BSA.D395).
+2. **The Cell removal (BSA.D398),** its own unit. Its spec is being drafted by an Opus writer as
+   `building-shell-cell-removal-decisions.md` (BSA.D399). The lead approves it under BSA.D401, and messages MCF before
+   face provenance changes (BSA.D379).
+3. **U3, crickets.** Spec decisions 26 to 35 and 71 to 75, tests 40, 41 and 75, and the cricket clauses of 39 and 42; it
+   measures `CRICKET_TOP_MARGIN_CM`. Decision 19's tolerance is already fixed by BSA.D396.
+4. **U4, the predictions and locality**, as session 7's §4 states. It may re-open BSA.D400 on its stated conditions.
+5. **The Opus audit** over `513b6c5..`, at the merge or after three units, whichever comes first; it also accounts for
+   BSA.F130's 74-test drop.
 
-**How U1 ran, for the next lead:** two review cycles; a reviser's red list exposed the lead's slicing error (BSA.D376)
-and the split-twin conflict the user ruled (BSA.F127, BSA.D377); new tucks are explained and labelled, not prevented
-(BSA.D383, BSA.F129, BSA.D384). Briefs live in the session scratchpad, which a reboot may clear: the next lead writes
-fresh ones from the spec and these entries.
-
-**After this arc merges, its own work unit:** the shell drops its Cells or marks them non-normative (BSA.D381).
-
-5. **The Opus audit also accounts for BSA.F130's 74-test drop**, test by test, against `513b6c5`: each lost test is
-   either replaced, cured into another, or a coverage loss to restore.
+**Briefs, working notes, reviews and the diagnosis live in `Saved/u2/` and
+`Saved/Reviews/feature-covered-storey-roofs/`**, untracked. A fresh lead reads the briefs and the journal entries, not
+the delegates' transcripts.
 
 ## 5. Open items
 
