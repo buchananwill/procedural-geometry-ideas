@@ -6,6 +6,7 @@
 // decision 111) before any tag is decided.
 import type {Box, ErrorStatus, Manifold} from 'manifold-3d';
 import {withCutsAndEnds} from './bury.ts';
+import {BuildOptions, DEFAULT_BUILD_OPTIONS} from './build-options.ts';
 import {CleanStats, NO_CLEAN, cleanMesh, meshOf} from './clean.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {withCrickets} from './cricket.ts';
@@ -303,15 +304,17 @@ function readTroughShell(u: ShellUnion): TroughShell {
  * the bottom storey up (decision 12), then each storey's cuts and wedge ends, from the top storey down, builds every raw
  * part, storey by storey as the plans come, and takes the first union, `unionRawParts`, which ends with the stranded check. The
  * junctions are the inverse ridges of that union's shell, as `read` makes it; each storey takes the crickets it owns, and the second
- * union adds their parts alone to the first's. A build with no cricket is its first union.
+ * union adds their parts alone to the first's. A build with no cricket is its first union, and so is a build whose `options`
+ * turn crickets off (decision 35): it reads no junction.
  */
-export function unionStaged<TShell extends TroughShell>(wasm: Wasm, label: string, plans: StoreyPlan[], read: (first: ShellUnion) => TShell): StagedUnion<TShell> {
+export function unionStaged<TShell extends TroughShell>(wasm: Wasm, label: string, plans: StoreyPlan[], read: (first: ShellUnion) => TShell,
+  options: BuildOptions = DEFAULT_BUILD_OPTIONS): StagedUnion<TShell> {
   const tags = makeShellTags();
   const ctx: PartContext = makePartContext(wasm, tags);
   const decided = withCutsAndEnds(wasm, withDrops(wasm, plans));
   for (const plan of decided) buildStoreyParts(ctx, plan);
   const first = unionRawParts(wasm, label, decided, [...ctx.parts], tags);
-  if (first.status !== 'NoError') return {union: first};
+  if (first.status !== 'NoError' || !options.crickets) return {union: first};
   const shell = read(first);
   const final = withCrickets(shell, decided);
   if (final.every((plan, k) => plan === decided[k])) return {union: first};
@@ -323,9 +326,10 @@ export function unionStaged<TShell extends TroughShell>(wasm: Wasm, label: strin
 export const unionPlans = (wasm: Wasm, label: string, plans: StoreyPlan[]): ShellUnion => unionStaged(wasm, label, plans, readTroughShell).union;
 
 /** Spec decisions 2, 12 to 17: every storey of the fixture planned, stacked and unioned in two stages (`unionStaged`). */
-export async function unionShellStaged<TShell extends TroughShell>(fixture: ShellFixture, read: (first: ShellUnion) => TShell): Promise<StagedUnion<TShell>> {
+export async function unionShellStaged<TShell extends TroughShell>(fixture: ShellFixture, read: (first: ShellUnion) => TShell,
+  options: BuildOptions = DEFAULT_BUILD_OPTIONS): Promise<StagedUnion<TShell>> {
   const wasm = await getManifold();
-  return unionStaged(wasm, fixture.name, storeysOf(fixture).map(n => planStorey(fixture, n)), read);
+  return unionStaged(wasm, fixture.name, storeysOf(fixture).map(n => planStorey(fixture, n)), read, options);
 }
 
 /** Spec decisions 2, 12 to 17: every storey of the fixture planned, stacked and unioned: the final union alone. */

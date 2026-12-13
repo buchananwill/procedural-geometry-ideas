@@ -29,7 +29,7 @@ import {CATALOGUE_FACTS} from './catalogue-facts.ts';
 import {PINNED_CASES, pinnedDraftSource, pinnedFixture, pinnedFocus, pinnedNote} from './pinned-cases.ts';
 import {ScreenPoint, ShellScene} from './scene.ts';
 import {
-  LAYER_KEYS, LayerKey, ToggleState, makeToggles, setLayer, setRaw, setStorey, withStoreys,
+  LAYER_KEYS, LayerKey, ToggleState, makeToggles, setCrickets, setLayer, setRaw, setStorey, withStoreys,
 } from './toggles.ts';
 
 /** The page's test hook: lets a browser test project a known world point to the page and read the current state. */
@@ -120,12 +120,20 @@ function apply(next: ToggleState): void {
   renderLegend();
 }
 
+/** Decision 35 (BSA.D431): the crickets option is a build option, so changing it builds the fixture on show again, the camera kept. */
+function setCricketsAndRebuild(on: boolean): void {
+  toggles = setCrickets(toggles, on);
+  if (showingDraft) void buildDraft();
+  else if (current && current.kind !== 'draft') void load(current, true);
+}
+
 function renderToggles(): void {
   const layers = $('layers');
   layers.replaceChildren();
   for (const key of LAYER_KEYS) layers.append(checkbox(LAYER_LABEL[key], toggles.layers[key], on => apply(setLayer(toggles, key, on)), `layer-${key}`));
   layers.append(el('br'));
   layers.append(checkbox('Raw mode (ghost every raw part, before the union)', toggles.raw, on => apply(setRaw(toggles, on)), 'raw'));
+  layers.append(checkbox('Crickets (rebuilds the shown fixture)', toggles.crickets, setCricketsAndRebuild, 'crickets'));
   const storeys = $('storeys');
   storeys.replaceChildren(el('span', 'Storeys: ', 'hint'));
   for (const s of Object.keys(toggles.storeys).map(Number)) {
@@ -332,7 +340,7 @@ type LoadSelection = Exclude<Selection, {kind: 'draft'}>;
 /** A selection read from an `input@1` file: a defect case or an input file. */
 type FileBackedSelection = Extract<Selection, {kind: 'case' | 'file'}>;
 
-async function load(sel: LoadSelection): Promise<void> {
+async function load(sel: LoadSelection, keepCamera = false): Promise<void> {
   const mine = ++token;
   const name = selectionName(sel);
   const defect = sel.kind === 'case' ? sel.defect : undefined;
@@ -364,7 +372,7 @@ async function load(sel: LoadSelection): Promise<void> {
       if (mine !== token) return;
     }
     const t0 = performance.now();
-    const built = await buildShellDetailed(fixture);
+    const built = await buildShellDetailed(fixture, {crickets: toggles.crickets});
     if (mine !== token) return;
     const ms = Math.round(performance.now() - t0);
     build = built;
@@ -372,7 +380,7 @@ async function load(sel: LoadSelection): Promise<void> {
     pinned = null;
     hovered = null;
     toggles = withStoreys(toggles, storeysOf(fixture));
-    scene.setBuild(built, toggles, defect ? focusOfCase(defect) : sel.kind === 'pinned' ? pinnedFocus(sel.pinned) : undefined);
+    scene.setBuild(built, toggles, defect ? focusOfCase(defect) : sel.kind === 'pinned' ? pinnedFocus(sel.pinned) : undefined, {keepView: keepCamera});
     renderToggles();
     renderLegend();
     renderReport(built);
@@ -713,7 +721,7 @@ async function buildDraft(): Promise<void> {
   saveDraft();
   try {
     const t0 = performance.now();
-    const built = await buildShellDetailed(fixture);
+    const built = await buildShellDetailed(fixture, {crickets: toggles.crickets});
     if (mine !== token) return;
     const ms = Math.round(performance.now() - t0);
     build = built;

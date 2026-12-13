@@ -1,4 +1,5 @@
 // Spec decision 32's invariants, as one function returning every violation found, so a sweep of hundreds of builds reports each failing case by name rather than one expect at a time.
+import {BuildOptions, DEFAULT_BUILD_OPTIONS} from '../src/build-options.ts';
 import {cricketStubs} from '../src/cricket.ts';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {snapPoint} from '../src/edges.ts';
@@ -318,11 +319,12 @@ export const inverseRidgeViolations = (b: Pick<ShellBuild, 'shell' | 'union'>): 
  * - each face's loops and area accounted for (C5); every output triangle on its tag's plane and wholly in its winning
  *   region (WP3.5's `winningRegionViolations`); no storey's Roof folded (BSA.D412's `foldViolations`); no Unclassified Edge, and no ShellEdge joining two faces of one
  *   identity (C3);
- * - no inverse ridge (covered-storey roofs decision 76, `inverseRidgeViolations`);
+ * - no inverse ridge (covered-storey roofs decision 76, `inverseRidgeViolations`), left out for a build whose `options` turn crickets off
+ *   (decision 35, BSA.D431): it holds its troughs;
  * - vertices are distinct grid points, every vertex names only real faces, and lists them as decisions 38 to 40 order them: sheets by lowest face id, each
  *   counter-clockwise seen from outside at its least rotation (`fanOrderViolations`).
  */
-export function invariantViolations(b: ShellBuild, want: ShellExpectation): string[] {
+export function invariantViolations(b: ShellBuild, want: ShellExpectation, options: BuildOptions = DEFAULT_BUILD_OPTIONS): string[] {
   const out: string[] = [];
   const {union: u, shell} = b;
   if (u.status !== 'NoError') out.push(`status ${u.status}`);
@@ -347,7 +349,7 @@ export function invariantViolations(b: ShellBuild, want: ShellExpectation): stri
     const at = shell.edges.filter(e => e.kind === 'Unclassified').map(e => segmentText(e.a, e.b));
     out.push(`${shell.report.unclassifiedEdges} Unclassified Edges: ${places(at)}`);
   }
-  out.push(...inverseRidgeViolations(b));
+  if (options.crickets) out.push(...inverseRidgeViolations(b));
   for (const e of shell.edges) {
     if (b.faces.identities[e.faces[0]] === b.faces.identities[e.faces[1]]) out.push(`ShellEdge ${e.id} joins two faces of one identity`);
   }

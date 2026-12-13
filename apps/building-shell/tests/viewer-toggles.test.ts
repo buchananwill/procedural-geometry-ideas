@@ -1,7 +1,9 @@
 // Spec decision 29: the toggle state, as pure transitions.
 import {describe, expect, it} from 'vitest';
+import {DEFAULT_BUILD_OPTIONS} from '../src/build-options.ts';
+import {keepStoreys} from '../src/viewer/draft.ts';
 import {
-  LAYER_KEYS, makeToggles, setLayer, setRaw, setStorey, visibleStoreys, withStoreys,
+  LAYER_KEYS, makeToggles, setCrickets, setLayer, setRaw, setStorey, visibleStoreys, withStoreys,
 } from '../src/viewer/toggles.ts';
 
 describe('toggle state', () => {
@@ -47,6 +49,26 @@ describe('toggle state', () => {
 
   it('switches raw mode', () => {
     expect(setRaw(makeToggles([0]), true).raw).toBe(true);
+  });
+
+  it('starts with crickets on, the build option\'s default (covered-storey roofs decision 35)', () => {
+    expect(makeToggles([0]).crickets).toBe(DEFAULT_BUILD_OPTIONS.crickets);
+    expect(makeToggles([0]).crickets).toBe(true);
+  });
+
+  it('switches crickets on its own, without mutating the state it is given', () => {
+    const t = makeToggles([0, 1]);
+    const off = setCrickets(t, false);
+    expect(off.crickets).toBe(false);
+    expect({...off, crickets: true}).toEqual(t);
+    expect(t.crickets).toBe(true);
+    expect(setCrickets(off, true)).toEqual(t);
+  });
+
+  it('a new fixture, and a rebuilt one, keep the crickets choice', () => {
+    const off = setCrickets(makeToggles([0, 1]), false);
+    expect(withStoreys(off, [0, 1, 2]).crickets).toBe(false);
+    expect(keepStoreys(off, [0, 2]).crickets).toBe(false);
   });
 
   it('a new fixture keeps the layer choices and shows every one of its storeys', () => {

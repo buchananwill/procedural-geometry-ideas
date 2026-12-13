@@ -344,7 +344,9 @@ export const GOLDEN_FIXTURES: readonly GoldenFixture[] = [
   // Holed roof decision 48: promoted, its cut-piece overshoot cured with the cut.
   cleanGolden(OFF_CENTRE_COURTYARD, [1]),
   ...F2_COURTYARDS.map(f => cleanGolden(named(f, f.name.replace(/^s(\d)h(\d+)\/(.*)$/, (_, s: string, h: string, n: string) => seededName(n, s, h))), [1])),
-  ...(['Aligned', 'Offset'] as const).map(kind => gapFixture(kind, 1)).map(f => residueGolden(f, [0, 0], GAP_DEFECTS, f.name)),
+  // BSA.D424: the crickets cured GapAligned1, whose pin is gone, so its golden asserts the correct result, two components, with no pin (BSA.D266).
+  cleanGolden(gapFixture('Aligned', 1), [0, 0]),
+  residueGolden(gapFixture('Offset', 1), [0, 0], GAP_DEFECTS, 'GapOffset1'),
   ...RULE_ORACLES,
   ...HOLED_ROOF_PROMOTIONS,
   ...CELL_REMOVAL_PROMOTIONS,

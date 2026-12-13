@@ -1,5 +1,6 @@
 // The pipeline's one entry point: the four-step model end to end, from a fixture to its BuildingShell (spec decision
 // 33). Steps 1 to 3 are `union.ts`'s; step 4 lays faces, Edges and vertices on the final mesh only.
+import {BuildOptions, DEFAULT_BUILD_OPTIONS} from './build-options.ts';
 import {EdgeAssembly, EdgeKind, NEW_EDGE_KINDS, ShellEdge, buildShellEdges, makeVertexRegistry} from './edges.ts';
 import {FaceAssembly, ShellFace, assembleFaces, reduceFaceLoops} from './faces.ts';
 import {swallowedIslands} from './cover.ts';
@@ -9,6 +10,9 @@ import {SourceSpan, faceSources, makeSourceSpans} from './provenance.ts';
 import type {Vec3} from './tags.ts';
 import {ShellUnion, unionShellStaged} from './union.ts';
 import {ShellVertex, vertexRecords} from './vertices.ts';
+
+export {DEFAULT_BUILD_OPTIONS} from './build-options.ts';
+export type {BuildOptions} from './build-options.ts';
 
 /** One island of a storey's roof Building: the storey, and the island's index among that plan's islands. */
 export interface PlateIslandRef { storey: number; island: number }
@@ -162,12 +166,12 @@ export function buildShellFromUnion(fixture: ShellFixture, u: ShellUnion, cricke
 }
 
 /** Every step of the four-step model on one fixture, with its intermediate records. */
-export async function buildShellDetailed(fixture: ShellFixture): Promise<ShellBuild> {
-  const staged = await unionShellStaged(fixture, first => buildShellFromUnion(fixture, first).shell);
+export async function buildShellDetailed(fixture: ShellFixture, options: BuildOptions = DEFAULT_BUILD_OPTIONS): Promise<ShellBuild> {
+  const staged = await unionShellStaged(fixture, first => buildShellFromUnion(fixture, first).shell, options);
   return buildShellFromUnion(fixture, staged.union, staged.cricketFree);
 }
 
 /** Spec decision 33: the pipeline's one entry point. */
-export async function buildShell(fixture: ShellFixture): Promise<BuildingShell> {
-  return (await buildShellDetailed(fixture)).shell;
+export async function buildShell(fixture: ShellFixture, options: BuildOptions = DEFAULT_BUILD_OPTIONS): Promise<BuildingShell> {
+  return (await buildShellDetailed(fixture, options)).shell;
 }
