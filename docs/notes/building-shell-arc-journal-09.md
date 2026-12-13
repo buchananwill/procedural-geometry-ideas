@@ -362,6 +362,13 @@ session 3's own.
     closed by the rebuild's cricket sweep (BSA.D435), the next unit.
   - **Declined, shape's finding that the measured list belongs beside the residue pins.** Decision 35 puts
     `CRICKET_SWEEP_CASES` in `robustness-fixtures.ts`. It names layouts to build, not a defect pinned.
+- **439. The off switch's review cycle 1 closes at `c7648c4`: every finding is fixed, declined by BSA.D438, or rebutted,
+  and the one rebuttal is upheld.** S-F8 is upheld: `viewer/main.ts` queries the DOM and builds its scene at module top
+  level, so no Vitest file can import it. The toggle's state transition is tested in `viewer-toggles.test.ts`, and the
+  viewer stays a delegate's browser run (open items). T-F3 is accepted as partial: the sweep and grid are bands, while
+  the pitch ends stay a list, because `G75h250u` to `G75h270u` hold no trough where `G74h250u` does. No second review
+  cycle runs: all of U3 from `5fd1a2a`, this unit included, is reviewed again after the rebuild (§4 item 3). The
+  revision goes to the verifier.
 
 ## Findings
 
@@ -416,3 +423,15 @@ session 3's own.
     over the embed strip). It runs to x = 259.39, descending into the column's roof 9.4 cm short of that roof's ridge
     (603.554), and both rakes are 35.15°. A level ridge cannot meet both the apex and the column's ridge, which differ
     by 3.45 cm.
+- **F145. `golden.test.ts` collects again at `c7648c4` and builds each golden in its own test: 247 pass and 137 are red.
+  134 are byte drifts, because the committed goldens were last exported at `fde018d`, before U3's crickets. So the drift
+  test cannot yet vouch that crickets-on builds are unchanged by the switch.** (the off switch's reviser at c7648c4,
+  2026-12-13, targeted runs; and the lead's reading of git diff 767c1b2 c7648c4 -- apps/building-shell/src)
+  - The other 3 reds: `Seed4Fuzz134` at 250 and 300 cm refuse in `cleanMesh`, each now one named test (BSA.F142 class
+    2), and the fresh export holds 272 files against 268 committed.
+  - **The boundary holds by construction instead:** the switch's only behavioural change in `src/` is
+    `|| !options.crickets` on `unionStaged`'s early return, and every default is `{crickets: true}`. The lead read the
+    diff.
+  - **No legacy pin is green by matching a crickets-off defect:** all 29 `BridgeOverBlock` robustness tests are red
+    crickets-off, the same in the draft and the revision. The six `@22.5` ones throw at a `cleanMesh` cap.
+  - The drift test reads the crickets again from U3's re-export (§4 item 3).
