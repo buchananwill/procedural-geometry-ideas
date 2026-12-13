@@ -721,6 +721,25 @@ session 3's own.
     of 80d4909 converted; the SplitCourt8 twins are the note's class 12. golden.test.ts's green test
     'BridgeOverBlockAt45 measures genus 2 where its pin expects 1' pins the defect's signature, so it is deleted
     (BSA.D266).
+- **463. The scoped review of the audit's fixes (`audit-fixes-shape-1.md`: 28 findings; `audit-fixes-safety-1.md`: 6, 2
+  unconfirmed) is ruled, and a fresh Sonnet reviser takes both.**
+  - **The safety review's own checks held:** the guard's retry loop terminates (each pass refuses at least one more
+    junction of a finite set); crickets-off returns before the guard, the loop and `withCrickets`; `crossingLines`,
+    `END_CLEARANCE_CM`, `surfaceHeightAt` and the zero-area triangle are right.
+  - **Accepted as reported:**
+    - the retry path that keeps some crickets has no test (S-F2), and neither do the new throw (S-F5) or a refused
+      golden that gets cured (S-F6);
+    - the guard's clip duplicates `plan-region.ts`'s (T-F4) and finds cricket parts by index where everything else uses
+      `CRICKET_LABEL` (T-F5);
+    - `buildShellFromPlans` repeats `buildShellDetailed` (T-F7);
+    - the walk's step-up rule is written twice (T-F6);
+    - the tests' duplicated helpers. BSA.D445 keeps the tests' readings independent of production, not of each other.
+  - **S-F1 is bookkeeping:** `BridgeOverBlockAt45`'s "carries its residue class" red is expected, since BSA.D450 keeps a
+    refused golden's manifest entry as committed. The cricket-residuals note names it under class 10.
+  - **Unconfirmed, to confirm, then fix or rebut:**
+    - S-F3: a refused-everything build returns its first union with cricket planes left in its tag table;
+    - S-F4: a refused neighbour's trough could turn away a sound cricket;
+    - T-F14: the end check reading a valley crossing at a different back-side depth.
 
 ## Findings
 
