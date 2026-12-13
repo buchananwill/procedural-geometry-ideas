@@ -242,6 +242,9 @@ session 3's own.
    builds at `92e7a25`: every fixture roster, the pitch sweeps and grid, random, courtyard, U and split-band seeds, the
    nudges and pitch-end cases). U2's cut removed the last cases that needed it (BSA.D403). `boundariesOf` stays anchored
    on `NarrowUpperStoreyGabled`. Whether the imprint is still needed, or should be removed, is for the Opus audit.
+8. **Do not re-vendor this repo's goldens into the C++ repo before MCF's U4** (BSA.F135, BSA.D409): MCF's
+   `LoadGoldenShell` reads `cells[]` and `netEdges[]`, and a sweep gates on `partialCells`, both of which the Cell
+   removal drops. MCF's U4 deletes those checks with the C++ Cell step; any re-vendor is sequenced with MCF.
 
 ## Decisions
 
@@ -508,6 +511,21 @@ session 3's own.
     BSA.F134.
   - The Opus audit's count of units since `513b6c5` is now two (U1, U2). The Cell removal is the third, so the audit
     runs when it closes.
+- **408. The Cell removal spec's revision (BSA.D405) is dispatched to a fresh Opus writer against `3a1f058`, and MCF is
+  sent its questions at the same time,** so that MCF's answers shape the spec rather than check it afterwards. The
+  decisions that depend on MCF stay open questions until the lead folds the answers in. Brief:
+  `Saved/cell-removal/brief-spec-revision.md`.
+- **409. MCF's answers (BSA.F135) settle the Cell removal's open questions; the revision folds them in.**
+  - **A Wall or Gable face that no Ring side holds is a hard error**, as the spec's decision 15 says and MCF prefers for
+    parity with `Shell.CellSourceMissing`. A sliver face the face-extent rule reads no source for comes under it, never
+    `sources: []`.
+  - **The removal may change** the `ShellVertex.faces` order, the `golden@2` tag, `FaceTag.part`, the two Cell
+    conventions and `partialCells` freely, since no production C++ reads them. BSA.D379 is satisfied by this exchange,
+    so no further MCF message is owed before the removal lands.
+  - `face.sources` stays exact all the same, as the shell's own provenance and the viewer's, and the removal's decision
+    14 is still held to BSA.D405.
+  - **This repo's goldens are not vendored into the C++ repo by this arc;** a re-vendor before MCF's U4 breaks MCF's
+    ShellNet loader, so it is MCF's to sequence (open item).
 
 ## Findings
 
@@ -566,6 +584,8 @@ session 3's own.
     asks for holds it by construction or names each face where it cannot.
   - MCF answers the removal's questions (vertex face order, `golden@2`, `face.sources` against the Cell conventions)
     from its code when they are sent, before the removal changes the document.
+  - **AMENDED by finding BSA.F135:** MCF corrected itself on 2026-12-13: the C++ computes its own source spans and never
+    reads the shell's `face.sources`; production never reads the shell document at all.
 - **F134. U2's code is verified at `92e7a25`: building-shell 8,941 passed and 38 failed of 8,979, `golden.test.ts`
   failing to collect, no timeout, and a clean typecheck; every failure is in an expected class.** (the Haiku verifier's
   record at 80d71d1 (code 92e7a25), 2026-12-13, Saved/u2/verify-r4/; totals and every failing name checked by the lead
@@ -579,3 +599,20 @@ session 3's own.
     `golden.test.ts` fails to collect because the goldens lack `report.stranded`. All of these wait on the re-export.
   - The suite holds 834 fewer tests than BSA.F130's 9,813. `golden.test.ts`'s are uncounted while it fails to collect,
     and the rest are the pins U2 removed as cures (BSA.D403); the Opus audit accounts for them with BSA.F130's 74.
+- **F135. The game never reads the shell document: production builds its own shell in C++ from an in-memory
+  `building-shell/input@2` value (`ModularRoofSolver.cpp:661` → `BuildBuildingShell`), and the shell JSON is read only
+  by C++ test support, from goldens vendored at prototype `8687136` into
+  `Source/PistePerfectTestSuite/Fixtures/BuildingShellGolden/`.** (the MCF session (Modular-building-cell-free arc MCF
+  journal 02), 2026-12-13, answers from its code with file:line; not checked against the C++ by the lead)
+  - **`face.sources`: not read.** The C++ computes its own spans (`BuildingShellSources.cpp:134-167`). A Wall or Gable
+    face that no Ring side holds should be a hard error, for parity: the C++ refuses there today
+    (`Shell.CellSourceMissing`), and MCF's U3 places each Wall face by its spans.
+  - **Not read anywhere:** `ShellVertex.faces` (order or set; golden vertices are read for `p` only), the `golden@`
+    schema tag, and both Cell conventions.
+  - **Test support only:** `FaceTag.part` is loaded, but face matching ignores it, matching on Kind, Storey, Wall and
+    Plane; the union file's `faceIDs.part` is compared. `partialCells` gates a sweep from the vendored manifest.
+    `cells[]` and `netEdges[]` are read by one loader, `LoadGoldenShell`, for the ShellNet spec. Frames and `cellSize`
+    are never read.
+  - **The one constraint:** a re-vendor of this repo's goldens into the C++ repo before MCF's U4 (which deletes the C++
+    Cell step and those checks) would break that loader and that sweep gate. This arc never vendors into the C++ repo;
+    whoever does sequences it with MCF.
