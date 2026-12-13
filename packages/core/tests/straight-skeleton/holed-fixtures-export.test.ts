@@ -1,5 +1,5 @@
 /*
- * THE HOLED FIXTURES' EXPORT (BSA.D377). The 21 fixtures of `HOLED_TEST_POLYGONS` are committed as one JSON file of
+ * THE HOLED FIXTURES' EXPORT (BSA.D476). The 21 fixtures of `HOLED_TEST_POLYGONS` are committed as one JSON file of
  * plain data, `packages/test-fixtures/data/holed-fixtures.json`, for a consumer that cannot import TypeScript (the C++
  * port's conformance tests). This file generates it and holds it byte for byte: run it with HOLED_FIXTURES_WRITE=1 to
  * rewrite the file; otherwise a stale file fails.
@@ -129,7 +129,7 @@ function expectSameWeights(actual: number[] | undefined, expected: readonly numb
     expected.forEach((w, i) => expectSameNumber(actual![i], w, `${where}[${i}]`));
 }
 
-describe('holed fixtures export (BSA.D377)', () => {
+describe('holed fixtures export (BSA.D476)', () => {
     it('holds the 21 roster members, each matched to exactly one export', () => {
         expect(HOLED_TEST_POLYGONS).toHaveLength(21);
         expect(ROSTER.map(r => r.constName)).toEqual(Object.keys(JSON.parse(LIVE_TEXT).fixtures));

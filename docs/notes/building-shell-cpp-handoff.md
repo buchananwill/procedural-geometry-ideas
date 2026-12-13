@@ -128,9 +128,6 @@ both, this branch's `-07.md` as it was and the tail's as `building-shell-arc-jou
 - `BSA.D371` is this branch's: each unit re-exports the goldens it changes, with every change attributed; the tail's
   ruling that the input file bumps to `schemaVersion` 2 is now `BSA.D470`.
 
-The tail's own text still cites its entries by the old numbers: a `BSA.D374` inside a tail entry means the tail's entry,
-which is now `BSA.D473`.
-
 ## 2. The coplanar-gable fix (decisions 1 to 16, and prediction 54)
 
 ### 2.1 The bug

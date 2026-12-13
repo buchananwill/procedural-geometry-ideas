@@ -121,7 +121,7 @@ describe('where a defect case is loaded from (WP-V3)', () => {
       const drawn = g && !g.clean && (LISTED.includes(g.fixture) || PINNED_CASES.filter(p => p.pins.some(q => q.outcome === g.pin)).length === 1);
       expect(c.source.kind !== 'none', c.name).toBe(Boolean(drawn));
     }
-    // The Cheek class's representative builds a gable rise, so it is not cppReplayable; BSA.D374 makes it riseReplayable,
+    // The Cheek class's representative builds a gable rise, so it is not cppReplayable; BSA.D473 makes it riseReplayable,
     // so the golden set ships its input and the case is read from that file, no longer drawn as its pinned case.
     const cheek = named('SplitCourt1Seed1h250');
     expect(cheek.input).toBe('SplitCourt1Seed1h250.input.json');

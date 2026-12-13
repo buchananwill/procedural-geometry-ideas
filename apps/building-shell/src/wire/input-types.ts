@@ -9,11 +9,11 @@ import {
 
 export type BuildingShellInputV2 = z.output<typeof BuildingShellInputV2Schema>;
 
-/** Journal decision 371: every `schemaVersion` the prototype reads, 1 and 2, typed from the refined schema. */
+/** Journal decision 470: every `schemaVersion` the prototype reads, 1 and 2, typed from the refined schema. */
 export type InputSchemaVersion = BuildingShellInputV2['schemaVersion'];
 
 /**
- * The `schemaVersion` this prototype writes (decision 127: the prototype pins its value; journal decision 371: 2), one
+ * The `schemaVersion` this prototype writes (decision 127: the prototype pins its value; journal decision 470: 2), one
  * of the versions the refined schema reads (decision 142, N2). Version 1 is read too, never written.
  */
 export const INPUT_SCHEMA_VERSION = 2 satisfies InputSchemaVersion;
@@ -72,7 +72,7 @@ export const issueLine = (i: z.core.$ZodIssue): string => `${i.path.length ? i.p
 
 /**
  * Tightens any JSON value to input@2's required shape, omitted fields at their USTRUCT defaults. A version-1 file is
- * read alike (journal decision 371), its `schemaVersion` kept as written.
+ * read alike (journal decision 470), its `schemaVersion` kept as written.
  */
 export function refineInput(json: unknown): RefineResult {
   const r = BuildingShellInputV2Schema.safeParse(json);

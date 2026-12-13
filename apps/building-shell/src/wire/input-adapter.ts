@@ -521,7 +521,7 @@ function sideInfo(at: string, sides: ReadSide[]): string[] {
 /**
  * Reads one parsed JSON value as `input@2`: the fixture named `name` it builds, or every reason it is refused. A dump
  * passes its file stem as `name`; its subject is read from its provenance (decision 149). A version-1 file is read
- * alike (journal decision 371).
+ * alike (journal decision 470).
  */
 export function readInput(json: unknown, name: string): ReadInputResult {
   const refined = refineInput(json);

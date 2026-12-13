@@ -2,7 +2,7 @@
 // `export-playtest.ts` writes it, ignoring line endings, under its per-solve name; and the one seed with an output holds
 // `writeOutput` of the prototype's own shell. A fixture changed without re-seeding fails here, not as a silent drift.
 // The hand-edited multi-run seed (decision 179, finding 1) is held to `multiRunDocument` the same way. Every input seed
-// is an `input@2` document (journal decision 371).
+// is an `input@2` document (journal decision 470).
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
@@ -27,7 +27,7 @@ describe('the playtest seeds', () => {
     expect(lf(seedFile(`${seedStem(name)}${INPUT_SUFFIX}`))).toBe(seedText(writeInput(fixtureByName(name))));
   });
 
-  // Journal decision 371: the seeds stand in for the game's dumps, which are input@2 once the port carries the run keys.
+  // Journal decision 470: the seeds stand in for the game's dumps, which are input@2 once the port carries the run keys.
   it('are every one at schemaVersion 2, the hand-edited multi-run seed included', () => {
     for (const name of [...SEED_FIXTURES, MULTI_RUN_SEED]) {
       const r = readInput(JSON.parse(seedFile(`${seedStem(name)}${INPUT_SUFFIX}`)), name);
@@ -82,7 +82,7 @@ describe(`the hand-edited seed ${MULTI_RUN_SEED}`, () => {
     expect(cppReplayabilityOf(doc())).toEqual({cppReplayable: false, reasons: [NOT_ONE_WHOLE_RUN]});
   });
 
-  // BSA.D374: nor rise-replayable. Its S side's gap leaves the side untiled, and its N side's sliver ends 1.5e-6 cm past
+  // BSA.D473: nor rise-replayable. Its S side's gap leaves the side untiled, and its N side's sliver ends 1.5e-6 cm past
   // 0, off the Cell lattice.
   it('is not rise-replayable: its gap leaves a side untiled, and its sliver ends off the Cell lattice', () => {
     expect(riseReplayabilityOf(doc())).toEqual({riseReplayable: false, riseReasons: [RUNS_NOT_TILING, RUN_END_OFF_LATTICE]});

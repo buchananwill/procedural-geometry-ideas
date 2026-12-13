@@ -82,12 +82,12 @@ export const NotReplayableSchema = z.strictObject({cppReplayable: z.literal(fals
 /** Whether the C++ can replay a fixture's input (journal decision 152, amended), and every reason it cannot. */
 export type Replayability = z.output<typeof ReplayableSchema> | z.output<typeof NotReplayableSchema>;
 
-/** A fixture a C++ port that builds rises is shown to replay (BSA.D374). */
+/** A fixture a C++ port that builds rises is shown to replay (BSA.D473). */
 export const RiseReplayableSchema = z.strictObject({riseReplayable: z.literal(true)});
-/** A fixture a C++ port that builds rises is not shown to replay, and every reason, one string each (BSA.D374). */
+/** A fixture a C++ port that builds rises is not shown to replay, and every reason, one string each (BSA.D473). */
 export const NotRiseReplayableSchema = z.strictObject({riseReplayable: z.literal(false), riseReasons: z.array(z.string().min(1)).min(1)});
 
-/** Whether a C++ port that builds rises is shown to replay a fixture's input (BSA.D374), and every reason it is not. */
+/** Whether a C++ port that builds rises is shown to replay a fixture's input (BSA.D473), and every reason it is not. */
 export type RiseReplayability = z.output<typeof RiseReplayableSchema> | z.output<typeof NotRiseReplayableSchema>;
 
 /**
@@ -215,14 +215,14 @@ export function cppReplayabilityOf(input: BuildingShellInputV2): Replayability {
   return reasons.length ? {cppReplayable: false, reasons} : {cppReplayable: true};
 }
 
-/** BSA.D374: the reason `riseReplayability` gives for a document with a side its runs do not tile. */
+/** BSA.D473: the reason `riseReplayability` gives for a document with a side its runs do not tile. */
 export const RUNS_NOT_TILING = 'a side whose runs do not tile it from 0 to its length';
 
-/** BSA.D374: the reason `riseReplayability` gives for a document with a run end off the Cell lattice. */
+/** BSA.D473: the reason `riseReplayability` gives for a document with a run end off the Cell lattice. */
 export const RUN_END_OFF_LATTICE = 'a run end off the Cell lattice';
 
 /**
- * BSA.D374: whether a side's runs, after spec 16's snap (`snapRunSpans`), tile it from 0 to its snapped length: at least
+ * BSA.D473: whether a side's runs, after spec 16's snap (`snapRunSpans`), tile it from 0 to its snapped length: at least
  * one run, the first starting at 0, each later one at the previous run's end, the last ending at the length, each end
  * and junction within `WIRE_CORNER_SNAP_CM`. One whole run tiles its side (`isOneWholeRun`).
  */
@@ -234,7 +234,7 @@ export function tilesItsSide({side, lengthCm}: SnappedSide): boolean {
 }
 
 /**
- * BSA.D374: whether every run end of a side, after spec 16's snap, lies on the 50 cm Cell lattice within
+ * BSA.D473: whether every run end of a side, after spec 16's snap, lies on the 50 cm Cell lattice within
  * `CPP_LATTICE_SLACK_CM`, as the corners must: the C++ plate runs are whole Cells (journal decision 152), so a stretch
  * ending mid-Cell is a file the game never writes. A run's ends are measured from the side's first corner, which lies on
  * the lattice wherever condition 1 holds.
@@ -244,12 +244,12 @@ export function runEndsOnLattice({side, lengthCm}: SnappedSide): boolean {
 }
 
 /**
- * BSA.D374: whether a fixture's `input@2` is shown to replay by a C++ port that builds rises, claimed bands and
+ * BSA.D473: whether a fixture's `input@2` is shown to replay by a C++ port that builds rises, claimed bands and
  * per-stretch settings (the port's node 13): a conservative subset, as `cppReplayability` is (journal decision 182).
  * True exactly when journal decision 152's conditions 1 to 6 hold, every side's runs tile it (`tilesItsSide`), and every
  * run end lies on the Cell lattice (`runEndsOnLattice`). `BUILDS_A_RISE` is not one of its conditions. Every fixture
  * `cppReplayability` replays, this replays too: one whole run tiles its side, and its ends are corners on the lattice.
- * The flag rests on one reading of the C++ replay (BSA.D374): each document run is one stretch, and a side's stretches
+ * The flag rests on one reading of the C++ replay (BSA.D473): each document run is one stretch, and a side's stretches
  * are its document runs, never its plate runs.
  */
 export const riseReplayability = (f: ShellFixture): RiseReplayability => riseReplayabilityOf(writeInput(f));
@@ -374,13 +374,13 @@ const FilesSchema = z.strictObject({measuredGenus: GenusPerComponentSchema, shel
 
 /**
  * A replayable fixture names its `input@2` file (journal decision 152), whether it builds or throws (decision 161,
- * finding 1), so the port can check whether its own build throws too. BSA.D374: an entry names it where either flag
+ * finding 1), so the port can check whether its own build throws too. BSA.D473: an entry names it where either flag
  * holds.
  */
 const InputSchema = z.strictObject({input: z.string()});
 
 /**
- * BSA.D374: the three replay states an entry can be in, each with its reasons and its input where it ships one. Every
+ * BSA.D473: the three replay states an entry can be in, each with its reasons and its input where it ships one. Every
  * `cppReplayable` fixture is `riseReplayable`, so no state pairs the first true with the second false.
  * - both flags true, with its input;
  * - only `riseReplayable`, with `cppReplayable`'s reasons and its input;
@@ -390,7 +390,7 @@ const BothReplayableSchema = ReplayableSchema.extend(RiseReplayableSchema.shape)
 const RiseOnlySchema = NotReplayableSchema.extend(RiseReplayableSchema.shape).extend(InputSchema.shape);
 const NeitherReplayableSchema = NotReplayableSchema.extend(NotRiseReplayableSchema.shape);
 
-/** One manifest entry's replay fields: its two flags, their reasons, and its input where either flag holds (BSA.D374). */
+/** One manifest entry's replay fields: its two flags, their reasons, and its input where either flag holds (BSA.D473). */
 export type ReplayFields = z.output<typeof BothReplayableSchema> | z.output<typeof RiseOnlySchema> | z.output<typeof NeitherReplayableSchema>;
 
 /**
@@ -409,7 +409,7 @@ const DefectSchema = z.strictObject({clean: z.literal(false), ...ResidueClassSch
 const RefusedSchema = z.strictObject({clean: z.literal(false), ...ResidueClassSchema.shape, error: z.string().min(1)});
 
 /**
- * Journal decisions 129, 152, 155 (B10, N5), 156 (F4) and 161 (finding 1), and BSA.D374: one manifest entry, built on
+ * Journal decisions 129, 152, 155 (B10, N5), 156 (F4) and 161 (finding 1), and BSA.D473: one manifest entry, built on
  * its replay state, as a union of its files and outcome, clean or defective, or its error. Every entry either flag
  * replays names its input, a throwing one included.
  */

@@ -13,7 +13,7 @@ record_of: ["./building-shell-gable-rise-proposal.md", "./building-shell-viewer-
 covered-storey roofs spec, approved by the user 2026-12-12 on 2026-12-12 with decision 368 and finding F122. On the
 `main` line (the skeleton-holes tail, merged in at BSA.D467) it was superseded by [that line's session
 7](./building-shell-arc-journal-7.md), closed at a new conversation, opened on the C++ port's request for the
-gable-rise inputs on 2026-11-20 with decision 373 and finding F122. Continues [session 5](./building-shell-arc-journal-05.md).
+gable-rise inputs on 2026-11-20 with decision 472 and finding F122. Continues [session 5](./building-shell-arc-journal-05.md).
 Decisions continue at 349 and findings at F116, cited project-wide as BSA.D349 and BSA.F116.
 
 ## Reading order for a fresh context
@@ -99,7 +99,7 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 ## 4. Next work
 
 **As at 2026-11-16: the arc's work is on `main` at `6e3ee95`, a `--no-ff` merge of `feature/skeleton-holes` at `1c50a36`
-(BSA.D369). Nothing is pushed by session 6: local `main` is ahead of `origin/main` by the whole merge, and the feature
+(BSA.D468). Nothing is pushed by session 6: local `main` is ahead of `origin/main` by the whole merge, and the feature
 branch is ahead of `origin/feature/skeleton-holes` (at `0ddb56b`) by all of sessions 5 and 6. The journal entries after
 `1c50a36` are committed on the feature branch only.**
 
@@ -733,7 +733,7 @@ session 3's own.
   - **Not yet done:** the document is uncommitted, and nothing is sent to the port lead.
 - **371. The user, 2026-11-19: The prototype bumps the input file to `schemaVersion` 2, because the three per-run keys
   of the gable settings (`maxHeightCm`, `facing`, `bStandsApart`, settings spec decision 12) changed its keys.** The
-  user's words: "Prototype bumps to version 2." This answers §13 of `cpp-port-handoff-02.md` (BSA.D370), on the side of
+  user's words: "Prototype bumps to version 2." This answers §13 of `cpp-port-handoff-02.md` (BSA.D469), on the side of
   the port's wire-input decision 1: any change to a key increments `SchemaVersion`.
   - **The prototype writes 2.** `INPUT_SCHEMA_VERSION` and the stand-in USTRUCT default of
     `FBuildingShellInput.schemaVersion` are 2, and the format is named `building-shell/input@2` wherever the text names
@@ -749,9 +749,9 @@ session 3's own.
     the drift test. No shell or union golden moves.
   - **Owed to the port:** the USTRUCT's `SchemaVersion` default becomes 2 with the three fields on
     `FShellWireSolvedRun`; its reader decides for itself whether it still reads version 1.
-  - **AMENDED by decision BSA.D372:** The playtest files are not game exports but the prototype's own seeds; they are
+  - **AMENDED by decision BSA.D471:** The playtest files are not game exports but the prototype's own seeds; they are
     re-seeded at version 2, and the version-1 path rests on the unit tests and CourtL-draft.
-- **372. BSA.D371 is built, uncommitted: the prototype writes `input@2` and reads versions 1 and 2; the lead verified
+- **372. BSA.D470 is built, uncommitted: the prototype writes `input@2` and reads versions 1 and 2; the lead verified
   the tree at 9,896 passed and 1 failed, typecheck clean.**
   - **Built by one implementer:**
     - `schemaVersion` accepts 1 or 2 (`z.literal([1, 2])`) and prefaults to the USTRUCT default, now 2;
@@ -762,11 +762,11 @@ session 3's own.
       -1, 1.5 and '2' refused.
   - **The golden set:** all 58 `.input.json` files change by `schemaVersion` alone. No shell, union or manifest byte
     moved.
-  - **The playtest seeds are re-seeded at version 2, the lead's ruling.** BSA.D371 was wrong to call them game exports:
+  - **The playtest seeds are re-seeded at version 2, the lead's ruling.** BSA.D470 was wrong to call them game exports:
     they are the prototype's own seeds, written by `export-playtest.ts` and held byte for byte by `wire-seeds.test.ts`.
     - They stand in for the game's dumps, and those are version 2 once the port carries the keys.
     - The implementer's first answer kept the seeds at version 1 through a `seedDocument` shim, a form no exporter
-      writes after BSA.D371. It was withdrawn.
+      writes after BSA.D470. It was withdrawn.
     - The version-1 path is proven by the unit tests and by `fixtures/user/CourtL-draft.input.json`, which stays at
       version 1.
   - **Mutation gates, each convicted and reverted:**

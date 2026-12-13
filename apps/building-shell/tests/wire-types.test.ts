@@ -32,7 +32,7 @@ type Pinned = 'schemaVersion' | 'frame';
 
 const sameShape: Equal<Omit<Generated, Pinned>, Omit<Refined, Pinned>> = true;
 const sameKeys: Equal<keyof Generated, keyof Refined> = true;
-/** Journal decision 371: the refinement reads versions 1 and 2, and the prototype writes 2, one of them. */
+/** Journal decision 470: the refinement reads versions 1 and 2, and the prototype writes 2, one of them. */
 const versionPinned: Equal<Refined['schemaVersion'], 1 | 2> = true;
 const versionsNamed: Equal<InputSchemaVersion, Refined['schemaVersion']> = true;
 const versionConstant: Equal<typeof INPUT_SCHEMA_VERSION, 2> = true;

@@ -193,7 +193,7 @@ describe('prediction 58: ShellReport.swallowed names an upper storey only where 
 
 describe('the input@2 replay files of the NarrowUpper family (BSA.D416, BSA.D467)', () => {
   // A file is restored where the golden test's own rules call its fixture replayable: cppReplayable (no side but one whole run, on the lattice, and no rise
-  // built, BSA.F74), or riseReplayable (every side's runs tile it, on the lattice, BSA.D374), which admits a fixture that builds a rise.
+  // built, BSA.F74), or riseReplayable (every side's runs tile it, on the lattice, BSA.D473), which admits a fixture that builds a rise.
   const manifest = GoldenManifestSchema.parse(JSON.parse(readFileSync(fileURLToPath(new URL('../golden/manifest.json', import.meta.url)), 'utf8')));
   const entryOf = (name: string): GoldenEntry => found(manifest.fixtures.find(e => e.fixture === name), `manifest entry ${name}`);
   const inputFile = (name: string): string => fileURLToPath(new URL(`../golden/${name}.input.json`, import.meta.url));

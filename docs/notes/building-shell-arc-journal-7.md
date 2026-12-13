@@ -101,7 +101,7 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 ## 4. Next work
 
 **As at 2026-11-21: both of the port's export requests are closed and accepted.** The rise inputs are at `8687136`
-(BSA.D374 to BSA.D376, BSA.F125), and the holed fixtures as JSON at `4163ee6` (BSA.D377, BSA.D378, BSA.F126). Both are
+(BSA.D473 to BSA.D475, BSA.F156), and the holed fixtures as JSON at `4163ee6` (BSA.D476, BSA.D477, BSA.F157). Both are
 on `feature/skeleton-holes`, unpushed. Nothing is owed to the port until it reports a mismatch.
 
 Carried from session 6, unchanged: pushing, when the user says; the flat rule on single-loop steps as its own unit on a
@@ -210,9 +210,9 @@ session 3's own.
    not the session that acknowledged port-ready (pisteperfect-5-7-4f), so the message asks it to pass the handoff on if
    it does not lead the port. No acknowledgement yet.
 2. **The reply to pisteperfect-5-7-aa was sent on 2026-11-20, naming 8687136.** It asks the port lead to confirm the
-   replay reading BSA.D374 rests on; no answer yet. The scratch folders `experiments/rise-export/` and
+   replay reading BSA.D473 rests on; no answer yet. The scratch folders `experiments/rise-export/` and
    `experiments/rise-export-review/` are untracked, as session 6's are.
-3. **The project CLAUDE.md's per-package test command is wrong** (the BSA.D377 implementer, 2026-11-21):
+3. **The project CLAUDE.md's per-package test command is wrong** (the BSA.D476 implementer, 2026-11-21):
    `pnpm --filter @proc-geo/core test -- --testPathPatterns=...` forwards the `--` to Jest, which then matches no tests;
    drop the `--`. Not edited by the lead, since CLAUDE.md is the user's.
 
@@ -235,14 +235,14 @@ session 3's own.
   - **The flag rests on one reading of the C++ replay, put to the port lead and not assumed:** each document run is one
     stretch, and the replay takes a side's stretches from its document runs, never from its plate runs; a plate run
     spanning several document runs takes each overlap. Under BSA.D152's containment alone, a split side whose C++ plate
-    run is the whole side is refused, so the 20 split-side goldens of BSA.F123 need that reading. If node 13 replays
+    run is the whole side is refused, so the 20 split-side goldens of BSA.F154 need that reading. If node 13 replays
     otherwise, the flag is re-ruled.
   - **The manifest carries `riseReplayable` on every entry, with `riseReasons` where it is false.** An entry names its
     `input` file where either flag holds, and the writer writes that file through the normal golden pipeline. The drift
     test holds every input byte-exact.
   - **The exporter never splits a stretch standing apart (BSA.D256 M1):** `wireSide` writes each authored run as exactly
     one wire run, and a test holds that every authored run of every golden is one wire run with its own bounds and
-    settings. None of the 41 stands apart (BSA.F123), so the test guards the exporter, not a golden.
+    settings. None of the 41 stands apart (BSA.F154), so the test guards the exporter, not a golden.
   - **`MidWallRise` is not re-authored to pass:** its stretch [330, 610] ends off the lattice, so it stays not
     rise-replayable, with its reason, and is reported to the port lead. Moving its stretch would change a fixture its
     tests pin.
@@ -259,15 +259,15 @@ session 3's own.
   - **The other three behaviours of `ridgeSlope` stay provisional defaults** (BSA.D204): the walk that finds the
     limiting slope, with its built-roof fallback; a rise on a hip end riding along the main ridge; rises never limiting
     each other. The rise goldens encode them and move if the user changes one.
-  - The user's "this is all good" also agreed the commit of BSA.D374's build once its review is ruled.
-- **376. The review of BSA.D374's build is ruled: APPROVE, nothing to change, and the build is committed as it stands**
+  - The user's "this is all good" also agreed the commit of BSA.D473's build once its review is ruled.
+- **376. The review of BSA.D473's build is ruled: APPROVE, nothing to change, and the build is committed as it stands**
   (the lead, 2026-11-20; a fresh Opus reviewer on the uncommitted tree over `3e6f296`, 0 High or Medium, 2 Low, 4 Info).
   - **The reviewer's own figure on this tree:** building-shell 10,033 passed, 1 failed by design (`uniform-1-129`, with
     its open note); typecheck clean. `cppReplayable` is value-identical on all 108 entries against `3e6f296`; the 58 old
     inputs and every shell and union golden are byte-identical; all 98 inputs replay byte for byte; 21 schema variants
     are refused correctly; the M1 test caught 100 of 100 mutants, among them a split at a lattice point that the flag
     alone accepts.
-  - **L1, ruled as written: a run end is measured from its side's first corner.** BSA.D374's lattice condition is read
+  - **L1, ruled as written: a run end is measured from its side's first corner.** BSA.D473's lattice condition is read
     that way. Wherever condition 1 holds it equals the absolute reading, so no verdict depends on it; only a document
     already refused for an off-lattice corner may lack the run-end reason.
   - **L2, not changed:** both flags throw on a document with no `corners` or no `rings`, as `cppReplayabilityOf` always
@@ -294,7 +294,7 @@ session 3's own.
     rewrites the file,** as `CATALOGUE_FACTS_WRITE` does for the viewer's facts. The file is pinned to LF in
     `.gitattributes`, as `golden/` is. The test also reads the file back and holds every number equal to the fixture's
     by `Object.is`.
-- **378. BSA.D377's build is accepted as drafted and committed** (the lead, 2026-11-21, on the implementer's report and
+- **378. BSA.D476's build is accepted as drafted and committed** (the lead, 2026-11-21, on the implementer's report and
   the lead's own read of the test and run of it: 5 of 5 green, drift held).
   - 21 entries in roster order, keyed HOLED_F1 to HOLED_H; 4 `weights` keys (C2 and C2′ on the outline, F4 and C1 on a
     hole); `HOLED_F5_MIRRORED` states none. No fixture trips the non-finite or negative-zero refusal; every number reads
@@ -319,8 +319,8 @@ session 3's own.
     one (`FlatTopRise`) carries `maxHeightCm` 200.
   - **Every run end lies on the 50 cm Cell lattice except `MidWallRise`'s,** whose gable stretch is [330, 610] on a 1000
     cm side.
-- **F124. BSA.D374 is drafted, uncommitted: 98 goldens are rise-replayable, the 58 base-replayable and 40 new, exactly
-  BSA.F123's 41 less `MidWallRise`.** (the implementer of BSA.D374, a fresh Opus delegate, on the working tree over
+- **F124. BSA.D473 is drafted, uncommitted: 98 goldens are rise-replayable, the 58 base-replayable and 40 new, exactly
+  BSA.F154's 41 less `MidWallRise`.** (the implementer of BSA.D473, a fresh Opus delegate, on the working tree over
   3e6f296, 2026-11-20; not yet reviewed) Its `riseReasons` is `a run end off the Cell lattice`.
   - Reported figures, not yet verified by the lead: building-shell 10,033 passed, 1 failed by design (`uniform-1-129`);
     typecheck clean. `golden/` changes by `manifest.json` and 40 new inputs only; the 58 old inputs and every shell and
@@ -333,14 +333,14 @@ session 3's own.
     input file.
   - The M1 test needed no code: each authored run of every golden is one wire run with its own bounds, form, pitch and
     settings.
-- **F125. The port confirms the replay reading BSA.D374 rests on, so the flag stands as ruled.** (pisteperfect-5-7-aa,
+- **F125. The port confirms the replay reading BSA.D473 rests on, so the flag stands as ruled.** (pisteperfect-5-7-aa,
   the port's MITR arc lead, by message on 2026-11-20 (its MITR.D69))
   - Node 13 takes a side's stretches from its document runs, never from its plate runs, and a plate run spanning several
     document runs takes each overlap. The C++ reader today collapses a side to one agreed run; node 13 replaces that
     half.
   - Node 13's evidence is the 40 inputs at `8687136`; the port records `MidWallRise` as excluded by the flag and amends
     its count to 40.
-  - BSA.D375 closes the port's open item on the rise-limit defaults. The port will message before anything is re-ruled
+  - BSA.D474 closes the port's open item on the rise-limit defaults. The port will message before anything is re-ruled
     if node 13's spec finds a replay mismatch.
 - **F126. The port accepts the holed-fixture export at 4163ee6 as exactly what its node 5b needs, and vendors the file
   verbatim from that commit.** (pisteperfect-5-7-aa, the port's MITR arc lead, by message on 2026-11-21 (its MITR.F25))

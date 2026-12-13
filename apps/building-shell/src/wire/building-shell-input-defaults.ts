@@ -4,7 +4,7 @@
 // The refinement mirrors the C++ import codec: a field a file omits keeps its USTRUCT default. The C++ exporter writes
 // every field, so only a hand-written file omits one. The general rule is 0 for numbers, false for bools, "" for
 // strings, [] for arrays and an enum's first member, and a nested struct is default-constructed. The exceptions are
-// `schemaVersion` 2 (journal decision 371), `frame` its one literal, `ringIndex` and `modelIndex` -1 (the unset
+// `schemaVersion` 2 (journal decision 470), `frame` its one literal, `ringIndex` and `modelIndex` -1 (the unset
 // sentinel, which the adapter refuses), `storeys` 1, and `provenance.scale` {1, 1, 1}.
 
 export const INPUT_USTRUCT_DEFAULTS = {
