@@ -323,6 +323,10 @@ session 3's own.
   four Port fixtures, `rise.test.ts`'s `RISES` and F69 entries for `BuriedRise` and `StoreyRingConflictSwapped`, and the
   `rise-oracle` runs over `SetBackCappedRise` and `BuriedRise`. The seven fixtures whose `input.json` leaves the golden
   set because they now build rises leave the port replay list, as every rise fixture has since BSA.F74.
+  - **SUPERSEDED by decision BSA.D467:** Its last sentence, that rise fixtures leave the port replay list as every rise
+    fixture has since BSA.F74, is superseded by the skeleton-holes tail's rule (8687136, merged into main at 0ff4ed8):
+    riseReplayable admits rise goldens the C++ port replays. The seven input files return where the merged rule admits
+    them.
 - **375. The user, 2026-12-12: A gable runs its wall's full length where a higher storey covers part of the wall top,
   unless it would then rise through that storey** (the user, on `NarrowUpperStorey-draft.input (10)`: two offset ridges
   "is what an architect might choose to reach by pulling the N-facing gable out from inside the ring 2 tower"). The

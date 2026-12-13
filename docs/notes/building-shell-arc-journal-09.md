@@ -772,6 +772,24 @@ session 3's own.
 - **466. The user, 2026-12-13: The user, 2026-12-13, accepts merging this branch into `main` with its classed reds:**
   about 122 of about 13,600 tests (the final verifier gives the exact figure), each asserting the correct result under a
   named class in an issue note (BSA.D266). The merge gate's "suite green" reads as "no red outside a named class".
+- **467. `main` (with the skeleton-holes tail, BSA.D465) is merged into this branch by a Sonnet delegate, resolving
+  BSA.F151's 17 conflicts, then fully verified. The merged rules are the tail's for the wire and rise replay, and this
+  branch's for everything else.**
+  - **The rule for each kind of conflict:**
+    - **Generated files:** the nine golden inputs, `golden/manifest.json` and `catalogue-facts.ts` are regenerated from
+      the merged code, never hand-merged.
+    - **The golden machinery** (`provenance.ts`, `golden-fixtures.ts`, `golden.test.ts`, `viewer-catalogue.test.ts`)
+      keeps both sides: the tail's `input@2` and `riseReplayable`/`riseReasons`, and this branch's refusals (BSA.D450,
+      BSA.D462), required `pointSinks` and refused-golden bookkeeping.
+    - **The six `input@1` files U1 deleted** (`NarrowUpperStorey`, `NarrowUpperStoreyGabled` and the four `Port`
+      fixtures) return where the merged rule admits them. BSA.D374's contrary premise is superseded.
+  - **Every golden byte that moves is attributed:** the version digit, the rise-replay fields, a restored input, or else
+    a finding that stops the merge.
+  - **The journals:** both lines' entries are kept. The tail's session-7 journal takes a file name the journal script
+    reads, beside this branch's `journal-07`. Colliding ids are settled by `journal_migrate.py`'s id table, the later
+    occurrence taking the next free number, reviewed by the lead (the user declined, BSA.D465).
+    `journal.py verify --all-arcs` and the notes check pass.
+  - **The hand-off's fork point and re-vendor sections are corrected:** the branch now holds `8687136`.
 
 ## Findings
 
@@ -944,3 +962,14 @@ session 3's own.
     `GapAligned1`.
   - **Time:** 812 s; only the three `holed-grid-fuzz` aggregates and `viewer-draft`'s fuzz pass 5 s.
   - `roof-parts-agreement`'s three reds remain the one unclassed group (BSA.D447 as amended).
+- **F153. The branch verifies at `1a96b35`: 13,660 passed and 122 failed of 13,782, typecheck clean, all 62 files
+  collecting, no timeout. Every red is classed (BSA.D466 accepts them).** (a Haiku verifier at fbeb82d (code 1a96b35),
+  2026-12-13; Saved/session-9/final/verify/record.txt, totals checked by the lead against vitest.log)
+  - **Against BSA.F152's 123:** 120 still red; 3 newly green (`roof-parts-agreement` 2d, 4j, 8a, BSA.D459); 2 newly red,
+    both `BridgeOverBlockAt45`'s golden tests asserting the correct result under class 10 (BSA.D462).
+  - **305 new tests, all passing.** 41 removed, each by a ruling: the converted `BridgeOverBlock` pins' viewer entries
+    (27), the refused goldens' byte-identity tests (BSA.D461, BSA.D462), the replaced independence test (F18), and the
+    walk's reversed step-up rule (F2).
+  - **Time:** 754 s; only the three `holed-grid-fuzz` aggregates and `viewer-draft`'s fuzz pass 5 s.
+  - **This is the merge-gate record for the branch before `main` (with the skeleton-holes tail, BSA.D465) is merged
+    in;** that merge takes its own verification.
