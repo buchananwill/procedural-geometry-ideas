@@ -643,6 +643,15 @@ session 3's own.
   - **U3, crickets, is dispatched now** to a Sonnet implementer from `58e4125` or later, under
     `Saved/u3/brief-implementer.md`. It measures `CRICKET_TOP_MARGIN_CM` and proposes a value for the lead to rule;
     decision 19's tolerance is already fixed (BSA.D396).
+- **419. U3's draft goes to an Opus diagnosis before any revision, as U2's failure did (BSA.D395);
+  `CRICKET_TOP_MARGIN_CM` and the draft's three departures from the spec wait on it.** (BSA.F140)
+  - The diagnosis attributes the failures by toggling wall and gable crickets and reverting each departure. It shows the
+    failing geometry, and measures candidate designs against the spec's tests 39 to 42, 75 and prediction 57. It may
+    recommend amending the cricket decisions.
+  - **Why not revise straight away:** each fix the implementer made exposed another case, and the sink's failure
+    landscape is chaotic, which is the mark of a rule fighting a coplanar contact. U2's analogue was settled by a
+    measured rule (BSA.F132, BSA.D396), not by tuning.
+  - Brief: `Saved/u3/brief-diagnosis.md`. It works in its own copy, read-only on the tree.
 
 ## Findings
 
@@ -786,3 +795,18 @@ session 3's own.
   cutter-rim cases and 8 baseline reds; no golden changed.
   - This is the arc's suite figure from here: 9,584 passed, plus the named reds of the cutter-rim note and BSA.F134's
     baseline.
+- **F140. U3's draft (`80d4909`) builds crickets but breaks the no-new-red boundary: about 45 new random-Ring reds (2
+  Cheeks or 1 Unclassified Edge each), `cleanMesh` throws on `BridgeOverBlock@40` to `@43`, `@60/30s` and `@75/30s`, and
+  a new tuck on `GableUnderTowerCorner`; its spec tests 39 to 42 and 75 pass.** (the U3 implementer at 80d4909,
+  2026-12-13, targeted runs only; not re-run by the lead)
+  - **Three departures from the spec, made to stop crickets grazing their roofs.** A sink (`CRICKET_SINK_CM` = 0.1)
+    starts the rakes under the anchors, which leaves a 0.1/tan(pitch) horizontal stub at each anchor against prediction
+    57's letter; exact anchors gave 140 violations in 520 sweep builds. A cricket's host is its storey's roof as cut,
+    wedges included, against decision 18. `sinkRidge` is a sampled burial test, because the literal ridge bound never
+    buried a cricket.
+  - The sink's failure landscape is chaotic over 520 builds: 0.01 gave 7 throws and 140 other violations, 0.03 to 0.5
+    gave 12 to 13 throws, and 0.02 failed at an anchor. Adding any raw part flips `GableUnderTowerCorner`'s coplanar
+    contact into a tuck (BSA.F87's class), and an anchor test in `clean.test.ts` was removed with it.
+  - `CRICKET_TOP_MARGIN_CM` binds no failure on the 412 builds measured: 0, 0.1, 1 and 5 all clean. The proposed value
+    is 0.1.
+  - The residual random-Ring reds were not diagnosed after the last change.
