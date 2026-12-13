@@ -48,8 +48,10 @@ export function vertexRecords(src: FaceSource, asm: FaceAssembly, ea: EdgeAssemb
 
 **[edges.ts](../../apps/building-shell/src/edges.ts)** (changed).
 
+AMENDED 2026-12-13 (BSA.D413): `ShellVertex` is declared in `vertices.ts`, beside `vertexRecords`, which makes it.
+
 ```ts
-export interface ShellVertex {
+export interface ShellVertex {  // in vertices.ts (BSA.D413)
   id: number;
   p: Vec3;            // on the 1/1024 cm grid
   faces: number[];    // counter-clockwise seen from outside, sheet by sheet

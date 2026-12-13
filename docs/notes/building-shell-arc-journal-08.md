@@ -562,6 +562,17 @@ session 3's own.
   - **The implementer's five interpretations are accepted:** a boundary cuts only strictly inside a face's extent; hover
     is keyed by face and the click by point; the palette conviction uses `FLOOR_MARGIN`; the vertex counts are
     re-measured; and `OneBandTwoWalls` asserts one source over its whole front Gable.
+- **413. The Cell removal's first review is ruled: 30 findings (27 shape, 3 safety), every confirmed one accepted, the
+  one unconfirmed upheld; revision 1 answers them and builds BSA.D412's per-storey fold check, then goes to verification
+  with no second review cycle.** The Opus audit runs when this unit closes, as the third since the last (BSA.D407), and
+  checks the revision's `fixed` answers.
+  - **Safety F3, upheld:** the least-rotation test compares `x.faces` with a rotation of itself, so it can hardly fail.
+    It asserts a literal expected list.
+  - **Safety F1:** the lowest-index-wins check on `face.sources` that the rewrite dropped is restored, over the exported
+    and random fixtures, not only three literal ones (spec decision 65).
+  - **Shape F23, accepted against the spec's roster:** `ShellVertex` moves to `src/vertices.ts`, beside the code that
+    makes it, and the spec's §1 is amended in place. The safety review found no defect in `src/` on `faceSources`, the
+    vertices, the lost assertions or the viewer's click.
 
 ## Findings
 
