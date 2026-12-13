@@ -538,6 +538,21 @@ session 3's own.
     `Seed3Fuzz3` at both heights, `SplitBandAllGable75`); 138 files are unchanged. **Nothing is unattributed:** for all
     108 fixtures the crickets-off build equals the committed golden once `pointSinks` is set aside.
   - The typecheck is clean and `pointSinks` is required at `05bd524`.
+- **451. The U3 close-out's re-export is accepted (`ee7cc83` writer, `9f1bc84` goldens, `05689d1` facts), with its
+  interpretations; three stale expectations are updated as expected values, not pins.**
+  - **The real export equals the scratch attribution** (BSA.D450): 128 files change (83 by `pointSinks` alone, 44 for 22
+    fixtures' crickets, and the manifest); none is added or removed, and nothing is unattributed. The writer exits 1
+    naming `GapAligned1` (class 3) and `Seed4Fuzz134h250` and `h300` (class 4).
+  - **Accepted:** the three kept manifest entries gain `"pointSinks": []`, since the schema requires it and each
+    measures 0 sinks; `golden.test.ts` reads the writer's own `goldenExport`; kept entries are read as records with a
+    type guard.
+  - **The facts table regenerated without a classifier refusal** (BSA.D448): `GapAligned1`, `pinned/GapAligned1` and
+    `pinned/GapAligned3` leave `CATALOGUE_VALUES`, and `OppositeGablesTPartFacing` gains its class-8 conflict.
+  - **Red as ruled, under the cricket-residuals note:** `GapAligned1`'s three golden tests and the two `Seed4Fuzz134`
+    refusals; `BridgeOverBlockAt45`'s legacy manifest pin, never re-pinned.
+  - **Updated as expected values a correct change moved, each with an attributing comment:** `viewer-catalogue`'s count
+    (225 to 224, after the facts regeneration); `viewer-readout`'s lines (two cricket rake lines); `export.test`'s
+    report keys (`pointSinks`, BSA.D444).
 
 ## Findings
 
