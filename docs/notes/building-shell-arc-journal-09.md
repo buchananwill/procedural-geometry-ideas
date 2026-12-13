@@ -274,6 +274,8 @@ session 3's own.
 12. **MCF called "hold" during the U3 rebuild (2026-12-13) for its U5 timed bench, 30 to 60 minutes.** The rebuild
     implementer was told to start no test run until the lead sends "runs released", which waits on MCF's "MCF bench
     done". Any run it had in progress is not a result.
+13. **MCF's hold ended ("MCF bench done", 2026-12-13);** the U3 reviser's runs were released. The implementer of
+    `6ae0f29` ran no test it committed during the hold, which is why BSA.D442 owes those runs to the reviser.
 
 ## Decisions
 
@@ -433,6 +435,29 @@ session 3's own.
     (troughs of 0.01 cm or less dropped by `isTroughEdge`), F13, F14, F16 (throws in `readRidge` and `islandOf` where
     decision 32 wants a refusal), F20; shape F17 and F36.
   - **The reviser also owes BSA.D442's list,** once runs are released.
+- **444. U3's revision 1 (`380c81d`) answers all 60 findings, and its rebuttals are upheld. Because the revision is
+  large (21 source files, 4 new test files), a second review cycle runs on `6ae0f29..380c81d` before verification.**
+  - **Upheld rebuttals:**
+    - S-F10's island-limit case: no built cricket has a shortened back end, since a shortened end stands out and the end
+      check refuses it.
+    - S-F12: `isTroughEdge`'s 0.01 cm floor hides no trough. The shortest of 2,349 is 0.01015 cm, and a cricket on a
+      shorter one rakes at about 89.7°, the vertical face BSA.D429 forbids. The floor is documented in `trough.ts` and
+      tested either side.
+    - S-F14: joining level edges by slope turns 142 round-off ends into point sinks (70 become 212).
+    - S-F16's remaining two throws: internal-consistency errors that no sweep layout reaches.
+    - S-F17: `.default([])` stays while the committed goldens predate `pointSinks`. **At U3's re-export the field
+      becomes required.**
+    - T-F4: a reader in `shell.ts` would need a value import from `union.ts` back to `shell.ts`.
+  - **Accepted interpretations:** the walk decides what stands behind a trough; a ridge on no axis is a refusal; the
+    stub is `CRICKET_SINK_CM` / tan(pitch), as decision 28 says; `degOfTan` moved to `ring-forms.ts` and snaps a pitch
+    to its intended degree; the test reads "the back target set the ridge" as the apex within 2.0 cm over the ridge.
+  - **BSA.D443's apex question is closed:** no gable apex inside a band lies within 1 cm of a tip (the nearest is 19.80
+    cm). `SplitCourt1`'s two apexes lie exactly at a tip, so their ridges stand over the band's middle at 53° and 54°.
+    The steepest rake of the 2,325 crickets is 81.99°.
+  - **`Seed4Fuzz134`'s refusing rule is decision 33's end check at the front end:** the front roof falls away on the
+    band's low line before the ridge's front end.
+  - **The reviser's targeted runs, a lead:** the cricket sweep has 1,772 passed and 56 failed of 1,828, the draft's red
+    set exactly, each under the cricket-residuals note's classes 1 to 11; the slowest sweep test is 0.74 s.
 
 ## Findings
 
