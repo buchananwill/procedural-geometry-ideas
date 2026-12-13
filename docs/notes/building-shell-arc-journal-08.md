@@ -573,6 +573,28 @@ session 3's own.
   - **Shape F23, accepted against the spec's roster:** `ShellVertex` moves to `src/vertices.ts`, beside the code that
     makes it, and the spec's §1 is amended in place. The safety review found no defect in `src/` on `faceSources`, the
     vertices, the lost assertions or the viewer's click.
+- **414. The Cell removal's golden re-export is accepted as proven: every difference is on the spec's decision 50 list,
+  and no face, ShellEdge, `sources`, union-file or input-file byte changed.** (the close-out delegate's check,
+  Saved/cell-removal/golden-check.md; not re-run by the lead)
+  - The differences: `golden@2`; 87,779 Cells and 177,845 NetEdges dropped; `partialCells` and the two Cell conventions
+    dropped; 87,413 non-endpoint vertices dropped, the 2,680 kept unchanged in id and position; `G5.86h250` promoted
+    clean; `low-pitch pocket` retired, so no golden throws; and `ApexEdge5`'s 8 NetEdge lines.
+  - **14 multi-sheet vertex records in 12 fixtures reorder their faces beyond a rotation.** They are accepted: the
+    spec's decision 38 orders sheets by lowest face id, and its rotation clause (39) governs each fan within a sheet.
+  - **`viewer-defects`' "> 5" lower bound becomes an exact count of 5,** with a comment naming `G5.86h250`'s promotion
+    (spec decision 52). The manifest is the test's own source, so an exact count changes only when a deliberate
+    promotion does. It lands in the re-export commit.
+- **415. The Cell removal is closed at `fde018d`:** code verified at `e54aa87` (BSA.F137), golden set re-exported as
+  `golden@2` and catalogue table rebuilt in `fde018d` (BSA.D414). The shell lays no Cells; `face.sources` reads the
+  face's own extent; the per-storey fold check holds folded roofs (BSA.D412).
+  - `fde018d` changes only generated artefacts and one test literal over the verified tree; its touched test files ran
+    green (`golden` 810, `viewer-facts` 241, `viewer-catalogue` 44, `viewer-defects` 24, `wire-seeds` 11). No second
+    full verifier; the full sweep before the trunk covers it.
+  - Its spec stays `implementing` until the merge, when the merging session sets it `completed` with `verified_by`
+    (notes protocol).
+  - **Expected reds from here:** the 23 cutter-rim cases and the 8 baseline reds of BSA.F134.
+  - **Three units have closed since `513b6c5` (U1, U2, the Cell removal), so the Opus audit runs now,** over
+    `513b6c5..fde018d`, under `Saved/audit-1/brief-audit.md`.
 
 ## Findings
 
