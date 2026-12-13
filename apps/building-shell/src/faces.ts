@@ -2,8 +2,8 @@
 // edge-connected set of triangles sharing one identity (decision 10) and one oriented plane.
 import type {SideSource} from './provenance.ts';
 import {FaceTag, Plane3, PlaneClusters, Vec3, identityKey, samePlane} from './tags.ts';
-import type {ShellMesh} from './mesh.ts';
-import {ShellUnion, triArea} from './union.ts';
+import {ShellMesh, triArea} from './mesh.ts';
+import type {ShellUnion} from './union.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {add3, cross3, dot3, lineDistance} from './vec3.ts';
 import {makeUnionFind, nextHalf, triOf} from './halfedge.ts';

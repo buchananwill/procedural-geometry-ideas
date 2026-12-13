@@ -2,7 +2,6 @@
 // BSA.D391). A wedge is a gable piece or a rise; its section at a depth is the band-wide line there, under the wedge's top.
 // Only what stands over the wedge's rectangle is read: a polygon or roof patch that stands over no point of it is left out.
 import {NEGLIGIBLE_AREA_CM2, SHELL_TOLERANCE_CM} from './constants.ts';
-import {cricketPatches} from './cricket.ts';
 import {inCuts} from './cut.ts';
 import {worldPlane, RoofPatch, hipPatches, roofPatches} from './kept-roof.ts';
 import type {Interval} from './numbers.ts';
@@ -59,13 +58,14 @@ const standsOver = (level: HostLevel, region: BBox): boolean =>
 export type OwnRoof = 'hip' | 'roof';
 
 /**
- * The host of `piece`, a wedge of storey `plan`, over the storeys `above` it, lowest first and each as cut and ended, their crickets
- * included but those that protect `piece` (decision 73). A cricket's own storey is its roof as cut, wedges and all (`ownRoof` `'roof'`).
+ * The host of `piece`, a wedge of storey `plan`, over the storeys `above` it, lowest first and each as cut and ended. No host holds a
+ * cricket (decision 73): a cricket never waits on a wedge or on another cricket. A cricket's own storey is its roof as cut, wedges and
+ * all (`ownRoof` `'roof'`).
  */
 export function hostOf(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[], ownRoof: OwnRoof = 'hip'): WedgeHost {
   const region = bboxOf(pieceRect(plan.building, piece));
   const own = levelOf(plan, ownRoof === 'hip' ? hipPatches(plan) : roofPatches(plan), region);
-  const over = above.map(up => levelOf(up, [...roofPatches(up), ...cricketPatches(up, piece)], region)).filter(level => standsOver(level, region));
+  const over = above.map(up => levelOf(up, roofPatches(up), region)).filter(level => standsOver(level, region));
   const outlines = [
     ...own.plan.building.comps.flatMap(compLoops),
     ...over.flatMap(level => [...level.plan.building.comps, ...level.plan.wallBuilding.comps].flatMap(compLoops)),

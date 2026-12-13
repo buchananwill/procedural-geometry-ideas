@@ -9,7 +9,8 @@ import {
 } from '../src/fixture.ts';
 import {BUILDS_A_RISE, cppReplayability} from '../src/golden.ts';
 import {GableRise, storeyLoops, unionWallForms} from '../src/ring-forms.ts';
-import {RISE_FACING_STRATEGIES, RISE_MIN_CAP_CM, RisePiece, algorithmBBuildsGable, claimedWalls} from '../src/rise.ts';
+import {RISE_FACING_STRATEGIES, RISE_MIN_CAP_CM, RisePiece, algorithmBBuildsGable, claimedWalls, pieceRect} from '../src/rise.ts';
+import {bboxOf} from '../src/roof/model.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
 import {StoreyPlan, buildingOf, planStorey} from '../src/storey.ts';
 import {FACING_READINGS, WIRE_FACINGS, readInput, runSettings, writeInput} from '../src/wire/input-adapter.ts';
@@ -106,7 +107,10 @@ describe.each(GABLE_SETTING_FIXTURES.map(f => [f.name] as const))('%s', name => 
     const plan = planStorey(setting(name), 0);
     expect((plan.rises ?? []).map(pieceOf)).toEqual(want.pieces.map(p => handOf(plan, p)));
     const b = await build(setting(name));
-    for (const [x, y, z] of want.tops) expect(topAt(b, x, y), `(${x}, ${y})`).toBeCloseTo(z, 1);
+    // Outside the plan rectangles of the crickets (covered-storey roofs decision 26: HalfOffsetGablesSplit's facing rises meet in a trough, which takes one): the hand's closed forms are the rises' alone.
+    const boxes = b.union.plans.flatMap(p => (p.crickets ?? []).map(c => bboxOf(pieceRect(p.building, c.piece))));
+    const inCricket = (x: number, y: number): boolean => boxes.some(box => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1);
+    for (const [x, y, z] of want.tops.filter(([x, y]) => !inCricket(x, y))) expect(topAt(b, x, y), `(${x}, ${y})`).toBeCloseTo(z, 1);
   });
 
   // Decision 14. Mutation: writeInput drops any one of maxHeight, facing or apart; then the settings read back differ.

@@ -191,12 +191,15 @@ describe("journal decision 122's δ-nudges at 250 cm storeys: an apex or ridge a
 
 
 describe.each(HEIGHTS)('C1: an upper wall flush over a lower reflex corner (journal decision 110) at %i cm storeys', h => {
-  it('FlushOverReflex: the overhang foot is two coincident ShellEdges (its pinch vertex is `vertices.test.ts`\'s)', async () => {
+  it('FlushOverReflex: a cricket stands on the overhang foot, a roof against the wall above it, and the foot is one SoffitJunction (its pinch vertex is `vertices.test.ts`\'s)', async () => {
     const b = await holds(flushOverReflexFixture(h));
     const P: Vec3 = [300, 300, h], Q: Vec3 = [450, 300, h];
+    // Before the crickets (covered-storey roofs decision 26) the foot was two coincident ShellEdges, a RingJunction and a SoffitJunction: the roof met the wall above in a level trough.
+    const [c, ...rest] = b.union.plans.flatMap(p => p.crickets ?? []);
+    expect(rest).toEqual([]);
+    expect([c.junction.line.axis, c.junction.line.at, c.junction.lo, c.junction.hi, c.junction.z]).toEqual(['y', 300, 300, 450, 0]);
     const foot = b.shell.edges.filter(e => (near(e.a, P) && near(e.b, Q)) || (near(e.a, Q) && near(e.b, P)));
-    expect(foot.map(e => e.kind).sort()).toEqual(['RingJunction', 'SoffitJunction']);
-    expect(new Set(foot.map(e => [...e.v].sort().join(','))).size).toBe(1);
+    expect(foot.map(e => e.kind)).toEqual(['SoffitJunction']);
   });
 
   it.each(PINCH_SEEDS.map(([s, k]) => [`Seed${s}Fuzz${k}`, s, k] as const))('%s builds and keeps every invariant', async (_, s, k) => {

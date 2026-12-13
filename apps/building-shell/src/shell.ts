@@ -4,8 +4,10 @@ import {EdgeAssembly, EdgeKind, NEW_EDGE_KINDS, ShellEdge, buildShellEdges, make
 import {FaceAssembly, ShellFace, assembleFaces, reduceFaceLoops} from './faces.ts';
 import {swallowedIslands} from './cover.ts';
 import {ShellFixture, internalRings} from './fixture.ts';
+import {pointSinks} from './point-sinks.ts';
 import {SourceSpan, faceSources, makeSourceSpans} from './provenance.ts';
-import {ShellUnion, unionShell} from './union.ts';
+import type {Vec3} from './tags.ts';
+import {ShellUnion, unionShellStaged} from './union.ts';
 import {ShellVertex, vertexRecords} from './vertices.ts';
 
 /** One island of a storey's roof Building: the storey, and the island's index among that plan's islands. */
@@ -45,6 +47,12 @@ export interface ShellReport {
    * over it and touch none of its plate, one entry per piece, storey ascending; empty when none is. No geometry changes.
    */
   stranded: StrandedPiece[];
+  /**
+   * Covered-storey roofs decision 77 (BSA.D425): the warning that points of the roof nothing drains from remain, one per sink, its least
+   * vertex (x, then y, then z) snapped to the 1/1024 cm grid, in that order; empty when none does. The drainage principle reads edges, so
+   * crickets can leave such a point; curing it is deferred. No geometry changes.
+   */
+  pointSinks: Vec3[];
 }
 
 export interface BuildingShell {
@@ -110,9 +118,11 @@ export interface ShellBuild {
   edges: EdgeAssembly;
   /** Per face: the spans `makeSourceSpans` reads for it, in the fixture's own Ring indices; [] for every kind but Wall and Gable. */
   spans: SourceSpan[][];
+  /** Covered-storey roofs decision 36: the first union's shell, every cricket left out; `shell` itself where the build has no cricket. */
+  cricketFree: BuildingShell;
 }
 
-function report(fixture: ShellFixture, u: ShellUnion, faces: ShellFace[], edges: ShellEdge[]): ShellReport {
+function report(fixture: ShellFixture, u: ShellUnion, faces: ShellFace[], edges: ShellEdge[], vertices: ShellVertex[]): ShellReport {
   const emitted = new Set<EdgeKind>(edges.map(e => e.kind));
   const newConventions: string[] = [];
   if (faces.some(f => f.tag.kind === 'Cheek')) newConventions.push(CONVENTION_CHEEK);
@@ -129,11 +139,15 @@ function report(fixture: ShellFixture, u: ShellUnion, faces: ShellFace[], edges:
     droppedRings: internalRings(fixture),
     swallowed: swallowedIslands(u.plans),
     stranded: u.stranded,
+    pointSinks: pointSinks({faces, edges, vertices}),
   };
 }
 
-/** Step 4 on a union already taken: faces (decision 18), Edges (19 to 21), face provenance and vertices. */
-export function buildShellFromUnion(fixture: ShellFixture, u: ShellUnion): ShellBuild {
+/**
+ * Step 4 on a union already taken: faces (decision 18), Edges (19 to 21), face provenance and vertices. `cricketFree` is the shell of the
+ * build's first union (`unionStaged`), and the shell itself where the build has none.
+ */
+export function buildShellFromUnion(fixture: ShellFixture, u: ShellUnion, cricketFree?: BuildingShell): ShellBuild {
   const asm = assembleFaces(u);
   const reg = makeVertexRegistry();
   const ea = buildShellEdges(u, asm, reg, fixture.storeyHeight);
@@ -142,19 +156,15 @@ export function buildShellFromUnion(fixture: ShellFixture, u: ShellUnion): Shell
   const spansOf = makeSourceSpans(fixture);
   const spans = asm.faces.map(spansOf);
   for (const face of asm.faces) face.sources = faceSources(face, spans[face.id]);
-  const shell: BuildingShell = {
-    fixture: fixture.name,
-    faces: asm.faces,
-    edges: ea.edges,
-    vertices: vertexRecords(u, asm, ea, reg),
-    report: report(fixture, u, asm.faces, ea.edges),
-  };
-  return {shell, union: u, faces: asm, edges: ea, spans};
+  const vertices = vertexRecords(u, asm, ea, reg);
+  const shell: BuildingShell = {fixture: fixture.name, faces: asm.faces, edges: ea.edges, vertices, report: report(fixture, u, asm.faces, ea.edges, vertices)};
+  return {shell, union: u, faces: asm, edges: ea, spans, cricketFree: cricketFree ?? shell};
 }
 
 /** Every step of the four-step model on one fixture, with its intermediate records. */
 export async function buildShellDetailed(fixture: ShellFixture): Promise<ShellBuild> {
-  return buildShellFromUnion(fixture, await unionShell(fixture));
+  const staged = await unionShellStaged(fixture, first => buildShellFromUnion(fixture, first).shell);
+  return buildShellFromUnion(fixture, staged.union, staged.cricketFree);
 }
 
 /** Spec decision 33: the pipeline's one entry point. */

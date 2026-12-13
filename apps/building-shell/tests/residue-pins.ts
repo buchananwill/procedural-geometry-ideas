@@ -197,16 +197,16 @@ export const PITCH_END_DEFECTS: ClassedPinTable<GridName> = {
  * Journal decision 150, F6: the correctness reviewer's near-touching islands, `[0,0,500,400]` and a second island a gap
  * of k/1024 cm beyond x = 500, its corners aligned with the first's or offset to y 100 to 300. Each is two islands as
  * authored, genus 0 each. Measured at WP3.8:
- * - aligned, at gaps under `CLEAN_TOLERANCE_CM` (1 and 3), the cleaning clusters the facing corners and fuses the two
- *   into one component;
+ * - aligned, at gaps under `CLEAN_TOLERANCE_CM` (1 and 3), the cleaning clustered the facing corners and fused the two
+ *   into one component, until the crickets (BSA.D424) stood on the trough between their eaves;
  * - offset, at those gaps, no corner meets a corner, so the two stay apart within the tolerance: loud, by the
  *   near-contact invariant, never fused;
  * - at 5/1024 and beyond, two components, clean.
  * Integer-quantum C++ corners cannot produce either, and the wire's 1/1024 snap makes them mis-authoring.
  */
 export const GAP_DEFECTS: ClassedPinTable<GapName> = {
-  'GapAligned1': {residueClass: 'near-touching islands', outcome: ["genus per component 0, expected 0,0: genus 0 at (0, 0, 0)"]},
-  'GapAligned3': {residueClass: 'near-touching islands', outcome: ["genus per component 0, expected 0,0: genus 0 at (0, 0, 0)"]},
+  // 'GapAligned1' and 'GapAligned3': cured by the crickets (covered-storey roofs decision 26, BSA.D424): the two islands' eaves meet in a level trough, which takes a cricket, and the build is the
+  // two components, clean. Each asserts the correct result and is no longer pinned. Was: ["genus per component 0, expected 0,0: genus 0 at (0, 0, 0)"].
   'GapOffset1': {residueClass: 'near-touching islands', outcome: ["two components lie 9.766e-4 cm apart, within CLEAN_TOLERANCE_CM, at (500.0009765625, 100, 0) and (500, 100, 0)"]},
   'GapOffset3': {residueClass: 'near-touching islands', outcome: ["two components lie 2.930e-3 cm apart, within CLEAN_TOLERANCE_CM, at (500.0029296875, 100, 0) and (500, 100, 0)"]},
 };

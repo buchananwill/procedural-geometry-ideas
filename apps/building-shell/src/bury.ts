@@ -5,8 +5,7 @@
 // highest of a set of gaps, each linear in the depth between two events (`wedge-events.ts`), a depth at which the arrangement the
 // section is read against changes. So the depths at which the wedge stands out are found as a union of intervals, never by sampling.
 import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {StackAbove, decideByStorey, stackOf, storeysOver} from './cover.ts';
-import {cricketPieces} from './cricket.ts';
+import {decideByStorey, stackOf, storeysOver} from './cover.ts';
 import {cutIslandsOver, islandsOver} from './cut.ts';
 import type {Wasm} from './manifold.ts';
 import {Interval, runsOf} from './numbers.ts';
@@ -122,9 +121,9 @@ export function buryDepth(plan: StoreyPlan, piece: Piece, above: readonly Storey
 }
 
 /** The wedge `piece` of `plan` ended at its `buryDepth` below `above`: `farDist` the lesser of that depth and its own. A wedge of an island that builds no roof stands as it was. */
-function ended(plan: StoreyPlan, above: readonly StoreyPlan[], piece: Piece, ownRoof: OwnRoof = 'hip'): Piece {
+function ended(plan: StoreyPlan, above: readonly StoreyPlan[], piece: Piece): Piece {
   if (plan.drops[piece.wall.comp] !== 'kept') return piece;
-  const depth = buryDepth(plan, piece, above, ownRoof);
+  const depth = buryDepth(plan, piece, above);
   return depth === undefined || depth >= piece.farDist ? piece : {...piece, farDist: depth};
 }
 
@@ -139,25 +138,13 @@ function withEnds(plan: StoreyPlan, above: readonly StoreyPlan[]): StoreyPlan {
 }
 
 /**
- * `plan` with the crickets of its roof as cut (decisions 26 to 35 and 71 to 75), each ended at its `buryDepth` against `above` like any
- * wedge. The planes they add are keyed into a Building of their own, so the plan given stays as it was; a plan with no cricket is returned
- * itself. `lower` is the plans of the storeys below it, whose gables a cricket may protect.
- */
-function withCrickets(plan: StoreyPlan, stack: StackAbove, above: readonly StoreyPlan[], lower: readonly StoreyPlan[]): StoreyPlan {
-  const own: StoreyPlan = {...plan, building: {...plan.building, planes: [...plan.building.planes]}};
-  const crickets = cricketPieces(own, stack, lower);
-  return crickets.length ? {...own, crickets: crickets.map(c => ({...c, piece: ended(own, above, c.piece, 'roof')}))} : plan;
-}
-
-/**
- * Decision 36: every plan with its cuts, its wedges' ends and its crickets, from the top storey down, so every host and stack a storey
- * reads is final: each storey's upper islands are noted, and its cuts are read from its roof as solved (`cutIslandsOver`, over the unbroken stack of storeys
- * above it), then its wedges are ended against every storey over it, cut and ended, and its crickets are placed on its roof as cut and
- * ended in turn. A cricket against a gable reads the gable of a lower storey as claimed, before that storey's own cuts and ends (decision 73).
+ * Decision 36, its first half: every plan with its cuts and its wedges' ends, from the top storey down, so every host and stack a
+ * storey reads is final: each storey's upper islands are noted, and its cuts are read from its roof as solved (`cutIslandsOver`, over the
+ * unbroken stack of storeys above it), then its wedges are ended against every storey over it, cut and ended. The crickets
+ * wait on the first union (`withCrickets`, `cricket.ts`).
  */
 export const withCutsAndEnds = (wasm: Wasm, plans: readonly StoreyPlan[]): StoreyPlan[] => decideByStorey(plans, 'down', (plan, decided) => {
   const stack = stackOf(plan, storeysOver(plan, decided));
   const cut: StoreyPlan = {...plan, cuts: cutIslandsOver(wasm, plan, stack), upper: islandsOver(plan, stack)};
-  const above = [...decided].reverse();
-  return withCrickets(withEnds(cut, above), stack, above, plans.filter(p => p.storey < plan.storey));
+  return withEnds(cut, [...decided].reverse());
 });

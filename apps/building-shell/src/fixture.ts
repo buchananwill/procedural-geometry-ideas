@@ -403,6 +403,8 @@ export const TOWER_STOREY_COUNTS: readonly number[] = [1, 2, 3, 4, 5, 6];
  *   at y offsets of 0, 2000 and 4000. Case 1: a 45 slab with a 22.5 box on its left half. Case 2: a two-storey column beside an 18
  *   wing gabled against it. Case 3: the slab split, its covered half stacked with the box into a column, beside a 45 wing gabled
  *   against it. Case 3's top surface, moved by -4000 in y, equals case 1's.
+ * - `ColumnBesideGable35` (BSA.D429, adopted from `examples/NarrowUpperStorey-draft.input (12).json`): case 3's layout at y offset 4000 with
+ *   its wing's gable at 35, over the column's 22.5 roof: the cricket's ridge must meet the gable's apex, and it must leave no vertical face in view.
  */
 export const COVERED_STOREY_FIXTURES: readonly ShellFixture[] = (() => {
   const square: Rect = [0, 0, 1000, 1000];
@@ -437,6 +439,9 @@ export const COVERED_STOREY_FIXTURES: readonly ShellFixture[] = (() => {
       ring(square, 0, 1, 45), ring([0, 0, 500, 1000], 1, 1, 22.5),
       ring([0, 2000, 500, 3000], 0, 2, 18.5), ring([500, 2000, 1000, 3000], 0, 1, 18, {W: gable}),
       ring([0, 4000, 500, 5000], 0, 1, 18), ring([500, 4000, 1000, 5000], 0, 1, 45, {W: gable}), ring([0, 4000, 500, 5000], 1, 1, 22.5),
+    ]),
+    fixture('ColumnBesideGable35', [
+      ring([0, 4000, 500, 5000], 0, 1, 18), ring([500, 4000, 1000, 5000], 0, 1, 35, {W: gable}), ring([0, 4000, 500, 5000], 1, 1, 22.5),
     ]),
   ];
 })();

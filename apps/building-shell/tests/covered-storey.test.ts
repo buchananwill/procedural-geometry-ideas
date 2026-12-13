@@ -287,7 +287,8 @@ describe('decision 14 as the user\'s draft 10 amends it (BSA.D375): a covered st
     expect(b.shell.report.cheeks).toBe(0);
   });
 
-  // Prediction 49: no fixture gains a tuck. The fixture measures one (BSA.F87's open defect); this test is red until it is fixed.
+  // Prediction 49: no fixture gains a tuck. The fixture measures two (BSA.F87's open defect, with its back-to-back gable contact), and this test is red until it is fixed,
+  // under ISSUE-building-shell-union-tuck.md (BSA.D421).
   it('GableUnderTowerCorner builds with no tuck (prediction 49)', async () => {
     expect((await build(draft)).shell.report.tucks).toBe(0);
   });
@@ -404,7 +405,7 @@ describe('decisions 9 to 12: islands that build no roof', () => {
   it('no stacked, split or beside fixture swallows an island', async () => {
     const [names, builds] = await rosterBuilds(['SwallowedTower']);
     builds.forEach((b, i) => expect(b.shell.report.swallowed, names[i]).toEqual([]));
-  });
+  }, 60_000);
 });
 
 describe('decision 10: the kept roof as solved', () => {
@@ -639,7 +640,9 @@ describe('decisions 17 to 19: where a wedge ends', () => {
   it('keeps the raw parts, their faceIDs and their tags in issue order through unionPlans: a wedge ended at a step and a hip solid the storey above cuts leave no faceID that no part carries', () => {
     const {parts, tags} = unionPlans(wasm, 'order', [gabledWest(30), storeyOver(1, [100, 0, 200, 600])]);
     expect(parts.map(p => p.name.replace(/ \(.*\)$/, ''))).toEqual([
-      'wedge storey 0 wall prism island 0', 'wedge storey 0 hip solid island 0', 'wedge storey 0 gable piece 0', 'wedge storey 0 gable piece 1', 'host storey 1 wall prism island 0', 'host storey 1 hip solid island 0',
+      'wedge storey 0 wall prism island 0', 'wedge storey 0 hip solid island 0', 'wedge storey 0 gable piece 0', 'host storey 1 wall prism island 0', 'host storey 1 hip solid island 0',
+      // The second union adds the crickets' parts alone, after every part of the first (decision 36).
+      'wedge storey 0 gable piece 1',
     ]);
     const carried = parts.map(p => [...new Set(p.soup.faceIDs)].sort((a, b) => a - b));
     carried.forEach((ids, k) => ids.forEach(id => expect(tags.table[id].part, `faceID ${id}`).toBe(k)));

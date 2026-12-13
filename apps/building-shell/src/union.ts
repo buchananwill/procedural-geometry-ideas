@@ -8,21 +8,26 @@ import type {Box, ErrorStatus, Manifold} from 'manifold-3d';
 import {withCutsAndEnds} from './bury.ts';
 import {CleanStats, NO_CLEAN, cleanMesh, meshOf} from './clean.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
+import {withCrickets} from './cricket.ts';
 import {withDrops} from './cover.ts';
+import {assembleFaces} from './faces.ts';
 import {ShellFixture, storeysOf} from './fixture.ts';
 import {Wasm, getManifold, soupManifold, withSections} from './manifold.ts';
+import {buildShellEdges, makeVertexRegistry} from './edges.ts';
 import {errorMessage} from './errors.ts';
-import type {ShellMesh} from './mesh.ts';
+import {ShellMesh, triArea} from './mesh.ts';
 import {ImprintStats, imprintRegions} from './imprint.ts';
 import {RegionModel, makeRegionModel} from './regions.ts';
 import type {StrandedPiece} from './shell.ts';
-import {PartContext, RawPart, StoreyPlan, buildStoreyParts, makePartContext, planStorey} from './storey.ts';
+import {PartContext, RawPart, StoreyPlan, buildCrickets, buildStoreyParts, makePartContext, planStorey} from './storey.ts';
 import {FaceTag, Plane3, ShellTags, Vec3, identityKey, makeShellTags, planeLabel, tagLabel} from './tags.ts';
+import type {TroughShell} from './trough.ts';
 import {TuckModel, TuckStats, cutTucks, findTucks, labelTucks} from './tuck.ts';
-import {cross3, pointAt, sub3} from './vec3.ts';
+import {pointAt} from './vec3.ts';
 
 export {RETAG_SLACK_CM, prepareRawTri, rawTriHolds} from './regions.ts';
 export type {RawTri, RawTriEdge} from './regions.ts';
+export {triArea} from './mesh.ts';
 
 
 export interface ShellUnion {
@@ -171,13 +176,6 @@ export function retagPass(label: string, mesh: ShellMesh, model: RegionModel): R
 
 // ---- Measures -----------------------------------------------------------------------------------------------------
 
-export function triArea(mesh: ShellMesh, t: number): number {
-  const P = mesh.positions;
-  const v = (j: number): Vec3 => { const i = 3 * mesh.tris[3 * t + j]; return [P[i], P[i + 1], P[i + 2]]; };
-  const a = v(0);
-  return Math.hypot(...cross3(sub3(v(1), a), sub3(v(2), a))) / 2;
-}
-
 /** Total output area whose (re-tagged) tag satisfies `pred`. */
 export function taggedArea(u: TaggedMesh, pred: (t: FaceTag) => boolean): number {
   let s = 0;
@@ -288,21 +286,49 @@ export function unionRawParts(wasm: Wasm, label: string, plans: StoreyPlan[], pa
   return {label, status, closed, genus, mesh, boolean, clean, imprint, tuck, tags, parts, plans, triTags, conflicts, survivingInternal, cheeks, stranded};
 }
 
+/** What one build's two unions yield (decision 36): the final union, and the cricket-free shell the junctions were read off, as `read` made it; absent where the build has no cricket. */
+export interface StagedUnion<TShell extends TroughShell> { union: ShellUnion; cricketFree?: TShell }
+
+/** The storey height of already-planned storeys: a storey's plate stands that far over its floor. */
+const storeyHeightOf = (plans: readonly StoreyPlan[]): number => plans[0].plate - plans[0].floor;
+
+/** The faces and Edges of a union, step 4's first two parts: what the junctions are read from. */
+function readTroughShell(u: ShellUnion): TroughShell {
+  const asm = assembleFaces(u);
+  return {faces: asm.faces, edges: buildShellEdges(u, asm, makeVertexRegistry(), storeyHeightOf(u.plans)).edges};
+}
+
 /**
  * Unions already-planned storeys in the order of covered-storey roofs decision 36: decides which islands build no roof, from
  * the bottom storey up (decision 12), then each storey's cuts and wedge ends, from the top storey down, builds every raw
- * part, storey by storey as the plans come, then `unionRawParts`, which ends with the stranded check.
+ * part, storey by storey as the plans come, and takes the first union, `unionRawParts`, which ends with the stranded check. The
+ * junctions are the inverse ridges of that union's shell, as `read` makes it; each storey takes the crickets it owns, and the second
+ * union adds their parts alone to the first's. A build with no cricket is its first union.
  */
-export function unionPlans(wasm: Wasm, label: string, plans: StoreyPlan[]): ShellUnion {
+export function unionStaged<TShell extends TroughShell>(wasm: Wasm, label: string, plans: StoreyPlan[], read: (first: ShellUnion) => TShell): StagedUnion<TShell> {
   const tags = makeShellTags();
   const ctx: PartContext = makePartContext(wasm, tags);
-  const final = withCutsAndEnds(wasm, withDrops(wasm, plans));
-  for (const plan of final) buildStoreyParts(ctx, plan);
-  return unionRawParts(wasm, label, final, ctx.parts, tags);
+  const decided = withCutsAndEnds(wasm, withDrops(wasm, plans));
+  for (const plan of decided) buildStoreyParts(ctx, plan);
+  const first = unionRawParts(wasm, label, decided, [...ctx.parts], tags);
+  if (first.status !== 'NoError') return {union: first};
+  const shell = read(first);
+  const final = withCrickets(shell, decided);
+  if (final.every((plan, k) => plan === decided[k])) return {union: first};
+  for (const plan of final) buildCrickets(ctx, plan);
+  return {union: unionRawParts(wasm, label, final, ctx.parts, tags), cricketFree: shell};
 }
 
-/** Spec decisions 2, 12 to 17: every storey of the fixture planned, stacked and unioned. */
-export async function unionShell(fixture: ShellFixture): Promise<ShellUnion> {
+/** Unions already-planned storeys (`unionStaged`): the final union alone. */
+export const unionPlans = (wasm: Wasm, label: string, plans: StoreyPlan[]): ShellUnion => unionStaged(wasm, label, plans, readTroughShell).union;
+
+/** Spec decisions 2, 12 to 17: every storey of the fixture planned, stacked and unioned in two stages (`unionStaged`). */
+export async function unionShellStaged<TShell extends TroughShell>(fixture: ShellFixture, read: (first: ShellUnion) => TShell): Promise<StagedUnion<TShell>> {
   const wasm = await getManifold();
-  return unionPlans(wasm, fixture.name, storeysOf(fixture).map(n => planStorey(fixture, n)));
+  return unionStaged(wasm, fixture.name, storeysOf(fixture).map(n => planStorey(fixture, n)), read);
+}
+
+/** Spec decisions 2, 12 to 17: every storey of the fixture planned, stacked and unioned: the final union alone. */
+export async function unionShell(fixture: ShellFixture): Promise<ShellUnion> {
+  return (await unionShellStaged(fixture, readTroughShell)).union;
 }

@@ -234,6 +234,8 @@ describe('raw parts stay addressable after the union (decision 29)', () => {
     const u = get('NarrowUpperStoreyGabled');
     expect(u.parts.map(p => [p.id, p.kind, p.storey])).toEqual([
       [0, 'wallPrism', 0], [1, 'hip', 0], [2, 'gable', 0], [3, 'gable', 0], [4, 'wallPrism', 1], [5, 'hip', 1], [6, 'gable', 1],
+      // The cricket between the two roofs, its part after every part of the first union (decision 36).
+      [7, 'gable', 0],
     ]);
     for (const p of u.parts) expect(p.soup.tris.length).toBeGreaterThan(0);
     expect(fixtureByName(u.label).name).toBe('NarrowUpperStoreyGabled');

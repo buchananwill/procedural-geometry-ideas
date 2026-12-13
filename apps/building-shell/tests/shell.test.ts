@@ -206,7 +206,7 @@ const H = STOREY_HEIGHT_CM;
 // there is a hip slope, the S wall's two outer bands are rises, and the upper storey emerges instead of being swallowed. The
 // values below are the golden set's (`golden/NarrowUpperStorey.json`).
 describe.each(['NarrowUpperStorey', 'NarrowUpperStoreyGabled'])('%s (decisions 34 and 35, as predictions 54 and 58 change them)', name => {
-  it("has storey 1's Roof faces over a surface of 45570.7, where it had none", () => {
+  it("has storey 1's Roof faces over a surface of 39830.1: 45570.7 less the roof-roof cricket's 5740.5", () => {
     expect(Math.abs(sumArea(facesWhere(get(name), is('Roof', 1))) - UPPER_ROOF_CM2)).toBeLessThan(AREA_TOL);
   });
 
@@ -524,11 +524,11 @@ describe('F2: a hole touching its face\'s outer loop is two simple loops', () =>
     for (const loop of [outer, hole]) expect(new Set(loop.map(p => snapPoint(p).join(','))).size).toBe(loop.length);
     expect(loopArea(outer, west[0].normal)).toBeGreaterThan(0);
     // The footprint [50, 100] x [100, 200] on z = 250 + x, and the cricket on its E wall (covered-storey roofs decision 26) at the roof's own 45 degrees: its rakes lie
-    // `CRICKET_SINK_CM` under the slopes it meets, so the hole is the footprint with the cricket's triangle, its apex (150, 150, 400) 0.1 cm under the W face, joined by two stubs.
+    // `CRICKET_SINK_CM` under the slopes it meets, so the hole is the footprint with the cricket's triangle joined by two stubs, its apex 1 cm under the W face at (149, 150, 399).
     const corners: Vec3[] = [[50, 100, H + 50], [100, 100, H + 100], [100, 200, H + 100], [50, 200, H + 50]];
     expect(hole).toHaveLength(7);
     for (const c of corners) expect(hole.some(p => near(p, c, 0.2))).toBe(true);
-    expect(hole.some(p => near(p, [150, 150, H + 150], 0.2))).toBe(true);
+    expect(hole.some(p => near(p, [150 - CRICKET_SINK_CM, 150, H + 150 - CRICKET_SINK_CM], 0.2))).toBe(true);
     expect(outer.some(p => near(p, [100, 100, H + 100]))).toBe(true);
   });
 });

@@ -555,10 +555,10 @@ function wallIslandOf(plan: StoreyPlan, roof: Comp): number {
 
 /**
  * Covered-storey roofs decisions 3, 5 and 9 to 11: one wall prism per island of the wall outline; one hip solid per island
- * of the roof outline and one solid per gable piece, a rise's and a cricket's included, where the island's roof is kept (`plan.drops`).
+ * of the roof outline and one solid per gable piece, a rise's included, where the island's roof is kept (`plan.drops`).
  * Each wall prism is followed by the hip solids of the roof islands that stand on its island, which fixes the order raw
  * parts are issued in, so part ids and faceIDs. Decisions 17 and 23: the roof parts are cut by `plan.cuts`, and a wedge
- * ended at depth 0 (`farDist` 0, wholly hidden) builds no part.
+ * ended at depth 0 (`farDist` 0, wholly hidden) builds no part. The crickets are the second union's (`buildCrickets`, decision 36).
  */
 export function buildStoreyParts(ctx: PartContext, plan: StoreyPlan): RawPart[] {
   const out: RawPart[] = [];
@@ -568,11 +568,19 @@ export function buildStoreyParts(ctx: PartContext, plan: StoreyPlan): RawPart[] 
     out.push(wallPrism(ctx, plan, wi, prism));
     plan.building.comps.forEach((roof, ci) => { if (homes[ci] === wi && plan.drops[ci] === 'kept') out.push(hipSolid(ctx, plan, cut, ci, roof)); });
   });
-  const wedges = [...storeyPieces(plan), ...(plan.crickets ?? []).map(c => c.piece)];
-  wedges.forEach((piece, k) => {
-    if (plan.drops[piece.wall.comp] !== 'kept' || piece.farDist <= 0) return;
-    out.push(gablePiece(ctx, plan, cut, k, piece));
-  });
+  out.push(...wedgeParts(ctx, plan, cut, storeyPieces(plan), 0));
   return out;
 }
 
+/** Raw parts for `pieces`, numbered from `first`, of the island kept: none for a wedge ended at depth 0. */
+function wedgeParts(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, pieces: readonly Piece[], first: number): RawPart[] {
+  return pieces.flatMap((piece, k) => (plan.drops[piece.wall.comp] !== 'kept' || piece.farDist <= 0 ? [] : [gablePiece(ctx, plan, cut, first + k, piece)]));
+}
+
+/**
+ * Covered-storey roofs decisions 33 and 36: the raw parts of `plan`'s crickets, one gable piece each, cut as every roof part is, numbered
+ * after the storey's own pieces; a cricket ended at depth 0 builds none. The second union adds these alone.
+ */
+export function buildCrickets(ctx: PartContext, plan: StoreyPlan): RawPart[] {
+  return wedgeParts(ctx, plan, planCut(ctx.wasm, plan), (plan.crickets ?? []).map(c => c.piece), storeyPieces(plan).length);
+}

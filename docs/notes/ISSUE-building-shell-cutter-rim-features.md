@@ -62,6 +62,18 @@ No inset or start tried clears all of them (0.5, 2 and 3 cm for both lengths eac
   Internal, and an Internal triangle a real face holds takes that face in the re-tag pass. All nine pins are cured and removed.
 - Thirteen `PITCH_END_DEFECTS` pins moved by the cut build clean and are removed.
 
+## The crickets add six BridgeOverBlock reds and some more (U3 rebuild, BSA.D421)
+
+The crickets stand on the towers' inner walls of `BridgeOverBlock`, and the cricket's part meets the roof's contact ring with the floor above, the
+class above. Each asserts the correct result and is red:
+
+- `BridgeOverBlock@40`, `@41`, `@42`, `@43`, `@44` and `@75/30s` in the widened pitch sweep: `cleanMesh`: a cap can neither flip nor merge its apex,
+  at the corner of the contact ring (`@40`: (297.94, 299.13, 499.998)).
+- `Seed4Fuzz134` at 250, 263 and 300 cm, in `clean.test.ts` (the move bound) and in the four C2 and F-D tests of `robustness.test.ts` (two heights each): the same refusal at
+  (180, 300, 594.45), a cap beside a small cricket; and `Fuzz68` (seed 3, both heights), a 10 cm cricket's cap at (284.6, 155.6, 404.4).
+
+The `BridgeOverBlock@22.5` family's six cases are the same refusal as before the crickets.
+
 ## What fixing this would take
 
 A change to decision 23's constants or to the cleaning's tolerances, which is the lead's. Either raise `CLEAN_TOLERANCE_CM` toward

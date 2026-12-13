@@ -143,6 +143,7 @@ pin: each asserts what the correct build is.
 
 - `GableUnderTowerCorner builds with no tuck (prediction 49)` in
   [covered-storey.test.ts](../../apps/building-shell/tests/covered-storey.test.ts).
+  The U3 crickets (BSA.D424) leave it two tucks where it had none without them, so the test stays red under this note.
 - The six split-band courtyards `s6h250/SplitCourt8`, `s6h263/SplitCourt8`, `s6h300/SplitCourt8`,
   `s12h250/SplitCourt20`, `s12h300/SplitCourt20` and `s13h300/SplitCourt11`, each as `split-band courtyard <key> builds`
   in [robustness.test.ts](../../apps/building-shell/tests/robustness.test.ts). They tucked until the holed roof (holed

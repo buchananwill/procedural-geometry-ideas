@@ -1,4 +1,5 @@
 // Spec decision 32's invariants, as one function returning every violation found, so a sweep of hundreds of builds reports each failing case by name rather than one expect at a time.
+import {cricketStubs} from '../src/cricket.ts';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {snapPoint} from '../src/edges.ts';
 import {ShellFace, meshPoint} from '../src/faces.ts';
@@ -6,6 +7,7 @@ import type {ShellMesh} from '../src/mesh.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import type {Vec3} from '../src/tags.ts';
 import {CLEAN_TOLERANCE_CM} from '../src/clean.ts';
+import {inverseRidges} from '../src/trough.ts';
 import {UnionFind, makeUnionFind, nextHalf, triOf} from '../src/halfedge.ts';
 import {Segment, add3, dist3, dot3, lineDistance, nearestOnSegments, nearestOnTriangle, scale3, segmentDistance, sub3} from '../src/vec3.ts';
 import {fanOrderViolations} from './fan-order.ts';
@@ -302,12 +304,21 @@ export function roofUndersideLines(b: Pick<ShellBuild, 'shell'>): string[] {
 }
 
 /**
+ * Covered-storey roofs decision 76 (BSA.D424, BSA.D425): every inverse ridge of a build's shell, as one line naming its ends, its length and its
+ * faces' kinds by storey, so a pin on such a shell carries where it is. No horizontal edge may sit at the minimum meeting of two falling
+ * surfaces, whatever made it, a roof, a wedge or a cricket; the one exemption is a cricket's own stub (`cricketStubs`).
+ */
+export const inverseRidgeViolations = (b: Pick<ShellBuild, 'shell' | 'union'>): string[] =>
+  inverseRidges(b.shell, cricketStubs(b.union.plans)).map(r => `inverse ridge ${segmentText(r.a, r.b)}, ${r.length.toFixed(3)} cm, between ${r.sides.map(s => `${s.kind} ${s.storey}`).join(' and ')}`);
+
+/**
  * Every violation of spec decision 32 in one build, as text; empty when it passes.
  * - Manifold's status OK; closed, with the expected genus per component; no near contact; `survivingInternal` 0; `cheeks`
  *   as expected;
  * - each face's loops and area accounted for (C5); every output triangle on its tag's plane and wholly in its winning
  *   region (WP3.5's `winningRegionViolations`); no storey's Roof folded (BSA.D412's `foldViolations`); no Unclassified Edge, and no ShellEdge joining two faces of one
  *   identity (C3);
+ * - no inverse ridge (covered-storey roofs decision 76, `inverseRidgeViolations`);
  * - vertices are distinct grid points, every vertex names only real faces, and lists them as decisions 38 to 40 order them: sheets by lowest face id, each
  *   counter-clockwise seen from outside at its least rotation (`fanOrderViolations`).
  */
@@ -336,6 +347,7 @@ export function invariantViolations(b: ShellBuild, want: ShellExpectation): stri
     const at = shell.edges.filter(e => e.kind === 'Unclassified').map(e => segmentText(e.a, e.b));
     out.push(`${shell.report.unclassifiedEdges} Unclassified Edges: ${places(at)}`);
   }
+  out.push(...inverseRidgeViolations(b));
   for (const e of shell.edges) {
     if (b.faces.identities[e.faces[0]] === b.faces.identities[e.faces[1]]) out.push(`ShellEdge ${e.id} joins two faces of one identity`);
   }
