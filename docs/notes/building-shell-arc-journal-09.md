@@ -271,6 +271,9 @@ session 3's own.
 11. **Two slow test files predate U3 and do not build crickets** (BSA.F146): `holed-grid-fuzz.test.ts` (970 s; "grid 2:
     1,000 equal-gap islands, seed 2" alone 751 s) and `wire-round-trip.test.ts` (366 s). They are half the suite's time.
     Whether to trim them is not ruled.
+12. **MCF called "hold" during the U3 rebuild (2026-12-13) for its U5 timed bench, 30 to 60 minutes.** The rebuild
+    implementer was told to start no test run until the lead sends "runs released", which waits on MCF's "MCF bench
+    done". Any run it had in progress is not a result.
 
 ## Decisions
 
@@ -387,6 +390,25 @@ session 3's own.
   `cricket-ends.ts`, retires placement by bounds and the 120 s timeout (BSA.D440), and updates the cricket-residuals
   note. With crickets off, every build stays byte-identical to `c7648c4`'s. The goldens are re-exported after review,
   not here. MCF was told of its targeted sweeps.
+- **442. The U3 rebuild's draft (`6ae0f29`) is ruled for review, which runs during MCF's hold, since review needs no
+  CPU. Its own new tests are unrun, so the reviser runs them once runs are released.**
+  - **Accepted:** `cricketRidge` refusing an end found nowhere as well as the margin (decision 32 lists both); the
+    island limit and the end check in `cricketPieces`, which holds the plan; the walk in its own `src/surface-walk.ts`,
+    with `sideTarget` in `cricket.ts` as the roster has it; decision 78's ridge-above reading as the measure's (over the
+    lowest top of the trough's Roof faces, by more than 0.05 cm); the sweep holding each layout to its robustness
+    expectation, so legacy-defect layouts are red there under BSA.D266; and the split-band twin rule of decision 69.
+  - **Not accepted, for the reviser:** `cricket-sweep-layouts.ts` restates `robustness.test.ts`'s regress list, because
+    `LAYOUTS` fills only when that file is collected. One module defines the layouts and both files read it (LE.R8).
+  - **Owed by the reviser once runs release:** run the new and rewritten tests and fix every number taken from the spec
+    rather than a run; read `Seed4Fuzz134`'s refusing rule off the build; give `looseEnds`, `ridgesAbove` and
+    `apexMisses` each a negative control; diagnose every legacy pin that reads cricket geometry and moves
+    (`shell.test.ts`, `port.test.ts`, `narrow-upper.ts` and the others the draft names), never re-pinning it.
+  - **The scratch pass over the 1,735 sweep layouts, before the hold** (`Saved/session-9/rebuild/sweep-measure.jsonl`):
+    2,349 troughs, 2,325 crickets, 24 refused, 0 created, 70 point sinks; ridge ends 1,710 at a face, 2,124 within 0.5
+    cm of a ridge or hip, 816 descending, 0 loose; 0 vertical faces, ridges above or apex misses; 54 red layouts. It is
+    a lead, not a verified figure.
+  - **The spec is set `implementing`,** overdue since U3's first commit (notes-protocol).
+  - **The U3 review covers `5fd1a2a..6ae0f29`,** all of U3 (§4 item 3), with the shape and safety reviewers in parallel.
 
 ## Findings
 

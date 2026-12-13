@@ -2,7 +2,7 @@
 title: "Building Shell: Covered-Storey Roofs — Fixed Design Decisions"
 type: decision-spec
 area: building-shell
-status: approved
+status: implementing
 date: 2026-12-12
 depends_on: ["./building-shell-prototype-decisions.md", "./building-shell-gable-rise-proposal.md"]
 ---
