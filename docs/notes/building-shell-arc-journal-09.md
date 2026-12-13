@@ -504,6 +504,9 @@ session 3's own.
     - write an attribution table, by fixture, naming the cause of every byte that moves: a cricket placed on a named
       trough, `pointSinks` added, or else a finding for the lead;
     - regenerate `catalogue-facts.ts` only if the user allows it (BSA.D385).
+  - **AMENDED:** Corrected by the lead: its list of classes omits roof-parts-agreement's three reds (cases 2d, 4j, 8a,
+    'the union top surface is runB plus the plate'), red since 767c1b2 (BSA.F143), which no issue note or class holds.
+    BSA.F149 counted them but did not class them. They are diagnosed before the merge.
 - **448. The user, 2026-12-13: The user allows the U3 close-out implementer to regenerate
   `src/viewer/catalogue-facts.ts` by running `viewer-facts.test.ts` with `CATALOGUE_FACTS_WRITE=1`, once, after the
   golden re-export (answering BSA.D385's hold).** The implementer lists every fact that changes. If the permission
@@ -800,3 +803,22 @@ session 3's own.
   heavy-CPU warnings go to whichever MCF follow-on session is active.** (MCF's lead session, message to BSA, 2026-12-13)
   BSA.D409 held any golden re-vendor until MCF's U4 deleted the C++ Cell checks; the hand-off writer verifies at the C++
   main whether those reads are gone and writes the re-vendor section from that.
+- **F151. The C++ side's building shell and goldens are vendored from `8687136`, which lies only on
+  `feature/skeleton-holes`, in an 11-commit building-shell tail (`ccf3598..37c7a3f`) never merged to `main`. This branch
+  shares `1c50a36` with it and is behind the C++ side on the wire.** (the C++ hand-off writer, 2026-12-13, reading the
+  C++ repo by named targets; the lead confirmed the git facts with git branch --contains and git merge-base)
+  - **The tail holds what the C++ side reads:** `input@2` (inputs written at `schemaVersion` 2, which the C++ reader
+    requires, `BuildingShellReaderRefusals.cpp:130-135`); the manifest's `riseReplayable` and `riseReasons` (40 rise
+    goldens admitted for the port); and 98 golden inputs against this branch's 55. The 55 shared files differ only by
+    the version digit.
+  - **Journal ids collide:** the tail's journal entries are numbered BSA.D369 to D378 and BSA.F125 to F126, which this
+    branch's journals 06 and 07 also use for different entries. The C++ README's "BSA.D374 to D376" means the tail's.
+    Merging the tail will conflict in `building-shell-arc-journal-06.md` and `-07.md`.
+  - **The C++ shell code still holds the old premise:** `BuildingShellStoreyForms.cpp:12-45` solves each storey's roof
+    over every Ring that holds it, so the coplanar-gable fix is unported.
+  - **MCF's Cell condition for a re-vendor is met:** the C++ `main` (`471797a72`, holding MCF's merge `5a16153f1`) reads
+    only vertices, faces and edges in `LoadGoldenShell` (`BuildingShellNetGoldenSupport.h:104-140`). A re-vendor still
+    waits on the tail's wire format reaching this line, the merge of this branch, and the C++ sweep gates.
+  - **The C++ rises spec is `completed` and replays 33 rise goldens,** which bears on the user's reading in BSA.D456
+    that the C++ side has not ported arbitrary gable rises.
+  - The hand-off is `docs/notes/building-shell-cpp-handoff.md` (BSA.D457).
