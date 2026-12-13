@@ -615,6 +615,29 @@ session 3's own.
   - **Lost assertions:** the six deleted `NarrowUpperStorey` and `Port` replay inputs pass to U4, which re-measures the
     goldens; F-C's link-refused clustering is recorded as held by engineered tests only; and tuck labelling on one
     control fixture is accepted. The robustness counters need no restoring (the audit's second ruling, adopted).
+  - **AMENDED by decision BSA.D417:** Its F8 clause overclaims: the linearity net catches a kink only where it reads, at
+    each quarter's middle and the interval's, so a kink in an outer eighth passes. The net is a net; the proof is the
+    event set, in which the audit found no missed event.
+- **417. The audit fixes' scoped review is ruled: 7 findings; 3 of the 4 unconfirmed upheld and 1 declined. A second
+  small revision answers them, then full verification, with no further review cycle; the audit at the merge covers it.**
+  (`f797bd0`, the review in Saved/Reviews/feature-covered-storey-roofs/audit-fixes-safety-review.md)
+  - **F1, the net's reach:** answered by correcting the claim, not by more probes (BSA.D416 amended). `linearAcross`'
+    comment says what it reads, and the new test's name says the same.
+  - **F2:** `fanOrderViolations` checks decisions 38 and 39 whole, so the invariant holds the spec's order, not only its
+    handedness: sheets by lowest face id, and each fan at its least rotation. The test that accepts a non-least rotation
+    is rewritten to refuse it.
+  - **F3, upheld:** a control puts a misordered fan at a clustered vertex with rays under 0.02 cm. If `sameRay`'s 30°
+    slack cannot refuse it, the slack is narrowed and measured over the roster; if no slack both refuses it and raises
+    no false red, the reviser stops and reports.
+  - **F4, upheld:** a triangle at or under the area epsilon takes a tag only from an identity whose raw triangle
+    contains all three of its vertices, never from one whose raw triangle merely lies in its bounding box. Measured:
+    `survivingInternal` rising on any roster build stops the reviser.
+  - **F5, declined:** the `survivingInternal` figure BSA.D416 requires is in the reviser's report: 0 before, 0 after F1,
+    and 0 after all, on 11,532 builds. It is recorded here.
+  - **F6, upheld:** `cutIslandsOver` reads no roof lines where there is no storey above. **F7:** the stray non-UTF-8
+    byte at `imprint.test.ts:118` is removed.
+  - The review confirms that the gable clip bounds a kept gable to the flush upper wall's top within tolerance, so
+    BSA.D416's height-unlimited covered zones hide no visible Gable face.
 
 ## Findings
 
