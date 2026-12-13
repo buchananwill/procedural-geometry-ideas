@@ -209,7 +209,9 @@ export interface ShellReport {
     band-wide and parallel to its wall, lies inside its host. Wedges are algorithm B's gable pieces, rises and
     crickets. Its `Piece.farDist` is the lesser of that depth and its far wall's, so the ending is one vertical cut.
 18. **A wedge's host** is its storey's own hip roof and every part of every storey above, as finally built. A wedge
-    is never buried in another wedge of its own storey.
+    is never buried in another wedge of its own storey. AMENDED 2026-12-13 (BSA.D420): a cricket's host is its
+    storey's roof as cut, with its wedges ended, plus every part of every storey above; the rule above holds for gable
+    pieces and rises.
 19. **A section is inside the host where every point lies at least `SHELL_TOLERANCE_CM` inside it** (AMENDED
     2026-12-13, BSA.D396; it read "inside it or within `SHELL_TOLERANCE_CM` of its surface", which BSA.F132 measured
     ending almost every wedge a hair short of a coplanar run). A grazing or coplanar run is no burial, so such a wedge
@@ -248,16 +250,23 @@ export interface ShellReport {
     at its plate.
 28. **A cricket's anchors are the junction's ends**, at the roof's height there. That is the wall's vertical edge,
     the end of the roof surface, or where the roof stops falling toward the wall, whichever comes first. So no
-    horizontal stretch of junction is left outside the cricket.
+    horizontal stretch of junction is left outside the cricket. AMENDED 2026-12-13 (BSA.D420): the rakes start
+    `CRICKET_SINK_CM` (1 cm) under each anchor, since exact anchors graze the face beside them at every depth
+    (BSA.F141); a horizontal stub of `CRICKET_SINK_CM` / tan(pitch) stays at each anchor.
 29. **A cricket's two rakes take one pitch.** Its ridge stands where they meet, off-centre when the anchors' heights
     differ.
 30. **A cricket's pitch is the least of its `CRICKET_BOUNDS`:**
     - `wallTop`: the whole back face, ridge included, stays `CRICKET_TOP_MARGIN_CM` below `stackTopAt`;
-    - `sinkPitch`: no steeper than the lowest pitch among the roof faces it sinks into;
-    - `sinkRidge`: the ridge no higher than the highest point of the roof surface it sinks into.
+    - `sinkPitch`: no steeper than the lowest pitch among the roof faces it sinks into (AMENDED 2026-12-13, BSA.D420:
+      the faces along the junction and the face beside each anchor);
+    - ~~`sinkRidge`: the ridge no higher than the highest point of the roof surface it sinks into.~~ REPLACED
+      2026-12-13 (BSA.D420) by `buried`: the steepest pitch at which `buryDepth` still buries the cricket with its
+      ridge raised `CRICKET_TOP_MARGIN_CM`. `sinkRidge` set the pitch at the burial threshold, the zero-width burial
+      decision 19 refuses (BSA.F141).
 31. **A cricket's ridge may stand above storey n + 1's plate** where the stack stands higher.
 32. **A junction whose bounds allow no positive pitch builds no cricket.** That roof meets its wall above the wall's
-    top, which the covered-storeys ruling 3 governs.
+    top, which the covered-storeys ruling 3 governs. AMENDED 2026-12-13 (BSA.D420): so does a junction where no
+    positive pitch is buried; a bound never reads as absent.
 33. **A cricket is built by `gablePiece` as a `Piece`** on a made wall (`NO_WALL`, as a covered rise's is), on the
     junction's line moved `CRICKET_EMBED_CM` into the stack. Its rakes are the planes z = anchor height +
     tan(pitch) × distance along the line from that anchor, keyed into the storey's Building as gable rise decision 9
@@ -372,7 +381,8 @@ export interface ShellReport {
     (BSA.D400), with decision 20: the cap stays, so its flat top may stand where it binds.
 57. **Changed: no horizontal output edge joins a Roof face of storey n, falling toward the wall, to a Wall face of a
     storey above n.** The exception is a junction whose bounds allow no positive cricket pitch, each named per
-    fixture.
+    fixture. AMENDED 2026-12-13 (BSA.D420): also a junction where no positive pitch is buried, and the stub of
+    decision 28 at each anchor.
 58. **`ShellReport.swallowed` names an upper storey only where its plate lies wholly under a lower roof that builds no
     gable on a wall top the upper storey covers** (AMENDED 2026-12-12, BSA.D372).
     - The `NarrowUpperStorey` family at 60° (`NarrowUpperStorey`, `NarrowUpperStoreyGabled` and the four `Port`

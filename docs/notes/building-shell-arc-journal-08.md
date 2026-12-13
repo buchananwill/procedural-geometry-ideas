@@ -652,6 +652,43 @@ session 3's own.
     landscape is chaotic, which is the mark of a rule fighting a coplanar contact. U2's analogue was settled by a
     measured rule (BSA.F132, BSA.D396), not by tuning.
   - Brief: `Saved/u3/brief-diagnosis.md`. It works in its own copy, read-only on the tree.
+- **420. U3 adopts the diagnosis's design, and the spec's cricket decisions are amended in place to it (BSA.F141).**
+  - **Decision 18:** a cricket's host is its storey's roof as cut, with its wedges ended, plus every part of every
+    storey above. A gable piece or rise is still never buried in another wedge of its own storey. Ending a cricket
+    against its own hip alone runs it on to its far wall where a gable piece raised the roof (134 reds).
+  - **Decision 28:** a cricket's rakes start `CRICKET_SINK_CM` = 1 cm under each anchor. At a hip-foot anchor the face
+    beside it is level along the band end, so exact anchors graze it at every depth (288 reds). The sink leaves a
+    horizontal stub of sink/tan(pitch) at each anchor (1.7 cm at 30°), accepted against the alternative of 0.5 cm (11
+    reds against 9).
+  - **Decision 30:** `sinkPitch` reads the roof faces along the junction and the face beside each anchor. `sinkRidge` is
+    replaced by the burial bound, `buried`: the steepest pitch at which `buryDepth` still buries the cricket with its
+    ridge raised `CRICKET_TOP_MARGIN_CM`, one named entry of `CRICKET_BOUNDS`. A pitch exactly at the burial threshold
+    is the zero-width burial BSA.D396 refuses.
+  - **Decision 32:** a junction where no positive pitch is buried builds no cricket; a bound never reads as absent.
+  - **Prediction 57's exception** names those junctions and the stub at each anchor.
+  - **`CRICKET_TOP_MARGIN_CM` is 0.1 cm.** It binds no failure on the 412 builds measured (0 to 5 cm all clean), so it
+    is a clearance only. `CRICKET_EMBED_CM` is 0.5 cm, under `CUTTER_INSET_CM`.
+  - **The bound is built exactly where `buryDepth`'s event machinery allows, and by bisection only where it does not.**
+    The robustness file's slowest test is measured against the 5 s budget; a breach stops the reviser.
+  - **Reopen if** a sink depth or margin is found that clears the remaining reds, or the stub proves visible on a
+    fixture the user cares about.
+- **421. U3's remaining reds under the adopted design are ruled one by one (BSA.F141), and the draft, never reviewed,
+  goes through the full loop after the redesign.**
+  - **The six `BridgeOverBlock` cases** join the cutter-rim note, which already holds the class's other members, as
+    tests of the correct result, red.
+  - **`SplitCourt37`:** the reviser measures BSA.D396's step margin against the tag pass's tie tolerance and moves the
+    margin clear of it. If no margin clears it without a new red elsewhere, `SplitCourt37` is red under a note and the
+    step rule's limit is recorded.
+  - **`Fuzz68` at both heights** is traced by the reviser to a mechanism. It is fixed if the mechanism is a cricket
+    defect, and red under the note that names its class if not.
+  - **`GableUnderTowerCorner`'s tuck** is BSA.F87's back-to-back contact: its red test stays and joins
+    `ISSUE-building-shell-union-tuck.md`, with no guard, since the input is valid. The anchor test removed from
+    `clean.test.ts` is re-anchored on another build that reaches the same cleaning path.
+  - **The two `FlushOverReflex` tests** are rewritten to the correct result: a cricket now covers the RingJunction they
+    asserted.
+  - **Order from here:** revision 1 builds the design and these rulings; then the shape and safety reviewers review all
+    of U3 (`5fd1a2a..`); then revision 2; then verification after warning MCF; then the golden re-export with every
+    change attributed.
 
 ## Findings
 
@@ -810,3 +847,28 @@ session 3's own.
   - `CRICKET_TOP_MARGIN_CM` binds no failure on the 412 builds measured: 0, 0.1, 1 and 5 all clean. The proposed value
     is 0.1.
   - The residual random-Ring reds were not diagnosed after the last change.
+- **F141. U3's 46 new reds have four causes, the first being BSA.F132's mechanism again: `sinkRidge` sets a cricket's
+  pitch exactly at the burial threshold, so under BSA.D396's clearance it is buried over a zero-width run or not at all,
+  and it either runs to its far wall showing its band ends as Cheeks or ends with a flank touching a hip (24 reds).**
+  (an Opus diagnosis at 80d4909 in its own copy, 2026-12-13, Saved/u3/diagnosis.md and diagnosis-evidence/; 2,259
+  builds; not re-run by the lead)
+  - **Grazing band ends (14):** at a hip-foot anchor the face beside it is level along the band end, so with exact
+    anchors the band end's top edge lies in that face at every depth. The sink is load-bearing (288 reds without it) but
+    too shallow at 0.1 cm; with an exact bound the remainder falls from 22 at 0.1 cm to 11 at 0.5 and 9 at 1.
+  - **`BridgeOverBlock@40` to `@44`, `@60/30s` and `@75/30s` (7):** a cricket buried exactly where the block roof meets
+    the bridge floor exposes the known roof-meets-floor and cutter-rim class.
+  - **`SplitCourt37` (1, the only red the gable crickets add):** BSA.D396's step margin ends the cricket 0.01 cm past
+    the wall, inside the tag pass's tie tolerance, and tagging throws.
+  - **Each of the draft's departures, reverted alone, is worse:** no sink 288; host per decision 18 (own hip only) 134;
+    literal `sinkRidge` 40; `sinkPitch` without the face beside each anchor (a fourth departure) 47. Wall crickets alone
+    give 45 reds and gable crickets alone 2; crickets off gives 0, as at `58e4125`.
+  - **Measured design:** an exact burial bound (the steepest pitch `buryDepth` still buries with the ridge raised 0.1
+    cm), with a 1 cm sink, the draft's host and its `sinkPitch`, gives 9 reds against 46. Those are six
+    `BridgeOverBlock` cases, `Fuzz68` at both heights, and `SplitCourt37`, with no Cheek or Unclassified Edge and all
+    1,615 crickets kept. The spec's cricket tests pass 37 of 37. It cost 901 s against 307 s over the set, by bisecting
+    `buryDepth`.
+  - **`GableUnderTowerCorner`'s tuck is BSA.F87's back-to-back contact, not a cricket defect.** It lies 69 cm to over
+    1,000 cm from either cricket, appears at any sink, and does not appear when the crickets are planned but not built.
+    `U1` and `U32` gain the same kind. F140's "any added raw part flips it" did not reproduce.
+  - The two `FlushOverReflex` tests fail because a cricket now covers the RingJunction they assert; the builds are
+    clean.
