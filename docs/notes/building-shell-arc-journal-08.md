@@ -238,6 +238,10 @@ session 3's own.
 6. **The MCF session "Cell Net vs octree proximity" closed for a fresh context on 2026-12-13.** Its successor keeps the
    hold/clear protocol in its journal and messages this arc before any bench. Warnings before heavy CPU work go to
    whichever session `ListAgents` shows leading MCF; a successor may carry another name.
+7. **No production build exercises the imprint's region cut** (`imprintRegions`; `imprint.added` is 0 on about 5,400
+   builds at `92e7a25`: every fixture roster, the pitch sweeps and grid, random, courtyard, U and split-band seeds, the
+   nudges and pitch-end cases). U2's cut removed the last cases that needed it (BSA.D403). `boundariesOf` stays anchored
+   on `NarrowUpperStoreyGabled`. Whether the imprint is still needed, or should be removed, is for the Opus audit.
 
 ## Decisions
 
@@ -532,3 +536,11 @@ session 3's own.
     the raw-part order test expects a hip solid that `withDrops` drops, and `storey`'s FlatProbe uses `farDist: 0`,
     which `buildStoreyParts` now skips. `golden` fails to collect because the goldens lack `report.stranded` until U2's
     re-export.
+- **F133. MCF's C++ will read the shell's source spans and never its Cells: MCF's U3 builds faces from the shell's
+  faces, ShellEdges and source spans, and its U4 deletes the C++ Cell step (`LayBuildingShellCells`, the NetEdges).**
+  (the MCF session (Modular-building-cell-free arc MCF journal 02), 2026-12-13, by message; not checked against the C++
+  by the lead)
+  - So the Cell removal's `face.sources` (its decision 14) is read downstream and must stay exact; the revision BSA.D405
+    asks for holds it by construction or names each face where it cannot.
+  - MCF answers the removal's questions (vertex face order, `golden@2`, `face.sources` against the Cell conventions)
+    from its code when they are sent, before the removal changes the document.
