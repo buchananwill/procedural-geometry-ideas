@@ -268,6 +268,9 @@ session 3's own.
 10. **MCF's lead session is listed as "No-Cell Modular Building arc"** (it confirmed this on 2026-12-13). It cleared
     session 9's state suite. It may run untimed builds and sweeps alongside ours, and it will ask before U5's timed
     benches.
+11. **Two slow test files predate U3 and do not build crickets** (BSA.F146): `holed-grid-fuzz.test.ts` (970 s; "grid 2:
+    1,000 equal-gap islands, seed 2" alone 751 s) and `wire-round-trip.test.ts` (366 s). They are half the suite's time.
+    Whether to trim them is not ruled.
 
 ## Decisions
 
@@ -369,6 +372,21 @@ session 3's own.
   the pitch ends stay a list, because `G75h250u` to `G75h270u` hold no trough where `G74h250u` does. No second review
   cycle runs: all of U3 from `5fd1a2a`, this unit included, is reviewed again after the rebuild (§4 item 3). The
   revision goes to the verifier.
+- **440. The off switch unit closes at `c7648c4` (BSA.F146), and the 5 s budget is ruled: the rebuild removes
+  `testTimeout: 120_000` from `vitest.config.ts`, returning the suite to Vitest's default 5 s, as it stood at
+  `5fd1a2a`.**
+  - **A test may exceed 5 s only by its own explicit timeout,** as the aggregate tests did before U3 (`copy-integrity`,
+    `golden`, `imprint`, `robustness`'s 3,600 s and others). A per-test timeout U3 added (`5fd1a2a..`) stays only where
+    the test is an aggregate over many builds and its comment says so. A test over one fixture fits 5 s.
+  - **The slow files that do not build crickets are not this arc's budget question:** `holed-grid-fuzz` (751 s on one
+    test) and `wire-round-trip` (366 s) predate U3 and are carried as an open item.
+  - §4 item 2 is done but for the timeout, which moves into item 3, as BSA.D435 said.
+- **441. The U3 rebuild is dispatched to a Sonnet implementer (brief `Saved/session-9/rebuild/brief-implementer.md`).**
+  It builds the BSA.D433 amendment from the spec writer's prototype, with the spec governing where the two differ. It
+  adds `cricket-sweep.test.ts` (crickets on over `CRICKET_SWEEP_CASES`, the split twins included) and decision 78's
+  `cricket-ends.ts`, retires placement by bounds and the 120 s timeout (BSA.D440), and updates the cricket-residuals
+  note. With crickets off, every build stays byte-identical to `c7648c4`'s. The goldens are re-exported after review,
+  not here. MCF was told of its targeted sweeps.
 
 ## Findings
 
@@ -435,3 +453,26 @@ session 3's own.
   - **No legacy pin is green by matching a crickets-off defect:** all 29 `BridgeOverBlock` robustness tests are red
     crickets-off, the same in the draft and the revision. The six `@22.5` ones throw at a `cleanMesh` cap.
   - The drift test reads the crickets again from U3's re-export (§4 item 3).
+- **F146. The off switch verifies at `c7648c4`: 9,513 passed and 262 failed of 9,775, typecheck clean, and all 55 test
+  files collect. Every red is one the unit expected: none comes from a crickets-on build the switch changed.** (a Haiku
+  verifier at 7799d18 (code c7648c4), 2026-12-13; Saved/session-9/switch/verify/record.txt and vitest.json, totals
+  checked by the lead against vitest.log and vitest.json)
+  - **Against BSA.F143's 79 reds:** 61 are still red. 18 are newly green: the cricket-caused robustness reds that now
+    build crickets-off (`Seed4Fuzz134` C2 (4), `Fuzz68` and `Fuzz134` (4), `Court3` (2), the nudges `RidgeEdge8`,
+    `RidgeEdge12`, `ApexEdge12` and `OverhangApexOnEave12`, the `SplitCourt8` 300 cm twin, `P56.330u`, `Overhang@40`,
+    `G74h250u`).
+  - **201 are newly red, all foreseen.** `GapAligned1` and `GapAligned3` are red crickets-off, under the
+    cricket-residuals note's class 7. The viewer reds are 3, over the stale `catalogue-facts.ts` and manifest.
+    `golden.test.ts` has 196, absent from the baseline because the file did not collect there: 134 byte drifts, 55 C++
+    replay checks, the 2 `Seed4Fuzz134` refusals, the file set (272 against 268), `GapAligned1`'s residue class, the
+    model-order oracle and two manifest ties. All of them read goldens last exported at `fde018d` (BSA.F145), and U3's
+    re-export resets them.
+  - **All 29 `BridgeOverBlock` reds are still red,** and the 101 others pass.
+  - **Time:** the suite ran 992 s, against 1,945 s at BSA.F143. `robustness.test.ts` fell from 1,941 s to 368 s with
+    crickets off. 32 tests ran 5 s or more, and 101 ran 2 s or more.
+  - **The slowest tests are not the crickets':** `holed-grid-fuzz`'s "grid 2: 1,000 equal-gap islands, seed 2" ran 751
+    s, and two grid 1 tests 121 s and 98 s (that file 970 s, 911 s at BSA.F143). `wire-round-trip.test.ts` ran 366 s.
+    Crickets-on tests over the budget include cricket decisions 18 and 73 at 38 s and covered-storey decisions 9 to 12
+    at 29 s, which the rebuild's placement is expected to bring under 5 s.
+  - `pnpm --filter ... exec vitest run` prints `ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL Command "vitest" not found` after a
+    failing run. It is noise: the JSON reporter's file is complete and agrees with the log.
