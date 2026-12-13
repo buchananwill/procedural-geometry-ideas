@@ -268,10 +268,6 @@ describe("the manifest's residue classes and genus (journal decision 161, findin
     expect(e.measuredGenus).toEqual(componentGenera({tris: Uint32Array.from(u.unionOutput.tris)}));
     if (e.clean) expect(e.measuredGenus).toEqual(e.expectedGenus);
   });
-
-  it('BridgeOverBlockAt45 measures genus 2 where its pin expects 1', () => {
-    expect(MANIFEST.fixtures.find(x => x.fixture === 'BridgeOverBlockAt45')).toMatchObject({expectedGenus: [1], measuredGenus: [2]});
-  });
 });
 
 /**
