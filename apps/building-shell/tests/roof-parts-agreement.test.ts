@@ -9,7 +9,8 @@ import {CASES} from '../src/roof/cases.ts';
 import {runB} from '../src/roof/algoB.ts';
 import {Building, Pt, cross, dot, sub} from '../src/roof/model.ts';
 import {planBuilding} from '../src/storey.ts';
-import {unionPlans} from '../src/union.ts';
+import {BuildOptions} from '../src/build-options.ts';
+import {unionStaged} from '../src/union.ts';
 import {topHeight} from './top-surface.ts';
 
 const PLATE = 300;
@@ -24,6 +25,15 @@ const OFFSET_X = STEP / 2 + 0.3;
 const OFFSET_Y = STEP / 2 + 0.7;
 /** Grid points this close to a wall line are not strictly inside. */
 const WALL_CLEARANCE = 0.5;
+
+/**
+ * `runB` places no cricket, so the union it is compared with is the build's cricket-free shell: `{crickets: false}` makes the
+ * build its first union (covered-storey roofs decision 35), which no cricket's faces lift. Crickets-on, the union stands
+ * above `runB` over each cricket's patch: cases 2d, 4j and 8a were red from U3's crickets (BSA.F143) until this compared like with like.
+ */
+const CRICKET_FREE: BuildOptions = {crickets: false};
+/** The junction reader `unionStaged` takes: with crickets off it is never called, so a call is a fault. */
+const readNoJunction = (): never => { throw new Error('crickets are off: no junction is read'); };
 
 let wasm: Wasm;
 beforeAll(async () => { wasm = await getManifold(); });
@@ -59,7 +69,7 @@ describe('solveRoofParts agrees with runB', () => {
 
   it.each(CASES)('case $id: the union top surface is runB plus the plate', c => {
     const b = c.build();
-    const u = unionPlans(wasm, `case ${c.id}`, [planBuilding(`case ${c.id}`, 0, 0, PLATE, b)]);
+    const u = unionStaged(wasm, `case ${c.id}`, [planBuilding(`case ${c.id}`, 0, 0, PLATE, b)], readNoJunction, CRICKET_FREE).union;
     expect(u.status).toBe('NoError');
     expect(u.closed).toBe(true);
     // A courtyard's ring is one tunnel from the ground to the sky. (Other cases are not pinned here: 8e is two islands,
