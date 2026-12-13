@@ -790,6 +790,26 @@ session 3's own.
     occurrence taking the next free number, reviewed by the lead (the user declined, BSA.D465).
     `journal.py verify --all-arcs` and the notes check pass.
   - **The hand-off's fork point and re-vendor sections are corrected:** the branch now holds `8687136`.
+- **478. The merge of `main` into this branch is accepted (`0a03e1e`), with its interpretations; the tail's citations of
+  its renumbered ids are rewritten.**
+  - **What the merge measured, a lead:**
+    - 0 of 217 shell and union files moved;
+    - 55 inputs changed by the version digit alone;
+    - 43 inputs added: the 6 U1 deleted, restored as rise-replayable, and 37 the tail added;
+    - the 98 inputs match `main`'s and `8687136`'s byte for byte;
+    - the manifest gains `riseReplayable` (true on 98), `riseReasons` and `input`, with no existing value changed;
+    - every targeted red is the baseline's.
+  - **The id table** (`docs/notes/journal-ids.csv`): the whole tail takes the new ids. Its BSA.D369 to D378 become
+    BSA.D468 to D477, and BSA.F123 to F126 become BSA.F154 to F157; this branch keeps its own. This branch's ids are
+    cited far more (22 commits and 13 files against 9 commits). **The next free ids are therefore D478 and F158; this
+    journal's own numbering continues from there.**
+  - **The tail's session-7 journal is `building-shell-arc-journal-7.md`,** marked superseded as head by session 8.
+  - **Accepted:** the four refused goldens' kept entries rebuilt with `main`'s replay fields; the U4 replay-roster test
+    expecting the six inputs as rise-replayable; `SKILL.md`'s id-table bullet corrected; the hand-off's §1 and §5.6
+    corrected.
+  - **About 80 citations in the tail's text (52 of them `BSA.D374`) name renumbered entries:** they are rewritten to the
+    new ids in a separate commit, since a comment citing the wrong decision is wrong.
+  - Next: full verification of the merged tree.
 
 ## Findings
 
