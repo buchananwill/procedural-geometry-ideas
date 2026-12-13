@@ -444,6 +444,8 @@ session 3's own.
   - **Re-open if:** U4's measurement finds the cap's flat top visible on a fixture where the ending alone would sink the
     rise cleanly; or a fixture's breakthrough survives the cap (`Fuzz54` does, predating U2); or the selective cap is
     built and measured, and shows no breakthrough on the roster.
+  - **AMENDED by decision BSA.D454:** Re-opened on its first condition: U4 measured the cap's flat top visible on s1
+    Fuzz9 and s1 Fuzz57, where the wedge ending alone sinks the rise cleanly. The selective cap is specified next.
 - **401. The user, 2026-12-13: The lead has the steer for the rest of the arc** (the user, signing off on 2026-12-13):
   the lead rules every design question and records its reasoning, so evidence can re-open it.
   - This covers approving the Cell removal's spec (BSA.D399), which BSA.D399 had put to the user, and U3, U4 and the

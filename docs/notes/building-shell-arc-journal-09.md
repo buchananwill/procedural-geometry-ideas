@@ -571,6 +571,42 @@ session 3's own.
     sink the rise cleanly, and a breakthrough the cap does not stop (`Fuzz54`).
   - **A prediction found false outside the classes already ruled is a finding for the lead, not a fix:** U4 changes no
     production code.
+- **453. U4's draft (`ddcd3ac`) is ruled: four spec texts are corrected, decision 66 takes the every-cricket reading,
+  and the draft goes to review.** (1,634 new tests, 1,626 green; no production code changed.)
+  - **Decision 66 exempts the plan rectangle of every cricket in the build,** not the varied Ring's alone. Decision 61
+    makes a cricket a local feature of the Rings that cause its trough. The four Ring 1 variants were red only for the
+    unvaried tower's own W-wall cricket (up to 19.7 cm over Ring 0, west of Ring 1's plan). Under this reading every
+    variant passes, and the literal-reading tests are removed, since they encode a misreading, not a defect.
+  - **Decision 65 is amended: a face of storey n's roof parts may connect to that storey's eaves, a Wall face of that
+    storey, or a Roof face of a storey above it, at a valley, over its own plate island.** `FrameOnPlate`, test 45's own
+    fixture, contradicted the text as written: storey 0's roof rises through the frame's well and meets storey 1's roof
+    at valleys and crickets. The amendment keeps what 65 exists to catch, a piece reappearing detached beyond an upper
+    storey, which touches only that storey's walls.
+  - **Prediction 53 is corrected:** a rise's `farDist` may shorten where decision 17 ends it in its own storey's hip
+    roof (nine top-storey rises do: `ThreeRingConflict`, `MidWallRise` and others). Band, pitch, limit plane and caps
+    are equal.
+  - **Prediction 58 is corrected:** `PortPokeOut250` and `PortPokeOut300` were not swallowed at the base; each built a
+    storey-1 roof split by the lower gable. The prediction holds as the head's property.
+  - **`G5.86h250` is attributed to the Cell removal** (its decision 52, BSA.D398): it threw in Cell laying at the base
+    and builds clean now. Prediction 48 covers this spec's changes; the attribution table names it.
+  - **Accepted interpretations:** stable predictions compare the head built crickets-off, with crickets-on held against
+    crickets-off separately; a face's identity is kind, storey and plane; a Tuck is hidden (67); `TOUCH_LENGTH_CM` 1 cm
+    for decision 62; the tower's sides varied one at a time and all four.
+  - **The replay files:** `TallerUpper.input.json` is back; the other six build rises (`BUILDS_A_RISE`, BSA.F74), and
+    the golden test's flag agreement holds on all 108.
+  - **The reviser amends spec decisions 53, 58, 65 and 66 in place, marked BSA.D453.**
+- **454. BSA.D400 is re-opened on its own first condition, met by U4's measurement: the selective cap is specified and
+  measured before the Opus audit.**
+  - **The measurement** (U4, 3,879 builds, each with and without `wallTopCap`): the cap's flat top is visible on 7
+    builds of 5 fixtures. On `s1 Fuzz9` and `s1 Fuzz57` at 250 and 300 cm, removing the cap removes the flat top, closes
+    the build with every counter 0, and nothing breaks through: the ending alone sinks the rise cleanly.
+    `SetBackCappedRise` still needs the cap (150.0 cm breakthrough without it). `s3 Fuzz54` breaks through with the cap
+    (70.4 and 20.4 cm) and worse without it (96.4 and 46.4). 372 other cap-on builds with an upper-storey poke are
+    identical without the cap.
+  - **The refinement BSA.D400 named to try first:** a cap applied only where neither the cut nor the wedge ending holds
+    a rise. An Opus spec writer specifies it as an amendment to decision 20 and measures it over U4's roster; it must
+    keep `SetBackCappedRise`'s cure and remove the flat tops of `Fuzz9` and `Fuzz57`.
+  - It changes production code, so it lands before the Opus audit over `fde018d..`, which then covers it.
 
 ## Findings
 
