@@ -462,6 +462,26 @@ session 3's own.
     the imprint's regions, cleaning's merged path and the dropped-and-stitched sheet. It anchors each one it finds; each
     it cannot find becomes an open item, and the test title then says only what the test asserts. `clean.test.ts`'s
     uncut build says in its name and doc that it drops the ends as well as the cut.
+- **405. The Cell removal spec is not approved as written; it is revised by a fresh Opus spec writer once U2 lands
+  green, against U2's landed head, with all 21 review findings answered.** (the spec review,
+  Saved/Reviews/feature-covered-storey-roofs/cell-removal-spec-review.md)
+  - **Why after U2:** U2's revision 3 already moved the spec's decisions 10, 11, 33 and 44 and its §5. Its pitch-end
+    pins are cured or red under the cutter-rim note, and `G5h250u` to `G5h300u` are new Cell-throw reds that BSA.D403
+    hands to this unit and no decision settles. Revising against a head that is still moving would need revising again.
+  - **Decision 14 must hold by construction or say where it does not:** the face-extent rule for `sources` matches the
+    Cell-derived one away from `SHELL_TOLERANCE_CM` only. Faces at most 0.01 cm across, boundaries within tolerance of a
+    face's end, and boundaries near a lattice line can differ, and U2's rim slivers are such faces. The revised spec
+    states the rule for each such face (a source, or a hard error under its decision 15, never a silent `[]`), and
+    re-measures it on U2's head over the sweeps the first draft did not run.
+  - **Decision 18 takes BSA.D402's amendment** (the source under the cursor), with the hit point, the spans and
+    `ringOfHit` in its roster, and tests that are rewritten, not deleted.
+  - **Decided now, for the revision:** the unit rebuilds the viewer's catalogue table, as BSA.D393 does for U2; a viewer
+    test that needs a throwing golden is rewritten to what the viewer must do once no golden throws; `dump.ts` and
+    `edges.test.ts`'s `MeshOrigin.at` are settled; and decision 39 rewrites source and coverage checks to read
+    `face.sources`, deleting only what reads Cells alone.
+  - The three unconfirmed findings (decision 9's axis-alignment throws, decision 22's two-ends case, and a Wall face
+    across a gap between two spans of one source) are confirmed or dropped by the writer with evidence. The atomicity
+    and process findings are answered in the revision.
 
 ## Findings
 
