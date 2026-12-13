@@ -553,6 +553,24 @@ session 3's own.
   - **Updated as expected values a correct change moved, each with an attributing comment:** `viewer-catalogue`'s count
     (225 to 224, after the facts regeneration); `viewer-readout`'s lines (two cricket rake lines); `export.test`'s
     report keys (`pointSinks`, BSA.D444).
+- **452. U3, the crickets, is closed at `916e28b` (BSA.F149); U4, the predictions and locality, is dispatched to a
+  Sonnet implementer.**
+  - **U3 delivered:** placement by construction (BSA.D433), the off switch (BSA.D431), the cricket sweep, decision 78's
+    readings, the re-exported goldens with every change attributed (BSA.D451), and the 5 s budget (BSA.D440). Its reds
+    are the 119 of BSA.F149, each classed.
+  - **U4's work, against the spec as amended:**
+    - **Predictions 49 to 55, 57 to 59, 67 and 68 as tests over the golden set.** Each compares the head's goldens with
+      the goldens at the branch's base, `afe94a6`.
+    - **Prediction 48's attribution table, base to head:** every difference is attributed to one prediction, by fixture.
+    - **Locality 60 to 65 as invariants over the corpus,** and decision 66's perturbation test on `TowerThroughPlate` at
+      k = 4.
+  - **Owed by the earlier audit (BSA.D416), measured, not assumed:** the seven `input@1` replay files U1 deleted
+    (`NarrowUpperStorey`, `NarrowUpperStoreyGabled`, `TallerUpper` and the four `Port` fixtures) return only if the
+    fixture is C++-replayable; a fixture that builds a rise is not (BSA.F74).
+  - **BSA.D400's re-open conditions are measured and reported:** a cap's flat top visible where the ending alone would
+    sink the rise cleanly, and a breakthrough the cap does not stop (`Fuzz54`).
+  - **A prediction found false outside the classes already ruled is a finding for the lead, not a fix:** U4 changes no
+    production code.
 
 ## Findings
 
@@ -661,3 +679,36 @@ session 3's own.
     `holed-grid-fuzz` 896 s, `robustness` 359 s, `cricket-sweep` 219 s, `courtyard` 68 s, `wire-round-trip` 38 s (366 s
     at BSA.F146).
   - **The 196 golden reds still read goldens exported at `fde018d`** (BSA.F145); the re-export resets them.
+- **F148. Ten crickets sampled at random from the viewer's catalogue are shot, with crickets on and off. The four the
+  lead viewed meet BSA.D429 as built, and the viewer has no way to mark a cricket or show a point sink.** (a Sonnet
+  screenshot delegate at a copy of d578351, 2026-12-13, seed 20261213; Saved/session-9/screenshots/index.md, shots 04,
+  05, 06 and 09 viewed by the lead)
+  - **The draw:** 224 enabled catalogue entries, shuffled under seed 20261213. 15 of the first 64 held a cricket, and 10
+    were kept from different fixtures. Five troughs are against a storey-1 Wall, two against a Cheek, and three are roof
+    against roof. Pitches run 26.98° to 63.57°.
+  - **What the lead checked:** in `PortPokeOut300` (04) and `PortNarrowUpper300` (05) the cricket's ridge runs into the
+    roof's existing ridge or hip junction. The vertical-looking red edge in 04 is that existing ridge seen end-on, also
+    present crickets-off. In `HalfOffsetGablesSplit` (06), roof against roof, the ridge meets the gable apex.
+  - **Viewer gaps, not geometry defects:** crickets are plain `Roof` faces with no colour, legend or label; the only cue
+    is the hover text `cricket rake from ...` and the toggle. The report panel lists no `pointSinks`:
+    `HalfOffsetGablesSplit` holds two, at (450, 186.10, 436.60) and (450, 213.40, 436.60), shown nowhere.
+  - Four of the ten are pinned known-defect cases (`BridgeOverBlock@45/7r`, `SplitCourt11`, `SplitCourt29`,
+    `SplitCourt1`). In `SplitCourt11` the pinned Cheek sits at the cricket's tip, but the Cheek count is 1 with crickets
+    on and off, so the cricket does not make it.
+  - **AMENDED:** The lead's claim that in HalfOffsetGablesSplit (06) the ridge meets the gable apex is withdrawn: the
+    single view does not show where the ridge's back end lands. Only 04 and 05 were checked as stated.
+- **F149. U3's close-out verifies at `916e28b`: 11,559 passed and 119 failed of 11,678, typecheck clean, every file
+  collecting, no timeout. Nothing is newly red against `d578351`, and 196 tests are newly green: 191 golden drift reds
+  and the five stale viewer and export expectations.** (a Haiku verifier at fa30079 (code 916e28b), 2026-12-13;
+  Saved/session-9/closeout/verify/record.txt, totals checked by the lead against vitest.log)
+  - **The 119 reds, all classed (BSA.D447, BSA.D450, BSA.D451):**
+    - the cricket sweep's 56 (cricket-residuals classes 1 to 11);
+    - robustness 51 (BSA.F139's cutter-rim and baseline tucks, the legacy `BridgeOverBlock` pins, and `GapAligned1` and
+      `GapAligned3` crickets-off);
+    - golden 6 (`GapAligned1`'s three and `Seed4Fuzz134`'s two refusals, and `BridgeOverBlockAt45`'s legacy pin);
+    - `roof-parts-agreement` 3;
+    - `covered-storey` 1 (`GableUnderTowerCorner`'s tuck, class 7);
+    - `holed-grid-fuzz` 1 (`uniform-1-129`, baseline);
+    - `rise` 1 (`OppositeGablesTPartFacing`, class 8).
+  - **Time:** 946 s. The only tests over 5 s are the three `holed-grid-fuzz` aggregates and `viewer-draft`'s fuzz, all
+    older than U3.
