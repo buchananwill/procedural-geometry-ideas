@@ -482,6 +482,20 @@ session 3's own.
   - Every other finding is accepted as reported. Among them: the sweep's missing assertion of one trough per cricket,
     `drainsFrom`'s straight-boundary test at the 0.01 cm `reduceFaceLoops` tolerance, the untested "sides face no one
     way" refusal, the regress layouts still built twice, and the independence test that cannot fail.
+- **446. U3's review closes at `d578351`: every second-cycle finding is fixed, declined by BSA.D445, or partly fixed
+  with the remainder upheld, and U3 goes to verification without a third cycle.** The findings left were small, and the
+  Opus audit over `fde018d..` (§4 item 5) reviews this range again.
+  - **Upheld partial fixes:** T2-F4, `CricketTarget` as its own interface with no brand, since the codebase has no brand
+    idiom; S2-F7, the independence test's crowded-plan variant without a wedge one, since no decided plan builds a wedge
+    short of a new fixture.
+  - **Accepted interpretation:** the apex rule tries each apex inside the band, highest first, and takes the first whose
+    rakes are not upright under `CRICKET_UPRIGHT` (`1 / hypot(1, tan) < CRICKET_UPRIGHT`); otherwise the ridge stands
+    over the band's middle. Decisions 29 and 78 are amended to it (BSA.D445).
+  - **The crickets-off boundary is measured whole:** over 7,079 crickets-off builds, built at `c7648c4` and at
+    `d578351`, no build holds a point sink and none moves. The same six `BridgeOverBlock@22.5` builds throw the same
+    `cleanMesh` error at both.
+  - **The reviser's targeted runs, a lead:** the cricket sweep has 1,772 passed and 56 red of 1,828, the same set as at
+    `380c81d`; the slowest test is 0.74 s.
 
 ## Findings
 
