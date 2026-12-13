@@ -51,7 +51,8 @@ describe('parseDefectCases', () => {
   it('lists exactly the manifest entries with clean: false, in manifest order', () => {
     const raw = (manifest as {fixtures: {fixture: string; clean: boolean}[]}).fixtures;
     expect(cases.map(c => c.name)).toEqual(raw.filter(e => !e.clean).map(e => e.fixture));
-    expect(cases.length).toBeGreaterThan(5);
+    // G5.86h250 was promoted clean by the Cell removal (spec decision 52, BSA.D414), leaving five.
+    expect(cases.length).toBe(5);
   });
 
   it('carries each entry\'s residue class, violations, pinned error, input file and reasons', () => {

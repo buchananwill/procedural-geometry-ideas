@@ -1,5 +1,5 @@
 {
- "schema": "building-shell/golden@1",
+ "schema": "building-shell/golden@2",
  "fixtures": [
   {
    "fixture": "NarrowUpperStorey",
@@ -22,11 +22,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 108,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -54,11 +51,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 104,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -84,11 +78,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 66,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -114,15 +105,11 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 90,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
-    "newConventions": [
-     "RoofInterior on Underside faces",
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -148,15 +135,11 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 70,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
-    "newConventions": [
-     "RoofInterior on Underside faces",
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -182,15 +165,11 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 48,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
-    "newConventions": [
-     "RoofInterior on Underside faces",
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -216,15 +195,11 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 96,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
-    "newConventions": [
-     "RoofInterior on Underside faces",
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -250,11 +225,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 54,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -281,11 +254,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 124,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -312,11 +283,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 42,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -343,7 +312,6 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 56,
     "newEdgeKinds": [],
     "newConventions": [],
     "droppedRings": [],
@@ -371,11 +339,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 48,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -404,11 +370,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 46,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -436,11 +399,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 46,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -468,11 +428,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 56,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -499,11 +457,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 48,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -530,11 +486,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 70,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -560,11 +513,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 32,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -592,11 +542,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 50,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -624,11 +571,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 102,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -656,11 +600,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 70,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -689,11 +631,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 70,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -720,11 +660,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 54,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -750,11 +687,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 54,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -780,11 +714,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 48,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -811,11 +743,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 84,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -842,11 +772,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 120,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [
      1
@@ -875,11 +803,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 146,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [
      1
@@ -910,11 +836,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 108,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -942,11 +865,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 104,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -974,11 +894,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 110,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -1006,11 +923,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 98,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -1036,15 +950,12 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 54,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
     "newConventions": [
-     "RoofInterior on Underside faces",
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1071,15 +982,12 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 54,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
     "newConventions": [
-     "RoofInterior on Underside faces",
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1108,15 +1016,12 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 244,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
     "newConventions": [
-     "RoofInterior on Underside faces",
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1145,15 +1050,12 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 225,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
     "newConventions": [
-     "RoofInterior on Underside faces",
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1182,15 +1084,12 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 257,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
     "newConventions": [
-     "RoofInterior on Underside faces",
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1219,15 +1118,12 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 235,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
     "newConventions": [
-     "RoofInterior on Underside faces",
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1256,11 +1152,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 267,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1289,11 +1183,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 247,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1320,15 +1212,12 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 48,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
     "newConventions": [
-     "RoofInterior on Underside faces",
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1355,11 +1244,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 48,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1386,11 +1273,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 92,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1417,11 +1302,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 79,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1450,11 +1333,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 81,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1485,11 +1366,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 64,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -1522,11 +1400,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 48,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -1554,11 +1429,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 124,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1585,11 +1458,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 64,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1618,11 +1489,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 708,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1649,11 +1518,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 40,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1680,11 +1547,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 46,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1711,11 +1576,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 92,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1744,11 +1607,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 46,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -1776,11 +1636,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 56,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1807,11 +1665,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 70,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -1839,11 +1694,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 50,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -1869,11 +1721,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 54,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -1899,11 +1748,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 120,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [
      20
@@ -1934,11 +1781,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 70,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1965,11 +1810,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 48,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -1996,11 +1839,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 107,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2027,12 +1868,42 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 156,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
+    "droppedRings": [],
+    "swallowed": [],
+    "stranded": []
+   },
+   "violations": []
+  },
+  {
+   "fixture": "G5.86h250",
+   "cppReplayable": false,
+   "reasons": [
+    "readInput refuses it: Ring 0 (model index 0) side 0 run 0 is solved GableEnd at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)",
+    "readInput refuses it: Ring 0 (model index 0) side 1 run 0 is solved Pitched at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)",
+    "readInput refuses it: Ring 0 (model index 0) side 2 run 0 is solved Pitched at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)",
+    "readInput refuses it: Ring 0 (model index 0) side 3 run 0 is solved Pitched at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)"
+   ],
+   "expectedGenus": [
+    0
+   ],
+   "measuredGenus": [
+    0
+   ],
+   "clean": true,
+   "shell": "G5.86h250.json",
+   "union": "G5.86h250.union.json",
+   "report": {
+    "conflicts": [],
+    "survivingInternal": 0,
+    "unclassifiedEdges": 0,
+    "cheeks": 0,
+    "tucks": 0,
+    "newEdgeKinds": [],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2061,12 +1932,10 @@
     "unclassifiedEdges": 0,
     "cheeks": 1,
     "tucks": 0,
-    "partialCells": 180,
     "newEdgeKinds": [],
     "newConventions": [
      "Cheek faces",
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2096,47 +1965,19 @@
     "unclassifiedEdges": 1,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 64,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction",
      "Unclassified"
     ],
-    "newConventions": [
-     "RoofInterior on Underside faces",
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
    },
    "violations": [
-    "1 Unclassified Edges: (0, 500, 250) to (250, 250, 500.0048828125)",
-    "interior NetEdge 469 borders cells 214",
-    "interior NetEdge 537 borders cells 255",
-    "NetEdge 574 on ShellEdge 20 borders faces 8, expected 15,8",
-    "NetEdge 575 on ShellEdge 14 borders faces 8, expected 5,8",
-    "NetEdge 576 on ShellEdge 18 borders faces 9, expected 7,9",
-    "NetEdge 577 on ShellEdge 23 borders faces 9, expected 15,9",
-    "interior NetEdge 921 borders cells 450",
-    "interior NetEdge 924 borders cells 451"
+    "1 Unclassified Edges: (0, 500, 250) to (250, 250, 500.0048828125)"
    ]
-  },
-  {
-   "fixture": "G5.86h250",
-   "cppReplayable": false,
-   "reasons": [
-    "readInput refuses it: Ring 0 (model index 0) side 0 run 0 is solved GableEnd at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)",
-    "readInput refuses it: Ring 0 (model index 0) side 1 run 0 is solved Pitched at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)",
-    "readInput refuses it: Ring 0 (model index 0) side 2 run 0 is solved Pitched at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)",
-    "readInput refuses it: Ring 0 (model index 0) side 3 run 0 is solved Pitched at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)"
-   ],
-   "expectedGenus": [
-    0
-   ],
-   "clean": false,
-   "residueClass": "low-pitch pocket",
-   "error": "cell 276: side 107-109 (450, 150, 265.3955078125) to (499.9970703125, 100, 260.263671875) is neither on a ShellEdge, a lattice line nor a split line"
   },
   {
    "fixture": "BridgeOverBlockAt45",
@@ -2158,15 +1999,11 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 72,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
-    "newConventions": [
-     "RoofInterior on Underside faces",
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2195,11 +2032,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 120,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [
      1
@@ -2230,11 +2065,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 1,
-    "partialCells": 89,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2264,11 +2097,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 89,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2297,11 +2127,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 52,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2330,11 +2157,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 100,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2361,11 +2186,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 56,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2394,11 +2217,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 68,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2428,11 +2249,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 82,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2461,11 +2279,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 70,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2495,11 +2311,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 70,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2529,11 +2343,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 108,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2562,11 +2373,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 90,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2595,15 +2403,11 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 140,
     "newEdgeKinds": [
      "SoffitEdge",
      "SoffitJunction"
     ],
-    "newConventions": [
-     "RoofInterior on Underside faces",
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2632,11 +2436,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 112,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2664,11 +2465,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 76,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2696,11 +2494,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 110,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2729,11 +2525,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 164,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2763,11 +2557,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 178,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2796,11 +2587,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 160,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2829,11 +2617,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 148,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -2862,11 +2647,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 124,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2896,11 +2679,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 177,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2930,11 +2711,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 175,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2964,11 +2743,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 158,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -2998,11 +2775,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 175,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3032,11 +2807,8 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 70,
     "newEdgeKinds": [],
-    "newConventions": [
-     "Roof lines cut exactly (C++: staircase)"
-    ],
+    "newConventions": [],
     "droppedRings": [],
     "swallowed": [],
     "stranded": []
@@ -3062,11 +2834,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 112,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [
      4
@@ -3095,11 +2865,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 80,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3126,11 +2894,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 80,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3159,11 +2925,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 176,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3190,11 +2954,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 60,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3221,11 +2983,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 72,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3252,11 +3012,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 60,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3283,11 +3041,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 60,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3314,11 +3070,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 64,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3345,11 +3099,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 64,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3376,11 +3128,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 64,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3407,11 +3157,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 64,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3438,11 +3186,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 24,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3469,11 +3215,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 64,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
@@ -3500,11 +3244,9 @@
     "unclassifiedEdges": 0,
     "cheeks": 0,
     "tucks": 0,
-    "partialCells": 60,
     "newEdgeKinds": [],
     "newConventions": [
-     "InternalCorner between Rings, named by geometry (C++: RingJunction)",
-     "Roof lines cut exactly (C++: staircase)"
+     "InternalCorner between Rings, named by geometry (C++: RingJunction)"
     ],
     "droppedRings": [],
     "swallowed": [],
