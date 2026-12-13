@@ -36,6 +36,10 @@ The golden set holds four of these (BSA.D450, BSA.D462). `BridgeOverBlockAt45` (
 `goldenBuilt` refuses them and each stays one red test of `golden.test.ts` ("is written, and refused by nothing"), enrolled by no pin. `pnpm golden` writes every other golden, leaves these four's
 committed files and manifest entries as they stand, and exits non-zero naming each (`REFUSED_GOLDEN_CLASSES`). They turn green when their troughs take a cricket.
 
+Two of the four carry two more reds in `golden.test.ts`, because BSA.D450 keeps a refused golden's committed manifest entry as it was committed, and `GapAligned1` (class 3) and
+`BridgeOverBlockAt45` (class 10) were committed as residues, `clean: false`, with their pinned violations, where the golden set now holds them as clean goldens that assert the correct result:
+"carries its residue class exactly when it is a residue" and "its manifest outcome is its pin". Both are expected, and turn green when the entry is re-exported, which the writer does once the golden is no longer refused.
+
 The same three are red in `covered-predictions.test.ts` under prediction 57, for the same troughs. `GapAligned1` is also red in
 `covered-locality.test.ts` under decision 64 (BSA.D458): four of its Roof faces span its two Rings, which stand 0.001 cm apart and
 fuse in the union. That is the fixture's near-touching-islands defect (class 9's root), not a tolerance the test should widen.

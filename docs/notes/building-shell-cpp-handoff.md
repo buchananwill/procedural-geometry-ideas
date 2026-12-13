@@ -382,14 +382,15 @@ Both are carried as open items.
 4. every raw part, storey by storey, then the first union (`unionRawParts`: union, cleaning, imprint, tuck cut, re-tag, tuck
    labels, counts, stranded check);
 5. if crickets are on: the junctions are read off that union's shell, each storey takes the crickets it owns, and the
-   **second union adds the crickets' parts alone** to the first's (§4). A build with no junction, or with crickets off, is its
+   **second union adds the crickets' parts** to the storeys' own, built afresh on a tag table of its own (§4), so the first
+   union's tag table never holds a cricket's plane (BSA.D463, S-F3: it did, in a build that refused every cricket). A build with no junction, or with crickets off, is its
    first union. A throw in the first union is the build's throw;
 6. **the backstop guard** (BSA.D461, F3; `heldCrickets` in [cricket-guard.ts](../../apps/building-shell/src/cricket-guard.ts)):
    the second union's shell is read, and each cricket whose plan rectangle holds a defect of it is refused: an inverse ridge
    (§4.2, the build's own stubs exempt) between the owner's plate and the cricket's ridge height, or an upright face (normal z
-   under `CRICKET_UPRIGHT`, area over 1e-4 cm²) of a part the crickets built, in view. The second union is then built again
-   **from fresh parts** (every storey's parts, then the surviving crickets', with a new tag table, so no stale face id
-   survives) and read again, until no cricket holds one; a build that refuses every cricket is its first union. A refused
+   under `CRICKET_UPRIGHT`, area over 1e-4 cm²) of a part the crickets built (told by `CRICKET_LABEL` in the part's name, BSA.D463,
+   T-F5), in view. The second union is then built again **from fresh parts** (every storey's parts, then the surviving
+   crickets', with a new tag table, so no stale face id survives) and read again, until no cricket holds one; a build that refuses every cricket is its first union. A refused
    cricket leaves its trough in the shell, where the standard invariant names it (§4.10). The corpus measures no refusal in
    1,842 builds, so a port that omits the guard builds every golden the same.
 
@@ -547,7 +548,7 @@ from the trough into one side (`back` or `front`):
 4. **The ends** (decision 33): against a back face, `CRICKET_EMBED_CM` (0.5 cm) behind the line; into a roof, where that
    side's walk first stands `SHELL_TOLERANCE_CM` over the ridge (`walkReach` at plate + ridge + tolerance). A back end in a
    roof never leaves the owner's roof island: the lesser of the walk's reach and the island's edge behind the line
-   (`islandBehind`).
+   (`behindAt`, over the island's edges along the line, `behindEdgesOf`).
 5. **Worked example**, draft 12 (`ColumnBesideGable35`: `ring([0,4000,500,5000], 0, 1, 18)`,
    `ring([500,4000,1000,5000], 0, 1, 35, {W: gable})`, `ring([0,4000,500,5000], 1, 1, 22.5)`): trough x = 500, y 4357.04 to
    4642.96, z 500. The apex (500, 4500, 600.104) is inside the band, so the ridge stands at y = 4500. Back target 599.754
@@ -562,7 +563,9 @@ from the trough into one side (`back` or `front`):
    set of lines across the band: both band ends (`COORD_EPS` inside), the ridge's line, the along-coordinate of every shell
    vertex inside the band, nine lines at tenths, **and every line where an edge of a shell face crosses the end** (BSA.D461,
    F1: the difference is piecewise linear and breaks there, and a valley's crossing is the one a vertex or a tenth can miss;
-   `crossingLines`, one set of crossings per distinct end depth). At the front end, and at the back end where the back is a
+   `crossingLines`, one set of crossings per distinct end depth), **and, at the back end, a line `COORD_EPS` either side of every
+   place the island's edge behind steps** (BSA.D463, T-F14: the end line is one line within a stretch of constant depth, and a
+   stretch narrower than the lines above fell between them, its section standing out of the roof unread; `behindMarks`). At the front end, and at the back end where the back is a
    roof (at the back end as the island trims it), **an end whose surface stands less than `END_CLEARANCE_CM` over the
    section on any line refuses the cricket** (F21: decision 19's clearance, 0.01 cm less 1e-6 of round-off; it was "any
    line the section stands over the surface"). Where the back is a face, **the section standing over the top of the face

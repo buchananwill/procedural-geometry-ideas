@@ -566,6 +566,11 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
         finds a face (F4). A face-backed cricket read its back target at `CricketRidge.at` alone, so faces behind one
         trough of unequal tops along the band left the back strip over the lower. A line with no face behind the
         trough reads no face's top and refuses nothing.
+    - AMENDED 2026-12-13 (BSA.D463), T-F14, confirmed on a hand shell (the island's edge 23 cm back over a 30 cm notch of a 600
+      cm band, between its lines at 580 and 640: the section stood 1.9 cm over the roof there and the cricket was built):
+      **at the back end the check also reads a line `COORD_EPS` either side of every place the island's edge behind
+      steps** (`behindMarks`). The end line is one line within a stretch of constant depth, so a stretch narrower than the
+      lines above is read at its own ends however short it is, and the crossings of an end are read at each such depth.
     - **The closed form holds where the section's highest point is the last to be buried,** which is where the roof
       in front rises to a ridge parallel to the trough, the target BSA.D432 names. It fails where the walk's peak is a
       hip crossing the band. Then the roof beside the ridge's line stands lower and the end face shows, and
@@ -723,6 +728,11 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
       read from is the shell the build is made of:** faces and Edges with the faces' loops reduced to the Edges'
       endpoints (`facesAndEdgesOf`), whichever entry the build takes. `buildShellFromUnion` is given the cricket-free
       shell explicitly, and refuses a union that holds crickets without it (F8, F9).
+    - AMENDED 2026-12-13 (BSA.D463), S-F3, confirmed by a build that refused every cricket (24 faces and 20 plane clusters
+      in the tag table of the first union, 31 and 26 after): **the second union is built from fresh raw parts on a tag
+      table of its own**, the storeys' parts again and then the crickets', on every pass, so the first union's tag table
+      never holds a cricket's plane, and the identity keys of the union a build that refuses every cricket returns
+      are its first union's alone.
 
 **Tests**, each a fixture in `apps/building-shell/src/fixture.ts`:
 

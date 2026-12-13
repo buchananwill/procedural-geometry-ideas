@@ -14,16 +14,16 @@ export function onBoundary(p: Pt, poly: readonly Pt[]): boolean {
   return false;
 }
 
-/** Whether the segment `a` to `b` meets the closed box `box` grown by `WALK_EPS`. */
-export function segmentMeetsBox(a: Pt, b: Pt, box: BBox): boolean {
+/** Whether the segment `a` to `b` meets the closed box `box` grown by `margin`, `WALK_EPS` unless given. */
+export function segmentMeetsBox(a: Pt, b: Pt, box: BBox, margin = WALK_EPS): boolean {
   let near = 0, far = 1;
   for (const [from, to, lo, hi] of [[a.x, b.x, box.x0, box.x1], [a.y, b.y, box.y0, box.y1]]) {
     const step = to - from;
     if (step === 0) {
-      if (from < lo - WALK_EPS || from > hi + WALK_EPS) return false;
+      if (from < lo - margin || from > hi + margin) return false;
       continue;
     }
-    const [u, v] = [(lo - WALK_EPS - from) / step, (hi + WALK_EPS - from) / step].sort((p, q) => p - q);
+    const [u, v] = [(lo - margin - from) / step, (hi + margin - from) / step].sort((p, q) => p - q);
     near = Math.max(near, u);
     far = Math.min(far, v);
   }

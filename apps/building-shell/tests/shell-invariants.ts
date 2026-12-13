@@ -8,7 +8,7 @@ import type {ShellMesh} from '../src/mesh.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import type {Vec3} from '../src/tags.ts';
 import {CLEAN_TOLERANCE_CM} from '../src/clean.ts';
-import {inverseRidges} from '../src/trough.ts';
+import {TroughShell, inverseRidges} from '../src/trough.ts';
 import {UnionFind, makeUnionFind, nextHalf, triOf} from '../src/halfedge.ts';
 import {Segment, add3, cmpPoint, dist3, dot3, lineDistance, nearestOnSegments, nearestOnTriangle, scale3, segmentDistance, sub3} from '../src/vec3.ts';
 import {fanOrderViolations} from './fan-order.ts';
@@ -306,7 +306,7 @@ export function roofUndersideLines(b: Pick<ShellBuild, 'shell'>): string[] {
  * faces' kinds by storey, so a pin on such a shell carries where it is. No horizontal edge may sit at the minimum meeting of two falling
  * surfaces, whatever made it, a roof, a wedge or a cricket; the one exemption is a cricket's own stub (`cricketStubs`).
  */
-export const inverseRidgeViolations = (b: Pick<ShellBuild, 'shell' | 'union'>): string[] =>
+export const inverseRidgeViolations = (b: Pick<ShellBuild, 'union'> & {shell: TroughShell}): string[] =>
   inverseRidges(b.shell, cricketStubs(b.union.plans)).map(r => `inverse ridge ${segmentText(r.a, r.b)}, ${r.length.toFixed(3)} cm, between ${r.sides.map(s => `${s.kind} ${s.storey}`).join(' and ')}`);
 
 /**

@@ -7,10 +7,10 @@ import {swallowedIslands} from './cover.ts';
 import {ShellFixture, internalRings} from './fixture.ts';
 import {pointSinks} from './point-sinks.ts';
 import {SourceSpan, faceSources, makeSourceSpans} from './provenance.ts';
-import type {Wasm} from './manifold.ts';
-import {StoreyPlan, cricketsOf} from './storey.ts';
+import {Wasm, getManifold} from './manifold.ts';
+import {StoreyPlan, cricketsOf, planStoreys} from './storey.ts';
 import type {Vec3} from './tags.ts';
-import {ShellUnion, unionShellStaged, unionStaged} from './union.ts';
+import {ShellUnion, unionStaged} from './union.ts';
 import {ShellVertex, vertexRecords} from './vertices.ts';
 
 export {DEFAULT_BUILD_OPTIONS} from './build-options.ts';
@@ -166,16 +166,18 @@ export function buildShellFromUnion(fixture: ShellFixture, u: ShellUnion, cricke
   return {shell, union: u, faces: asm, edges: ea, spans, cricketFree: cricketFree ?? shell};
 }
 
+/** `unionStaged`'s reader of a build's first union (`read`): its shell, which holds no cricket, so it takes no cricket-free shell. */
+export const readFirstUnion = (fixture: ShellFixture) => (first: ShellUnion): BuildingShell => buildShellFromUnion(fixture, first, undefined).shell;
+
 /** Every step of the four-step model on already-planned storeys of `fixture`, with its intermediate records: the unions are `unionStaged`'s, so a union that holds crickets is given its cricket-free shell. */
 export function buildShellFromPlans(wasm: Wasm, fixture: ShellFixture, plans: StoreyPlan[], options: BuildOptions = DEFAULT_BUILD_OPTIONS): ShellBuild {
-  const staged = unionStaged(wasm, fixture.name, plans, first => buildShellFromUnion(fixture, first, undefined).shell, options);
+  const staged = unionStaged(wasm, fixture.name, plans, readFirstUnion(fixture), options);
   return buildShellFromUnion(fixture, staged.union, staged.cricketFree);
 }
 
 /** Every step of the four-step model on one fixture, with its intermediate records. */
 export async function buildShellDetailed(fixture: ShellFixture, options: BuildOptions = DEFAULT_BUILD_OPTIONS): Promise<ShellBuild> {
-  const staged = await unionShellStaged(fixture, first => buildShellFromUnion(fixture, first, undefined).shell, options);
-  return buildShellFromUnion(fixture, staged.union, staged.cricketFree);
+  return buildShellFromPlans(await getManifold(), fixture, planStoreys(fixture), options);
 }
 
 /** Spec decision 33: the pipeline's one entry point. */

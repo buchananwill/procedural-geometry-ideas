@@ -129,7 +129,7 @@ describe('where a defect case is loaded from (WP-V3)', () => {
 
   it('builds a golden that is a listed fixture from that fixture, and a golden two pinned cases claim from neither', () => {
     const roster = SHELL_FIXTURES[0];
-    const asRoster: GoldenFixture = {clean: false, fixture: roster, expectedGenus: [0], residueClass: 'algorithm-B Cheek', pin: [], located: false};
+    const asRoster: GoldenFixture = {clean: false, fixture: roster, expectedGenus: [0], residueClass: 'algorithm-B Cheek', pin: []};
     expect(inMemorySources([asRoster], [], LISTED).get(roster.name)).toEqual({kind: 'fixture', fixture: roster});
     expect(inMemoryFixture(roster.name, {kind: 'fixture', fixture: roster})).toEqual(roster);
     const s7 = PINNED_CASES.find(p => p.key === 's1h250/SplitCourt1');

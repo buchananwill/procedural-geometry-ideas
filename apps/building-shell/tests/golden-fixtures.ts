@@ -36,7 +36,7 @@ import {
   GAP_DEFECTS, NUDGE_DEFECTS, SPLIT_COURTYARD_DEFECTS, SeededKey,
   seededKey,
 } from './residue-pins.ts';
-import {componentGenera, invariantViolations, roofUndersideLines} from './shell-invariants.ts';
+import {componentGenera, invariantViolations} from './shell-invariants.ts';
 import {NamedFixture, shellFixture} from './test-builds.ts';
 import {ASYMMETRIC_L, rotatedSparse, scrambled} from './wire-round-trip-cases.ts';
 
@@ -57,11 +57,10 @@ export interface GoldenBase { fixture: ShellFixture; expectedGenus: GenusPerComp
 export interface CleanGolden extends GoldenBase { clean: true }
 
 /**
- * A residue (journal decisions 158, 3, 160, B2, and 161, Info): its class by its stable name, its robustness pin,
- * verbatim, its violations or `throwsOutcome` of its error, as the robustness sweeps measure it, and `located` where
- * that measure names its Roof-Underside edges (`roofUndersideLines`, decision 156, F8).
+ * A residue (journal decisions 158, 3, 160, B2, and 161, Info): its class by its stable name, and its robustness pin,
+ * verbatim, its violations or `throwsOutcome` of its error, as the robustness sweeps measure it.
  */
-export interface ResidueGolden extends GoldenBase { clean: false; residueClass: ResidueClass; pin: PinOutcome; located: boolean }
+export interface ResidueGolden extends GoldenBase { clean: false; residueClass: ResidueClass; pin: PinOutcome }
 
 /** One golden fixture: clean, or a residue with its class and pin (journal decision 160, B2). */
 export type GoldenFixture = CleanGolden | ResidueGolden;
@@ -69,14 +68,14 @@ export type GoldenFixture = CleanGolden | ResidueGolden;
 const cleanGolden = (fixture: ShellFixture, expectedGenus: GenusPerComponent): CleanGolden => ({clean: true, fixture, expectedGenus});
 
 /** A residue from its pin: the pin's outcome, and its class, its cause's or its own (`pinClass`, decision 163, N3). */
-const residueOfPin = (fixture: ShellFixture, expectedGenus: GenusPerComponent, pin: ResiduePin, located = false): ResidueGolden =>
-  ({clean: false, fixture, expectedGenus, residueClass: pinClass(pin), pin: pin.outcome, located});
+const residueOfPin = (fixture: ShellFixture, expectedGenus: GenusPerComponent, pin: ResiduePin): ResidueGolden =>
+  ({clean: false, fixture, expectedGenus, residueClass: pinClass(pin), pin: pin.outcome});
 
 /** A residue from its pin table: the pin must be there, since a residue golden with no pin ties to nothing. */
-function residueGolden<K extends string>(fixture: ShellFixture, expectedGenus: GenusPerComponent, table: PinRecord<K, ResiduePin>, key: K, located = false): ResidueGolden {
+function residueGolden<K extends string>(fixture: ShellFixture, expectedGenus: GenusPerComponent, table: PinRecord<K, ResiduePin>, key: K): ResidueGolden {
   const pin = table[key];
   if (!pin) throw new Error(`no pin ${key}`);
-  return residueOfPin(fixture, expectedGenus, pin, located);
+  return residueOfPin(fixture, expectedGenus, pin);
 }
 
 /**
@@ -277,11 +276,7 @@ export const HOLED_ROOF_PROMOTIONS: readonly CleanGolden[] = [
     if (!f) throw new Error('no case s7h250/Court14');
     return cleanGolden(named(f, seededName('Court14', 7, 250)), [1]);
   })(),
-  (() => {
-    const c = rosterPitchCases([fixtureByName('Courtyard')]).find(x => x.name === 'Courtyard@22.5/45s');
-    if (!c) throw new Error('no roster pitch case Courtyard@22.5/45s');
-    return cleanGolden(named(c.fixture, 'CourtyardAt22.5-45s'), rosterGenus('Courtyard'));
-  })(),
+  rosterPitchClean('Courtyard@22.5/45s', 'CourtyardAt22.5-45s'),
 ];
 
 /**
@@ -340,14 +335,12 @@ export const GOLDEN_FIXTURES: readonly GoldenFixture[] = [
   // Holed roof decision 48: promoted, its cut-piece overshoot cured with the cut.
   cleanGolden(OFF_CENTRE_COURTYARD, [1]),
   ...F2_COURTYARDS.map(f => cleanGolden(named(f, f.name.replace(/^s(\d)h(\d+)\/(.*)$/, (_, s: string, h: string, n: string) => seededName(n, s, h))), [1])),
-  // GapAligned1 asserts the correct result, two components, with no pin (BSA.D266): it is red while its cricket is refused (`ISSUE-building-shell-cricket-residuals.md`, class 3).
   cleanGolden(gapFixture('Aligned', 1), [0, 0]),
   residueGolden(GAP_OFFSET_1, [0, 0], GAP_DEFECTS, GAP_OFFSET_1.name),
   ...RULE_ORACLES,
   ...HOLED_ROOF_PROMOTIONS,
   ...CELL_REMOVAL_PROMOTIONS,
   ...RESIDUE_CLASSES,
-  // BridgeOverBlockAt45 asserts the correct result with no pin (BSA.D266, BSA.D462): it is red while its roof meets the floor above (`ISSUE-building-shell-cricket-residuals.md`, class 10).
   rosterPitchClean('BridgeOverBlock@45', 'BridgeOverBlockAt45'),
   ...RING_DROP_ORACLES,
   ...TUCK_ORACLES,
@@ -375,7 +368,7 @@ export interface GoldenBuilt { files: Map<string, string>; entry: GoldenEntry }
  */
 export async function goldenBuilt(g: GoldenFixture): Promise<GoldenBuilt> {
   const files = new Map<string, string>();
-  const f = g.fixture, fixture = f.name, expectedGenus = [...g.expectedGenus], located = !g.clean && g.located;
+  const f = g.fixture, fixture = f.name, expectedGenus = [...g.expectedGenus];
   const document = goldenInput(g), replay = cppReplayabilityOf(document), input = `${fixture}.input.json`;
   // Decision 161, finding 1: a replayable fixture ships its input whether it builds or throws.
   if (replay.cppReplayable) files.set(input, goldenText(document));
@@ -393,8 +386,7 @@ export async function goldenBuilt(g: GoldenFixture): Promise<GoldenBuilt> {
   // Decision 161, finding 3: a shell read from a document names the document's own Rings and sides, and so does its
   // report's warning of dropped Rings (journal decisions 261 and 262), in the shell file and the manifest alike.
   const out = g.file ? withFileModelIndices(b.shell, g.file.read) : b.shell;
-  // Measured as its pin is (decision 158, 3): a located residue names its Roof-Underside edges too.
-  const report = out.report, violations = [...invariantViolations(b, {genus: expectedGenus, cheeks: 0}), ...(located ? roofUndersideLines(b) : [])];
+  const report = out.report, violations = invariantViolations(b, {genus: expectedGenus, cheeks: 0});
   files.set(shell, goldenText(out));
   files.set(union, goldenText(unionStages(fixture, b.union)));
   if (replay.cppReplayable) {
@@ -459,16 +451,30 @@ function committedEntries(manifestText: string): Record<string, unknown>[] {
   return CommittedManifestSchema.parse(manifest).fixtures;
 }
 
+/** The committed manifest, read once: its entries, or the error that makes it unreadable, which each refused golden then names. */
+type CommittedManifest = {entries: Record<string, unknown>[]} | {error: unknown};
+
+/** `manifestText` read as a committed manifest; a set with no manifest holds no entry. */
+function readCommittedManifest(manifestText: string | undefined): CommittedManifest {
+  if (manifestText === undefined) return {entries: []};
+  try {
+    return {entries: committedEntries(manifestText)};
+  } catch (error) {
+    return {error};
+  }
+}
+
 /** Whether `x` is a manifest entry, the value itself kept: a parse would write its keys in the schema's order, and a kept entry stands as committed. */
 const isGoldenEntry = (x: unknown): x is GoldenEntry => GoldenEntrySchema.safeParse(x).success;
 
 /**
  * A refused golden as the committed set holds it (BSA.D450): its committed files, and its committed manifest entry with one addition, `report.pointSinks: []`
  * where an earlier export wrote none, since the manifest's schema requires the field (BSA.D444) and every golden measures no sink. Undefined where the
- * committed set holds no entry of the fixture, which has nothing to keep.
+ * committed set holds no entry of the fixture, which has nothing to keep; throws where the committed manifest is unreadable or holds a malformed entry.
  */
-function keptGolden(fixture: string, committed: (name: string) => string | undefined, manifestText: string | undefined): GoldenBuilt | undefined {
-  const entry = manifestText === undefined ? undefined : committedEntries(manifestText).find(e => e.fixture === fixture);
+function keptGolden(fixture: string, committed: (name: string) => string | undefined, manifest: CommittedManifest): GoldenBuilt | undefined {
+  if ('error' in manifest) throw manifest.error;
+  const entry = manifest.entries.find(e => e.fixture === fixture);
   if (!entry) return undefined;
   const report = CommittedReportSchema.safeParse(entry.report);
   const kept = report.success && !('pointSinks' in report.data) ? {...entry, report: {...report.data, pointSinks: []}} : entry;
@@ -482,25 +488,33 @@ function keptGolden(fixture: string, committed: (name: string) => string | undef
 }
 
 /**
+ * One golden the writer refuses (BSA.D461, F24): its refusal, and the committed golden it keeps (`keptGolden`), none where the committed set holds none.
+ * A committed golden that cannot be kept is a refusal still, which names both errors.
+ */
+function refused(fixture: string, error: unknown, committed: (name: string) => string | undefined, manifest: CommittedManifest): {refusal: GoldenRefusal; kept: GoldenBuilt[]} {
+  const refusal: GoldenRefusal = {fixture, error: errorMessage(error)};
+  try {
+    const kept = keptGolden(fixture, committed, manifest);
+    return {refusal, kept: kept ? [kept] : []};
+  } catch (keptError) {
+    return {refusal: {...refusal, error: `${refusal.error}; its committed golden could not be kept: ${errorMessage(keptError)}`}, kept: []};
+  }
+}
+
+/**
  * Every golden file by name, with its text, and each golden refused: a refused golden keeps its committed files and manifest entry (`keptGolden`) so
- * the set loses nothing it already holds, and every other golden is written as built. A refused golden whose committed entry cannot be kept (BSA.D461, F24)
- * is a refusal still, which names both errors, and the export goes on. `committed` reads one committed file's text, or undefined.
+ * the set loses nothing it already holds, and every other golden is written as built. `committed` reads one committed file's text, or undefined.
  */
 export async function goldenExport(committed: (name: string) => string | undefined, fixtures: readonly GoldenFixture[] = GOLDEN_FIXTURES): Promise<GoldenExport> {
-  const manifestText = committed(MANIFEST_FILE);
+  const manifest = readCommittedManifest(committed(MANIFEST_FILE));
   const built: GoldenBuilt[] = [], refusals: GoldenRefusal[] = [];
   for (const g of fixtures) {
     try {
       built.push(await goldenBuilt(g));
     } catch (e) {
-      const refusal: GoldenRefusal = {fixture: g.fixture.name, error: errorMessage(e)};
+      const {refusal, kept} = refused(g.fixture.name, e, committed, manifest);
       refusals.push(refusal);
-      try {
-        const kept = keptGolden(g.fixture.name, committed, manifestText);
-        if (kept) built.push(kept);
-      } catch (keptError) {
-        refusal.error += `; its committed golden could not be kept: ${errorMessage(keptError)}`;
-      }
+      built.push(...kept);
     }
   }
   return {files: goldenFilesOf(built), refusals};

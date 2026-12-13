@@ -12,7 +12,7 @@ import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {withCrickets} from './cricket.ts';
 import {heldCrickets} from './cricket-guard.ts';
 import {withDrops} from './cover.ts';
-import {ShellFixture, storeysOf} from './fixture.ts';
+import type {ShellFixture} from './fixture.ts';
 import {Wasm, getManifold, soupManifold, withSections} from './manifold.ts';
 import {facesAndEdgesOf} from './edges.ts';
 import {errorMessage} from './errors.ts';
@@ -20,7 +20,7 @@ import {ShellMesh, triArea} from './mesh.ts';
 import {ImprintStats, imprintRegions} from './imprint.ts';
 import {RegionModel, makeRegionModel} from './regions.ts';
 import type {StrandedPiece} from './shell.ts';
-import {PartContext, RawPart, StoreyPlan, buildCrickets, buildStoreyParts, makePartContext, planStorey} from './storey.ts';
+import {PartContext, RawPart, StoreyPlan, buildCrickets, buildStoreyParts, cricketsOf, makePartContext, planStoreys} from './storey.ts';
 import {FaceTag, Plane3, ShellTags, Vec3, identityKey, makeShellTags, planeLabel, tagLabel} from './tags.ts';
 import type {TroughShell} from './trough.ts';
 import {TuckModel, TuckStats, cutTucks, findTucks, labelTucks} from './tuck.ts';
@@ -298,51 +298,57 @@ export function readTroughShell(u: ShellUnion): TroughShell {
   return {faces: asm.faces, edges: ea.edges};
 }
 
-/** A part context holding the raw parts of every storey of `decided`, and no cricket's. */
+/** A part context, and a tag table of its own, holding the raw parts of every storey of `decided`, and no cricket's. */
 function storeyContext(wasm: Wasm, decided: readonly StoreyPlan[]): PartContext {
   const ctx = makePartContext(wasm, makeShellTags());
   for (const plan of decided) buildStoreyParts(ctx, plan);
   return ctx;
 }
 
-/** Decision 36's second union: the raw parts in `ctx`, which hold the storeys' own alone, with every cricket of `plans` added, then unioned. */
-function unionCrickets(wasm: Wasm, label: string, plans: StoreyPlan[], ctx: PartContext): ShellUnion {
+/** The storeys as the pipeline decides them before any cricket (decisions 12 and 36): which islands build no roof, then each storey's cuts and wedge ends. */
+export const decidedPlans = (wasm: Wasm, plans: StoreyPlan[]): StoreyPlan[] => withCutsAndEnds(wasm, withDrops(wasm, plans));
+
+/** Decision 36's second union: the raw parts of every storey of `decided` and every cricket of `plans`, on a part context of their own, unioned. */
+function unionCrickets(wasm: Wasm, label: string, decided: readonly StoreyPlan[], plans: StoreyPlan[]): ShellUnion {
+  const ctx = storeyContext(wasm, decided);
   for (const plan of plans) buildCrickets(ctx, plan);
   return unionRawParts(wasm, label, plans, ctx.parts, ctx.tags);
 }
 
 /**
+ * The backstop guard (decision 32, BSA.D461): the second union of the crickets `cricketFree`'s junctions give, unioned again, with each pass's held
+ * crickets (`heldCrickets`) turned away, until none is held. Every pass refuses at least one more of a finite set of junctions, so the loop ends.
+ * Undefined where no cricket is left: the build is then its first union.
+ */
+function guardedUnion(wasm: Wasm, label: string, decided: readonly StoreyPlan[], cricketFree: TroughShell): ShellUnion | undefined {
+  const refused = new Set<string>();
+  for (;;) {
+    const plans = withCrickets(cricketFree, decided, refused);
+    if (!cricketsOf(plans).length) return undefined;
+    const union = unionCrickets(wasm, label, decided, plans);
+    const held = union.status === 'NoError' ? heldCrickets(readTroughShell(union), union.parts, plans) : [];
+    if (!held.length) return union;
+    for (const key of held) refused.add(key);
+  }
+}
+
+/**
  * Unions already-planned storeys in the order of covered-storey roofs decision 36: decides which islands build no roof, from
- * the bottom storey up (decision 12), then each storey's cuts and wedge ends, from the top storey down, builds every raw
+ * the bottom storey up (decision 12), then each storey's cuts and wedge ends, from the top storey down (`decidedPlans`), builds every raw
  * part, storey by storey as the plans come, and takes the first union, `unionRawParts`, which ends with the stranded check. The
  * junctions are the inverse ridges of that union's shell, as `read` makes it; each storey takes the crickets it owns, and the second
- * union adds their parts alone to the first's. A build with no cricket is its first union, and so is a build whose `options`
- * turn crickets off (decision 35): it reads no junction.
- *
- * The backstop guard (decision 32, BSA.D461): the second union's own shell is read, and a cricket whose footprint holds an inverse ridge or an
- * upright face of a cricket's part (`heldCrickets`) is turned away; the second union is built again, from fresh parts, without it, until no cricket
- * holds one. A build that turns every cricket away is its first union.
+ * union (`guardedUnion`) adds their parts to the storeys' own, built afresh, so the first union's tag table holds no cricket's plane. A build with no
+ * cricket is its first union, and so is a build whose `options` turn crickets off (decision 35): it reads no junction.
  */
 export function unionStaged<TShell extends TroughShell>(wasm: Wasm, label: string, plans: StoreyPlan[], read: (first: ShellUnion) => TShell,
   options: BuildOptions = DEFAULT_BUILD_OPTIONS): StagedUnion<TShell> {
-  const tags = makeShellTags();
-  const ctx: PartContext = makePartContext(wasm, tags);
-  const decided = withCutsAndEnds(wasm, withDrops(wasm, plans));
-  for (const plan of decided) buildStoreyParts(ctx, plan);
-  const first = unionRawParts(wasm, label, decided, [...ctx.parts], tags);
+  const decided = decidedPlans(wasm, plans);
+  const {parts, tags} = storeyContext(wasm, decided);
+  const first = unionRawParts(wasm, label, decided, parts, tags);
   if (first.status !== 'NoError' || !options.crickets) return {union: first};
-  const shell = read(first);
-  const refused = new Set<string>();
-  let [final, own] = [withCrickets(shell, decided, refused), ctx];
-  while (!final.every((plan, k) => plan === decided[k])) {
-    const firstCricketPart = own.parts.length;
-    const union = unionCrickets(wasm, label, final, own);
-    const held = union.status === 'NoError' ? heldCrickets(readTroughShell(union), final, firstCricketPart) : [];
-    if (!held.length) return {union, cricketFree: shell};
-    held.forEach(key => refused.add(key));
-    [final, own] = [withCrickets(shell, decided, refused), storeyContext(wasm, decided)];
-  }
-  return {union: first};
+  const cricketFree = read(first);
+  const union = guardedUnion(wasm, label, decided, cricketFree);
+  return union ? {union, cricketFree} : {union: first};
 }
 
 /** Unions already-planned storeys (`unionStaged`): the final union alone. */
@@ -352,7 +358,7 @@ export const unionPlans = (wasm: Wasm, label: string, plans: StoreyPlan[]): Shel
 export async function unionShellStaged<TShell extends TroughShell>(fixture: ShellFixture, read: (first: ShellUnion) => TShell,
   options: BuildOptions = DEFAULT_BUILD_OPTIONS): Promise<StagedUnion<TShell>> {
   const wasm = await getManifold();
-  return unionStaged(wasm, fixture.name, storeysOf(fixture).map(n => planStorey(fixture, n)), read, options);
+  return unionStaged(wasm, fixture.name, planStoreys(fixture), read, options);
 }
 
 /** Spec decisions 2, 12 to 17: every storey of the fixture planned, stacked and unioned: the final union alone. */

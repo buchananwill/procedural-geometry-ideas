@@ -12,8 +12,8 @@ import {InwardNormal, LineId, degOfTan, tanDeg} from './ring-forms.ts';
 import type {Piece} from './roof/algoB.ts';
 import {Comp, Pt, Wall, compLoops, wallLabel} from './roof/model.ts';
 import {WALL_LINE_EPS} from './roof/wall-line.ts';
-import {StoreyPlan, cricketsOfPlan} from './storey.ts';
-import {COORD_EPS, SurfaceWalk, WalkSide, WalkTarget, crossingsOf, surfaceHeightAt, walkReach, walkSurface} from './surface-walk.ts';
+import {RawPart, StoreyPlan, cricketsOfPlan} from './storey.ts';
+import {COORD_EPS, SurfaceWalk, WalkSide, WalkTarget, crossingsOf, sideSign, surfaceHeightAt, walkReach, walkSurface} from './surface-walk.ts';
 import type {Vec3} from './tags.ts';
 import {InverseRidge, Stub, TroughShell, inverseRidges} from './trough.ts';
 import {highestOf} from './vec3.ts';
@@ -81,6 +81,9 @@ export interface CricketPiece { junction: Junction; ridge: CricketRidge; deg: Pe
 
 /** The name every cricket's piece carries, so a raw part of a cricket is told by its name (decision 34). */
 export const CRICKET_LABEL = 'cricket';
+
+/** Whether `part` is a raw part of a cricket. */
+export const isCricketPart = (part: RawPart): boolean => part.name.includes(CRICKET_LABEL);
 
 /** A line's coordinate fixed across it, moved `d` along its facing. */
 const movedLine = (line: LineId, d: number): LineId => ({...line, at: line.at + facingOfLine(line) * d});
@@ -225,7 +228,7 @@ function rakeTans(j: Junction, at: number, z: number): PerTip {
 const sectionAt = (j: Junction, plate: number, tans: PerTip, s: number): number =>
   plate + j.z - CRICKET_SINK_CM + Math.min(tans.lo * (s - j.lo), tans.hi * (j.hi - s));
 
-/** The lines along a junction the end check reads: its two band ends, the ridge, every shell vertex inside the band, and the nine lines at tenths of it (decision 33); `crossingLines` adds the rest. */
+/** The lines along a junction the end check reads: its two band ends, the ridge, every shell vertex inside the band, and the nine lines at tenths of it (decision 33); `sectionStandsOut` adds the lines `crossingLines` and `behindMarks` find. */
 function checkLines(shell: TroughShell, j: Junction, at: number): number[] {
   const {along} = axesOfLine(j.line.axis);
   const vertices = shell.faces.flatMap(f => f.loops.flatMap(loop => loop.map(p => p[along]))).filter(s => s > j.lo + COORD_EPS && s < j.hi - COORD_EPS);
@@ -240,7 +243,7 @@ function checkLines(shell: TroughShell, j: Junction, at: number): number[] {
  */
 function crossingLines(shell: TroughShell, j: Junction, side: WalkSide, depth: number): number[] {
   const {along, across} = axesOfLine(j.line.axis);
-  const end = j.line.at + facingOfLine(j.line) * (side === 'front' ? 1 : -1) * depth;
+  const end = j.line.at + sideSign(j.line, side) * depth;
   return shell.faces.flatMap(f => crossingsOf(f, across, along, end)).filter(s => s > j.lo + COORD_EPS && s < j.hi - COORD_EPS);
 }
 
@@ -248,27 +251,37 @@ function crossingLines(shell: TroughShell, j: Junction, side: WalkSide, depth: n
 const END_CLEARANCE_CM = SHELL_TOLERANCE_CM - 1e-6;
 
 /**
- * Decision 33's end check: whether the cricket's section stands out of its surroundings, on any line of `checkLines` and wherever a face edge crosses an end
- * (`crossingLines`):
+ * The lines along a junction either side of every place the island's edge behind steps, where the back end's depth changes: the end line a section is read
+ * against is one line within a stretch of constant depth (BSA.D463, T-F14), so each stretch is read at its own ends however short it is.
+ */
+function behindMarks(edges: readonly BehindEdge[], j: Junction): number[] {
+  return edges.flatMap(({lo, hi}) => [lo, hi]).flatMap(s => [s - COORD_EPS, s + COORD_EPS]).filter(s => s > j.lo + COORD_EPS && s < j.hi - COORD_EPS);
+}
+
+/**
+ * Decision 33's end check: whether the cricket's section stands out of its surroundings, on any line of `checkLines`, wherever a face edge crosses an end
+ * (`crossingLines`) and, at the back end, either side of each step of the island's edge behind (`behindMarks`):
  * - at the front end, and at the back end where the back side is a roof: the surface there stands less than `END_CLEARANCE_CM` over the section, read by
  *   the same walk, which stops where the walk stops (`surfaceHeightAt`), and is followed past any peak. The back end on a line is where the piece stops there: at its
- *   made wall, `ridge.backEnd` behind the line, or where the island ends sooner, `behind(s)`;
+ *   made wall, `ridge.backEnd` behind the line, or where the island ends sooner (`behindAt`);
  * - where the back side is a face: the section stands over the top of the face the walk finds behind the trough on that line (a line with no face behind is
  *   no reading of a face's top).
  */
-function sectionStandsOut(shell: TroughShell, j: Junction, plate: number, ridge: CricketRidge, behind: (s: number) => number): boolean {
+function sectionStandsOut(shell: TroughShell, j: Junction, plate: number, ridge: CricketRidge, edges: readonly BehindEdge[]): boolean {
   const tans = rakeTans(j, ridge.at, ridge.z);
   const section = (s: number): number => sectionAt(j, plate, tans, s);
   const lines = checkLines(shell, j, ridge.at);
-  const outOfRoof = (side: WalkSide, depth: (s: number) => number): boolean => {
-    const crossings = [...new Set(lines.map(depth))].flatMap(d => crossingLines(shell, j, side, d));
-    return [...lines, ...crossings].some(s => surfaceHeightAt(shell, j.line, s, plate + j.z, side, depth(s)) - section(s) < END_CLEARANCE_CM);
+  const outOfRoof = (side: WalkSide, depth: (s: number) => number, marks: readonly number[]): boolean => {
+    const sampled = [...lines, ...marks];
+    const crossings = [...new Set(sampled.map(depth))].flatMap(d => crossingLines(shell, j, side, d));
+    return [...sampled, ...crossings].some(s => surfaceHeightAt(shell, j.line, s, plate + j.z, side, depth(s)) - section(s) < END_CLEARANCE_CM);
   };
   const overFace = (): boolean => lines.some(s => {
     const back = walkOf(shell, j, plate, s, 'back');
     return back.kind === 'face' && section(s) > back.z;
   });
-  return outOfRoof('front', () => ridge.frontEnd) || (ridge.back.kind === 'peak' ? outOfRoof('back', s => Math.min(ridge.backEnd, behind(s))) : overFace());
+  const backDepth = (s: number): number => Math.min(ridge.backEnd, behindAt(edges, s));
+  return outOfRoof('front', () => ridge.frontEnd, []) || (ridge.back.kind === 'peak' ? outOfRoof('back', backDepth, behindMarks(edges, j)) : overFace());
 }
 
 // ---- The pieces (decisions 27, 32 and 33) -----------------------------------------------------------------------------------------------
@@ -283,18 +296,23 @@ function islandOf(plan: StoreyPlan, j: Junction): number {
   throw new Error(`${plan.label} storey ${plan.storey}: no roof island holds the trough on ${j.line.axis} = ${j.line.at} [${j.lo}, ${j.hi}]`);
 }
 
-/** How far behind `j`'s line, at `s` along it, the island `comp` ends: the nearest of its loops' edges that run along the line and span `s`; 0 where the line is its edge. */
-function islandBehind(comp: Comp, j: Junction, s: number): number {
+/** One edge of a roof island that runs along `j`'s line, on it or behind it: the span of the line it covers, and how far behind the line it lies (0 where it is the line). */
+interface BehindEdge { lo: number; hi: number; depth: number }
+
+/** The edges of the island `comp` that run along `j`'s line and lie on it or behind it. */
+function behindEdgesOf(comp: Comp, j: Junction): BehindEdge[] {
   const behind = -facingOfLine(j.line);
-  const depths = compLoops(comp).flatMap(loop => loop.flatMap((p, i) => {
+  return compLoops(comp).flatMap(loop => loop.flatMap((p, i) => {
     const q = loop[(i + 1) % loop.length];
     const [pa, qa, pc, qc] = [alongLine(j.line, p), alongLine(j.line, q), acrossLine(j.line, p), acrossLine(j.line, q)];
-    if (Math.abs(pc - qc) > 1e-9 || s < Math.min(pa, qa) || s > Math.max(pa, qa)) return [];
+    if (Math.abs(pc - qc) > 1e-9) return [];
     const d = (pc - j.line.at) * behind;
-    return d >= -SHELL_TOLERANCE_CM ? [Math.max(d, 0)] : [];
+    return d >= -SHELL_TOLERANCE_CM ? [{lo: Math.min(pa, qa), hi: Math.max(pa, qa), depth: Math.max(d, 0)}] : [];
   }));
-  return Math.min(Infinity, ...depths);
 }
+
+/** How far behind the line, at `s` along it, the island ends: the nearest of its edges `edges` that span `s`. */
+const behindAt = (edges: readonly BehindEdge[], s: number): number => Math.min(Infinity, ...edges.filter(e => s >= e.lo && s <= e.hi).map(e => e.depth));
 
 /** The rakes' plane ids, keyed into the plan's Building: z = trough height - `CRICKET_SINK_CM` + tan x distance along the line from each tip. */
 function rakesOf(plan: StoreyPlan, island: number, j: Junction, tans: PerTip): number[] {
@@ -317,11 +335,10 @@ const labelOf = (wall: Wall, j: Junction, deg: number): string => `${CRICKET_LAB
 function cricketOn(plan: StoreyPlan, j: Junction, shell: TroughShell): CricketPiece | undefined {
   const placed = cricketRidge(shell, j, plan.plate);
   if (!placed) return undefined;
-  const island = islandOf(plan, j), comp = plan.building.comps[island];
-  const behind = (s: number): number => islandBehind(comp, j, s);
-  const backEnd = placed.back.kind === 'face' ? placed.backEnd : Math.min(placed.backEnd, behind(placed.at));
+  const island = islandOf(plan, j), edges = behindEdgesOf(plan.building.comps[island], j);
+  const backEnd = placed.back.kind === 'face' ? placed.backEnd : Math.min(placed.backEnd, behindAt(edges, placed.at));
   const ridge: CricketRidge = {...placed, backEnd};
-  if (sectionStandsOut(shell, j, plan.plate, ridge, behind)) return undefined;
+  if (sectionStandsOut(shell, j, plan.plate, ridge, edges)) return undefined;
   const tans = rakeTans(j, ridge.at, ridge.z), deg: PerTip = {lo: degOfTan(tans.lo), hi: degOfTan(tans.hi)};
   const wall = madeWall(movedLine(j.line, -backEnd), island, j, Math.max(deg.lo, deg.hi));
   const piece: Piece = {wall, bandLo: j.lo, bandHi: j.hi, farDist: backEnd + ridge.frontEnd, planes: rakesOf(plan, island, j, tans), label: labelOf(wall, j, Math.max(deg.lo, deg.hi))};

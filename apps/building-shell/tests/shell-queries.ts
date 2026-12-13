@@ -34,14 +34,17 @@ export function vertexNear(b: ShellBuild, p: Vec3): ShellVertex {
 /** The plan of storey `storey` of a build. */
 export const planOf = (b: ShellBuild, storey: number): StoreyPlan => found(b.union.plans.find(p => p.storey === storey), `plan of storey ${storey}`);
 
+/** A build, or a union held alone: the readers of a build's crickets ask the union only. */
+type Unioned = Pick<ShellBuild, 'union'>;
+
 /** The raw parts a build's crickets made, told by the name every cricket's piece carries. */
-export const cricketParts = (b: ShellBuild): RawPart[] => b.union.parts.filter(p => p.name.includes(CRICKET_LABEL));
+export const cricketParts = (b: Unioned): RawPart[] => b.union.parts.filter(p => p.name.includes(CRICKET_LABEL));
 
 /** The raw parts built from `piece`, told by its label in the part's name. */
 export const partsOfPiece = (b: ShellBuild, piece: Piece): RawPart[] => b.union.parts.filter(p => p.name.includes(`(${piece.label})`));
 
 /** The plan rectangle of every cricket of a build: the places a build may differ from the roof alone (tests 39 to 41, decision 66). */
-export const cricketBoxes = (b: ShellBuild): BBox[] => b.union.plans.flatMap(p => cricketsOfPlan(p).map(c => bboxOf(pieceRect(p.building, c.piece))));
+export const cricketBoxes = (b: Unioned): BBox[] => b.union.plans.flatMap(p => cricketsOfPlan(p).map(c => bboxOf(pieceRect(p.building, c.piece))));
 
 /** Whether `p` lies in `box`, its edge included. */
 export const inBox = (p: Pt, box: BBox): boolean => p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1;

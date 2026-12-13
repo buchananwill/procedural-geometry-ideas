@@ -232,4 +232,24 @@ describe('decision 33: a back end never leaves the owner\'s roof island, along a
   it('a band whose middle stands over the deep part but whose end stands over the notch builds none: the piece ends 23 cm back there, where its section stands out of the roof', () => {
     expect(cricketPieces(withOwnBuilding(plan), [on(300, 700)], shell)).toEqual([]);
   });
+
+  describe('BSA.D463, T-F14: a notch narrower than the lines of the band', () => {
+    // The second Ring is 30 cm wide, y 600 to 630, so the island's edge stands 23 cm back over those 30 cm of the band 100 to 700 and 323 cm back elsewhere. The band's lines
+    // (tenths, every 60 cm, and its ends) fall at 580 and 640 either side of the notch, so no line of the band lies over it.
+    const narrow = planStorey(shellFixture('LNotch', [ring([0, 0, 1000, 600], 0, 1, 45), ring([300, 600, 1000, 630], 0, 1, 45)]), 0);
+    const shellOver = shellOf(stripX(0, 223, narrow.plate + 60, 323, narrow.plate + TROUGH_Z), stripX(1, 323, narrow.plate + TROUGH_Z, 423, narrow.plate + 110));
+
+    it('control: a band that ends before the notch builds its cricket', () => {
+      expect(cricketPieces(withOwnBuilding(narrow), [on(100, 590)], shellOver).length).toBe(1);
+    });
+
+    it('the section at the notch stands 1.9 cm out of the roof 23 cm back, so a band over the notch builds none', () => {
+      const [lo, hi, s] = [100, 700, 615];
+      const rise = 60 - CRICKET_TOP_MARGIN_CM - TROUGH_Z + CRICKET_SINK_CM;
+      const section = TROUGH_Z - CRICKET_SINK_CM + (rise / (400 - lo)) * Math.min(s - lo, hi - s);
+      const roofBack23 = TROUGH_Z + 0.5 * 23;
+      expect(section - roofBack23).toBeCloseTo(1.9, 1);
+      expect(cricketPieces(withOwnBuilding(narrow), [on(lo, hi)], shellOver)).toEqual([]);
+    });
+  });
 });

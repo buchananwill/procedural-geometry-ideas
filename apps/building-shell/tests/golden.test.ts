@@ -73,6 +73,13 @@ describe('the golden set (journal decisions 129 and 131): a fresh export is the 
     it.each(COMMITTED.filter(name => !refusedFiles.has(name)))('%s: is byte-identical to a fresh export', name => {
       expect(committed(name) === fresh.get(name), `${name} differs from a fresh export: re-export, and say why it moved`).toBe(true);
     });
+
+    // A name left in `REFUSED_GOLDEN_CLASSES` after its fixture is cured would hold its files out of the comparison above for good (BSA.D463, S-F6): each is refused, or its
+    // committed files are what a fresh export writes. The refusal's own red stands in the "refused by nothing" test, so a cured fixture is no red here.
+    it.each(Object.keys(REFUSED_GOLDEN_CLASSES))('%s: is refused, or its committed files are what a fresh export writes', name => {
+      const differing = refusals.has(name) ? [] : filesOfFixture(name).filter(file => COMMITTED.includes(file) && committed(file) !== fresh.get(file));
+      expect(differing, `${name} is no longer refused, so its files are compared: re-export, and drop it from REFUSED_GOLDEN_CLASSES`).toEqual([]);
+    });
   });
 
   // BSA.D461, F24: the writer's refusal path reads the committed manifest, and a committed manifest that is no JSON must not take the refusals already found with it.

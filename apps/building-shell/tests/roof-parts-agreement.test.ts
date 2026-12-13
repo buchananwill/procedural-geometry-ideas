@@ -7,14 +7,13 @@ import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {Wasm, getManifold} from '../src/manifold.ts';
 import {CASES} from '../src/roof/cases.ts';
 import {runB} from '../src/roof/algoB.ts';
-import {Building, Pt, bboxOf, cross, dot, sub} from '../src/roof/model.ts';
-import {CRICKET_LABEL, CRICKET_UPRIGHT, cricketStubs} from '../src/cricket.ts';
-import {pieceRect} from '../src/rise.ts';
-import {cricketsOf, cricketsOfPlan, planBuilding} from '../src/storey.ts';
-import {inverseRidges} from '../src/trough.ts';
+import {Building, Pt, cross, dot, sub} from '../src/roof/model.ts';
+import {cricketsOf, planBuilding} from '../src/storey.ts';
 import {BuildOptions} from '../src/build-options.ts';
 import {readTroughShell, unionStaged} from '../src/union.ts';
-import {inBox} from './shell-queries.ts';
+import {uprightFaceLines} from './cricket-ends.ts';
+import {inverseRidgeViolations} from './shell-invariants.ts';
+import {cricketBoxes, cricketParts, inBox} from './shell-queries.ts';
 import {topHeight} from './top-surface.ts';
 
 const PLATE = 300;
@@ -68,6 +67,13 @@ const MEASURED_CHEEKS: Record<string, number> = {'2b': 1, '4b': 2, '8b': 1};
 /** The cases whose roofs hold a trough, so that the default build places a cricket on each (BSA.F143): the cases above compare these with crickets off. */
 const CRICKET_CASES: readonly string[] = ['2d', '4j', '8a'];
 
+/** Every grid point of a case's footprint: strictly inside it and clear of its walls. */
+function gridPointsOf(b: Building): Pt[] {
+  const along = (from: number, to: number): number[] => Array.from({length: Math.ceil((to - from) / STEP)}, (_, i) => from + i * STEP);
+  return along(b.bbox.x0 + OFFSET_X, b.bbox.x1).flatMap(x => along(b.bbox.y0 + OFFSET_Y, b.bbox.y1).map((y): Pt => ({x, y})))
+    .filter(p => b.inside(p) && clearOfWalls(b, p));
+}
+
 describe('solveRoofParts agrees with runB', () => {
   it('covers every case: all 53, the four courtyards 9a to 9d among them', () => {
     expect(CASES.length).toBe(53);
@@ -86,20 +92,13 @@ describe('solveRoofParts agrees with runB', () => {
     expect(u.survivingInternal).toBe(0);
     expect(u.cheeks).toBe(MEASURED_CHEEKS[c.id] ?? 0);
     const surface = runB(b, {far: 'plane'});
-    const misses: string[] = [];
-    let checked = 0;
-    for (let x = b.bbox.x0 + OFFSET_X; x < b.bbox.x1; x += STEP) {
-      for (let y = b.bbox.y0 + OFFSET_Y; y < b.bbox.y1; y += STEP) {
-        const p = {x, y};
-        if (!b.inside(p) || !clearOfWalls(b, p)) continue;
-        checked++;
-        const want = surface.eval(p);
-        const got = topHeight(u.mesh, p);
-        if (!want || got === undefined) { misses.push(`(${x},${y}): runB ${want?.h ?? 'null'}, union ${got}`); continue; }
-        if (Math.abs(got - (want.h + PLATE)) > SHELL_TOLERANCE_CM) misses.push(`(${x},${y}): runB ${want.h + PLATE}, union ${got}`);
-      }
-    }
-    expect(checked).toBeGreaterThan(0);
+    const points = gridPointsOf(b);
+    const misses = points.flatMap(p => {
+      const want = surface.eval(p), got = topHeight(u.mesh, p);
+      if (!want || got === undefined) return [`(${p.x},${p.y}): runB ${want?.h ?? 'null'}, union ${got}`];
+      return Math.abs(got - (want.h + PLATE)) > SHELL_TOLERANCE_CM ? [`(${p.x},${p.y}): runB ${want.h + PLATE}, union ${got}`] : [];
+    });
+    expect(points.length).toBeGreaterThan(0);
     expect(misses.slice(0, 10)).toEqual([]);
   }, 60_000);
 
@@ -107,26 +106,21 @@ describe('solveRoofParts agrees with runB', () => {
   // and no upright face of a cricket's part in view (decision 78's vertical-face reading), and its top surface is runB's plus the plate outside every cricket's plan rectangle, and no lower inside one.
   it.each(CASES)('case $id: built with crickets on, it holds no inverse ridge and no vertical face of a cricket, and agrees with runB outside its crickets', c => {
     const b = c.build();
-    const staged = unionStaged(wasm, `case ${c.id}`, [planBuilding(`case ${c.id}`, 0, 0, PLATE, b)], readTroughShell);
-    const {union: u} = staged, crickets = cricketsOf(u.plans);
+    const {union: u} = unionStaged(wasm, `case ${c.id}`, [planBuilding(`case ${c.id}`, 0, 0, PLATE, b)], readTroughShell);
     expect(u.status).toBe('NoError');
     expect(u.closed).toBe(true);
-    expect(crickets.length > 0).toBe(CRICKET_CASES.includes(c.id));
-    const shell = readTroughShell(u);
-    expect(inverseRidges(shell, cricketStubs(u.plans)).map(r => `inverse ridge from (${r.a}) to (${r.b})`)).toEqual([]);
-    const cricketPartIds = new Set(u.parts.filter(part => part.name.includes(CRICKET_LABEL)).map(part => part.id));
-    expect(shell.faces.filter(f => cricketPartIds.has(f.tag.part) && Math.abs(f.normal[2]) < CRICKET_UPRIGHT && f.area > 1e-4).map(f => `${f.tag.kind} face ${f.id} of ${f.area.toFixed(1)} cm2`)).toEqual([]);
-    const boxes = u.plans.flatMap(plan => cricketsOfPlan(plan).map(k => bboxOf(pieceRect(plan.building, k.piece))));
+    expect(cricketsOf(u.plans).length > 0).toBe(CRICKET_CASES.includes(c.id));
+    const built = {shell: readTroughShell(u), union: u};
+    expect(inverseRidgeViolations(built)).toEqual([]);
+    expect(uprightFaceLines(built.shell.faces, new Set(cricketParts(built).map(part => part.id)))).toEqual([]);
+    const boxes = cricketBoxes(built);
     const surface = runB(b, {far: 'plane'});
-    const misses: string[] = [];
-    for (let x = b.bbox.x0 + OFFSET_X; x < b.bbox.x1; x += STEP) {
-      for (let y = b.bbox.y0 + OFFSET_Y; y < b.bbox.y1; y += STEP) {
-        const p = {x, y}, want = surface.eval(p), got = topHeight(u.mesh, p);
-        if (!b.inside(p) || !clearOfWalls(b, p) || !want || got === undefined) continue;
-        const over = got - (want.h + PLATE);
-        if (over < -SHELL_TOLERANCE_CM || (over > SHELL_TOLERANCE_CM && !boxes.some(box => inBox(p, box)))) misses.push(`(${x},${y}): runB ${want.h + PLATE}, union ${got}`);
-      }
-    }
+    const misses = gridPointsOf(b).flatMap(p => {
+      const want = surface.eval(p), got = topHeight(u.mesh, p);
+      if (!want || got === undefined) return [];
+      const over = got - (want.h + PLATE);
+      return over < -SHELL_TOLERANCE_CM || (over > SHELL_TOLERANCE_CM && !boxes.some(box => inBox(p, box))) ? [`(${p.x},${p.y}): runB ${want.h + PLATE}, union ${got}`] : [];
+    });
     expect(misses.slice(0, 10)).toEqual([]);
   }, 60_000);
 });

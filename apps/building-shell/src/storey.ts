@@ -5,7 +5,7 @@ import {NEGLIGIBLE_AREA_CM2, SHELL_TOLERANCE_CM} from './constants.ts';
 import type {CricketPiece} from './cricket.ts';
 import {PlanIsland, RoofDrop, coverClip, heldRings, keptDrops, planOutline, plateRings} from './cover.ts';
 import {PlanCut, cutHipSolid, cutPlanes, pendingFaces, planCut, subtractCutters} from './cut.ts';
-import {ShellFixture, StoreyRing, storeyRings} from './fixture.ts';
+import {ShellFixture, StoreyRing, storeyRings, storeysOf} from './fixture.ts';
 import {Wasm, regionOf, soupOf, toVec2, withSections} from './manifold.ts';
 import {insideIsland} from './plan-region.ts';
 import {PrismSide, extrudeLoops, horizontal, triangulateLoops} from './prism.ts';
@@ -184,6 +184,9 @@ export function planStorey(f: ShellFixture, n: number): StoreyPlan {
   }
   return plan;
 }
+
+/** Every storey of `f` planned (`planStorey`), bottom storey first. */
+export const planStoreys = (f: ShellFixture): StoreyPlan[] => storeysOf(f).map(n => planStorey(f, n));
 
 // ---- Planes -------------------------------------------------------------------------------------------------------
 

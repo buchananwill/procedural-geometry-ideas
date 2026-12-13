@@ -2,13 +2,19 @@
 import {BuildOptions, DEFAULT_BUILD_OPTIONS} from '../src/build-options.ts';
 import type {ShellFace} from '../src/faces.ts';
 import {STOREY_HEIGHT_CM, FixtureRing, ShellFixture} from '../src/fixture.ts';
+import type {Wasm} from '../src/manifold.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
+import {StoreyPlan, planStoreys} from '../src/storey.ts';
+import {decidedPlans} from '../src/union.ts';
 
 /**
  * A fixture whose name has the template type `N` its generator emits, so a pin table keyed by that type is read
  * without a cast (journal decision 155, B4).
  */
 export type NamedFixture<N extends string> = ShellFixture & {name: N};
+
+/** Every storey of `f` planned and decided as the pipeline decides it before any cricket (`decidedPlans`). */
+export const decidedStoreys = (wasm: Wasm, f: ShellFixture): StoreyPlan[] => decidedPlans(wasm, planStoreys(f));
 
 /** A test fixture on the 50 cm lattice, at the fixtures' 250 cm storeys unless given its own height. */
 export const shellFixture = <N extends string>(name: N, rings: FixtureRing[], storeyHeight: number = STOREY_HEIGHT_CM): NamedFixture<N> =>

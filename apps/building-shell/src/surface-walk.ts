@@ -35,13 +35,13 @@ const RISE_MIN = 1e-4;
 /** A face is upward where its normal's z exceeds this. */
 const UP_EPS = 1e-6;
 
-/** Where `face`'s loops cross the vertical plane `along = s`, as `across` coordinates, ascending. */
-export function crossingsOf(face: ShellFace, along: number, across: number, s: number): number[] {
+/** Where `face`'s loops cross the vertical plane `held = s`, as `free` coordinates, ascending: `held` and `free` are the two plan axes. */
+export function crossingsOf(face: ShellFace, held: number, free: number, s: number): number[] {
   const crossings = face.loops.flatMap(loop => loop.flatMap((p, i) => {
     const q = loop[(i + 1) % loop.length];
-    if ((p[along] > s) === (q[along] > s)) return [];
-    const t = (s - p[along]) / (q[along] - p[along]);
-    return [p[across] + t * (q[across] - p[across])];
+    if ((p[held] > s) === (q[held] > s)) return [];
+    const t = (s - p[held]) / (q[held] - p[held]);
+    return [p[free] + t * (q[free] - p[free])];
   }));
   return crossings.sort((a, b) => a - b);
 }
@@ -62,9 +62,12 @@ function chordsOfFace(face: ShellFace, line: LineId, s: number, sign: number): C
   return chords;
 }
 
+/** The sign that turns a distance from `line` into `side` into a step of the `across` coordinate. */
+export const sideSign = (line: LineId, side: WalkSide): number => facingOfLine(line) * (side === 'front' ? 1 : -1);
+
 /** The chords of every upward face of `shell` on the vertical plane `along = s`, as distances from the line into `side`. */
 function chordsOn(shell: TroughShell, line: LineId, s: number, side: WalkSide): Chord[] {
-  const sign = facingOfLine(line) * (side === 'front' ? 1 : -1);
+  const sign = sideSign(line, side);
   return shell.faces.filter(f => f.normal[2] > UP_EPS).flatMap(f => chordsOfFace(f, line, s, sign));
 }
 
@@ -104,7 +107,9 @@ interface SurfaceStop { a: number; b: number; prev: number; over: SurfaceOver | 
 
 /**
  * The walk's stretches from the line outward, from height `z0` and over distances under `limit`, one per breakpoint of the top. The walk ends
- * with the first stretch it finds no surface over. Each reader of the walk takes the stretches it needs and stops where it has what it asks.
+ * with the first stretch it finds no surface over, which it yields, or before the first stretch that steps up past the line, which it does not: a
+ * roof overhead past an eave, or running into a face, is no surface the walk stands on (BSA.D461, F2). Each reader of the walk takes the stretches
+ * it needs and stops where it has what it asks.
  */
 function* followSurface(chords: readonly Chord[], z0: number, limit = Infinity): Generator<SurfaceStop> {
   const stops = breaksOf(chords).filter(u => u < limit);
@@ -112,6 +117,7 @@ function* followSurface(chords: readonly Chord[], z0: number, limit = Infinity):
   for (let i = 0; i < stops.length; i++) {
     const a = stops[i], b = Math.min(stops[i + 1] ?? a + 1e6, limit);
     const over = surfaceOver(chords, a, b, prev);
+    if (over?.step === 'up' && a > COORD_EPS) return;
     yield {a, b, prev, over};
     if (!over) return;
     prev = over.zEnd;
@@ -131,8 +137,8 @@ function lowestBehind(chords: readonly Chord[], top: number, embed: number): num
 /**
  * The walk from the trough (world height `z0`) along the plane `along = s` into `side`. A step up at the line is the vertical face behind the
  * trough, whose target is read over the `embed` strip behind it, since the cricket's back face stands there and the top may fall away behind the
- * face (a gable's apex on a roof hipped behind it). Further on, a step up is a roof running into a face or under a ceiling: its target is the
- * roof's own height there, never the top of what it runs into.
+ * face (a gable's apex on a roof hipped behind it). Further on, a step up is a roof running into a face or under a ceiling, where the walk ends
+ * (`followSurface`): its target is the roof's own height there, never the top of what it runs into.
  */
 export function walkSurface(shell: TroughShell, line: LineId, s: number, z0: number, side: WalkSide, embed: number): SurfaceWalk {
   const chords = chordsOn(shell, line, s, side), runs: Run[] = [];
@@ -140,7 +146,7 @@ export function walkSurface(shell: TroughShell, line: LineId, s: number, z0: num
   let [z, at] = [z0, 0];
   for (const {a, prev, over} of followSurface(chords, z0)) {
     if (!over) return done('peak', prev, a);
-    if (over.step === 'up') return a <= COORD_EPS ? done('face', lowestBehind(chords, over.zStart, embed), a) : done('peak', prev, a);
+    if (over.step === 'up') return done('face', lowestBehind(chords, over.zStart, embed), a);
     if ((over.zEnd - over.zStart) / (over.end - a) <= RISE_MIN) return done('peak', over.zStart, a);
     runs.push({a, za: over.zStart, b: over.end, zb: over.zEnd});
     [z, at] = [over.zEnd, over.end];
@@ -156,12 +162,12 @@ export function walkReach(walk: SurfaceWalk, h: number): number | undefined {
 
 /**
  * The surface's height at distance `u` along the plane `along = s`, followed from the trough (height `z0`) past every peak, and ending where the walk
- * ends: minus infinity where the shell falls away, and where it steps up past the line, since a roof overhead past an eave is no surface the walk
- * stands on (BSA.D461, F2). A step up at the line is the vertical face behind the trough, whose top the surface goes on over.
+ * ends (`followSurface`): minus infinity where the shell falls away or steps up past the line. A step up at the line is the vertical face behind the
+ * trough, whose top the surface goes on over.
  */
 export function surfaceHeightAt(shell: TroughShell, line: LineId, s: number, z0: number, side: WalkSide, u: number): number {
   for (const {a, over} of followSurface(chordsOn(shell, line, s, side), z0)) {
-    if (!over || (over.step === 'up' && a > COORD_EPS)) return -Infinity;
+    if (!over) return -Infinity;
     if (u <= over.end) return valueAt(over.chord, Math.max(u, a));
   }
   return -Infinity;

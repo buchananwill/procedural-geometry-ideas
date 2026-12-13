@@ -6,6 +6,7 @@
 import {CRICKET_EMBED_CM, CRICKET_SINK_CM, CRICKET_TOP_MARGIN_CM, CRICKET_UPRIGHT} from '../src/cricket.ts';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {edgesAtVertex, ShellEdge} from '../src/edges.ts';
+import type {ShellFace} from '../src/faces.ts';
 import {tanDeg} from '../src/ring-forms.ts';
 import {LineAxes, axesOfLine} from '../src/rise.ts';
 import type {ShellBuild} from '../src/shell.ts';
@@ -130,19 +131,19 @@ export function endClasses(b: ShellBuild): Record<EndClass, number> {
 }
 
 /** A trough's axes, its coordinate across it, and its tips along it. */
-interface TroughLine extends LineAxes { at: number; lo: number; hi: number }
+export interface TroughLine extends LineAxes { at: number; lo: number; hi: number }
 
 /** The line of an inverse ridge: it runs along the axis it extends further on. */
-function troughLine(trough: InverseRidge): TroughLine {
+export function troughLine(trough: InverseRidge): TroughLine {
   const {along, across} = axesOfLine(Math.abs(trough.b[0] - trough.a[0]) >= Math.abs(trough.b[1] - trough.a[1]) ? 'y' : 'x');
   return {along, across, at: (trough.a[across] + trough.b[across]) / 2, lo: Math.min(trough.a[along], trough.b[along]), hi: Math.max(trough.a[along], trough.b[along])};
 }
 
 /** Where a ridge stands on a trough's axes: its coordinate `along` the trough, and the span it covers `across` it. */
-interface RidgeSpan { along: number; across: [lo: number, hi: number] }
+export interface RidgeSpan { along: number; across: [lo: number, hi: number] }
 
 /** `ridge`'s place on `line`'s axes. */
-function ridgeSpan(ridge: Pick<BuiltRidge, 'ends'>, line: TroughLine): RidgeSpan {
+export function ridgeSpan(ridge: Pick<BuiltRidge, 'ends'>, line: TroughLine): RidgeSpan {
   const acrossAt = ridge.ends.map(p => p[line.across]);
   return {along: ridge.ends.reduce((sum, p) => sum + p[line.along], 0) / ridge.ends.length, across: [Math.min(...acrossAt), Math.max(...acrossAt)]};
 }
@@ -203,11 +204,15 @@ const reachesOf = ({b, ridges}: CricketRead): ApexReach[] => ridges.flatMap(ridg
  */
 export const apexReaches = (b: ShellBuild): ApexReach[] => reachesOf(readCrickets(b));
 
+/** Decision 78's first reading: the upright faces among `faces` that belong to the raw parts `parts`, each as a violation line. */
+export const uprightFaceLines = (faces: readonly ShellFace[], parts: ReadonlySet<number>): string[] =>
+  faces.filter(f => parts.has(f.tag.part) && Math.abs(f.normal[2]) < CRICKET_UPRIGHT && f.area > MIN_AREA_CM2).map(f => `${f.tag.kind} face ${f.id} of ${f.area.toFixed(1)} cm2 on ${placeText(f.loops[0][0])}`);
+
 /** The violation lines of every reading of decision 78 on a build. */
 export function cricketEnds(b: ShellBuild): CricketEnds {
-  const read = readCrickets(b), {faces} = b.shell;
+  const read = readCrickets(b);
   return {
-    verticalFaces: faces.filter(f => read.parts.has(f.tag.part) && Math.abs(f.normal[2]) < CRICKET_UPRIGHT && f.area > MIN_AREA_CM2).map(f => `${f.tag.kind} face ${f.id} of ${f.area.toFixed(1)} cm2 on ${placeText(f.loops[0][0])}`),
+    verticalFaces: uprightFaceLines(b.shell.faces, read.parts),
     looseEnds: read.ends.filter(end => end.class === 'none').map(end => `ridge end at ${placeText(end.p)}`),
     ridgesAbove: clearancesOf(read).filter(r => r.clearance > ABOVE_TOL_CM).map(r => `ridge at ${placeText(r.at)} stands ${r.clearance.toFixed(2)} cm over a roof face's top of its trough`),
     apexMisses: reachesOf(read).filter(r => r.reach > APEX_REACH_CM).map(r => `ridge back end lies ${r.reach.toFixed(2)} cm from the gable's apex ${placeText(r.at)}`),
