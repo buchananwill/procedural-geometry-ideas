@@ -94,46 +94,32 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 
 ## 4. Next work
 
-**As at 2026-12-13, branch `feature/covered-storey-roofs`, head after `767c1b2`, nothing pushed or merged.** The lead
-has the steer for the rest of the arc (BSA.D401); merging into `main` and pushing stay the user's.
+**As at 2026-12-13, branch `feature/covered-storey-roofs`, nothing pushed or merged.** The lead has the steer for the
+rest of the arc (BSA.D401); merging into `main` and pushing stay the user's.
 
-**Closed this session:** U2 at `3a1f058` (BSA.D407). The Cell removal at `fde018d` (BSA.D415). The Opus audit over
-`513b6c5..fde018d`, fixed and verified at `58e4125` (BSA.D418, BSA.F139): **9,584 passed of 9,615 at `58e4125`**, the
-reds being the 23 cutter-rim cases and the 8 baseline reds of BSA.F134. That is the last verified figure; nothing after
-`58e4125` has had a full suite.
+**Closed this session:**
+- Cricket placement by construction, specified, measured and approved (BSA.D433, BSA.D434, BSA.D435, BSA.F144).
+- The off switch at `c7648c4` (BSA.D439, BSA.F146).
+- U3 at `916e28b`: rebuilt, reviewed twice, verified, and the goldens re-exported (BSA.D452). **11,559 passed and 119
+  failed of 11,678, every red classed (BSA.F149).**
+- Ten cricket screenshots (BSA.F148).
 
-**U3, crickets, is open and unverified.** The user re-founded it mid-unit (BSA.D422, BSA.D423, BSA.D425, BSA.D429,
-BSA.D430). The rebuild `767c1b2` (BSA.F142) implements the trough-driven crickets of BSA.D426 and cures 2,213 of 2,222
-troughs. It breaks the user's later geometric rules, which it measured but did not build, and its placement costs up to
-14 s a build.
+**Open, in order:**
+1. **U4 (`ddcd3ac`), the predictions and locality tests:** ruled (BSA.D453). The shape and safety reviewers are running
+   on `916e28b..ddcd3ac`. Next:
+   - a fresh reviser takes the reviews, BSA.D453's spec amendments (decisions 53, 58, 65, 66) and the removal of
+     decision 66's literal-reading tests;
+   - then verification, after warning MCF.
+2. **The selective wall-top cap (BSA.D454, BSA.D400 re-opened):** an Opus spec writer is specifying and measuring it
+   over U4's 3,879 builds (`Saved/session-9/cap/`). Next: approve it or put it to the user; then build, review, verify,
+   and re-export any golden it changes, with attribution.
+3. **The Opus audit over `fde018d..`** the head (BSA.D418), covering U3, U4 and the cap.
+4. **The merge, the user's:** full suite, the audit cited, both specs set `completed` with `verified_by`.
 
-**The work, in order:**
-1. **Specify cricket placement by construction, from the user's algorithm (BSA.D432) and rules (BSA.D429, BSA.D430),**
-   with an Opus spec writer, before any further build.
-   - Steps 1 to 4 (cricket-free shell, level edges, concave meeting, midpoint) stand as built in `767c1b2`.
-   - Step 5 is new: the ridge attaches to target points. That means a gable's apex above the edge; a point on a roof's
-     ridge parallel to the edge, no higher than it; or an existing vertical face.
-   - With both ends known, the pitch and the faces follow directly: the closed form that replaces the
-     bounds-and-bisection placement.
-   - The cricket creates no vertical face, and its tips reach the gully's tips. The pitch bounds survive only where they
-     serve these.
-   - The user means to hunt the corpus for extreme gable cases where the apex rule should yield; ask before approving.
-   - Measure against BSA.F142's counts and cost. Draft 12 (`ColumnBesideGable35`) is the named case.
-2. **Add the cricket off switch (BSA.D431):** a real build option defaulting to on, with a viewer toggle, and spec
-   decision 35 amended. The suite runs most robustness tests with crickets off and a dedicated cricket sweep with them
-   on. Then rule the 5 s budget: the rebuild's 120 s `testTimeout` in `vitest.config.ts` goes back to the budget once
-   placement is by construction and the switch is in.
-3. **Rebuild U3 to the new spec.** Then rule its residual reds by class, as BSA.F132 and BSA.F141 were (BSA.F142's
-   classes 1 to 6 are the starting list). Then review all of U3 from `5fd1a2a` with the shape and safety reviewers,
-   revise, verify after warning MCF, and re-export the goldens with every change attributed (`pointSinks` is a new
-   report field on every golden).
-4. **U4, the predictions and locality:** spec predictions 48 to 59, 67 and 68; locality 60 to 66 with the perturbation
-   test; the six deleted replay inputs (BSA.D416); it may re-open BSA.D400.
-5. **The Opus audit over `fde018d..`** the merge head (BSA.D418).
-6. **The merge**, the user's: full suite, the audit cited, both specs set `completed` with `verified_by`.
+**Viewer gaps the screenshots found (BSA.F148), not yet ruled:** crickets are not marked, and `pointSinks` is not shown.
 
-**Briefs, working notes, reviews and diagnoses** live untracked under `Saved/` (`u2/`, `u3/`, `cell-removal/`,
-`audit-1/`, `Reviews/feature-covered-storey-roofs/`).
+Briefs, working notes and reviews live untracked under `Saved/session-9/` and
+`Saved/Reviews/feature-covered-storey-roofs/`.
 
 ## 5. Open items
 
