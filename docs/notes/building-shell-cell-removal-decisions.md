@@ -2,7 +2,7 @@
 title: "Building Shell: Cell Removal — Fixed Design Decisions"
 type: decision-spec
 area: building-shell
-status: approved
+status: implementing
 date: 2026-12-13
 depends_on: ["./building-shell-prototype-decisions.md"]
 ---
