@@ -9,7 +9,7 @@ import {RISE_MIN_CAP_CM} from '../src/rise.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import type {Vec3} from '../src/tags.ts';
 import {canonicalFixture, settledSettings} from '../src/viewer/edit.ts';
-import {BuildingShellInputV1, WIRE_GABLE_ONLY_DEG} from '../src/wire/input-types.ts';
+import {BuildingShellInputV2, WIRE_GABLE_ONLY_DEG} from '../src/wire/input-types.ts';
 import {readInput, writeInput} from '../src/wire/input-adapter.ts';
 import {
   Draft, DraftAction, HISTORY_CAP, TALL_STOREY_SUM, blankDraft, buildGate, canRedo, canUndo, dispatch, draftFixtureOfJson, draftJson, draftName, editDraftOf,
@@ -22,8 +22,8 @@ import {memoBuilds} from './test-builds.ts';
 
 const chalet = SHELL_FIXTURES.find(f => f.name === 'DefaultChalet') as ShellFixture;
 const oneRing = (deg = 45): ShellFixture => ({name: 'one', cellSize: 50, storeyHeight: 250, rings: [ring([0, 0, 1000, 500], 0, 1, deg)]});
-/** An `input@1` value of one Ring, edited by `change` before it is read. */
-const fileWith = (change: (input: BuildingShellInputV1) => void): BuildingShellInputV1 => {
+/** An `input@2` value of one Ring, edited by `change` before it is read. */
+const fileWith = (change: (input: BuildingShellInputV2) => void): BuildingShellInputV2 => {
   const input = structuredClone(writeInput(oneRing(45)));
   change(input);
   return input;
@@ -571,7 +571,7 @@ describe('persistence (decisions 18 and 21)', () => {
 describe('the hash (decisions 18 and 20)', () => {
   const first = SHELL_FIXTURES[0];
 
-  it('carries a draft as input@1 JSON and reads it back through readInput', () => {
+  it('carries a draft as input@2 JSON and reads it back through readInput', () => {
     for (const f of SHELL_FIXTURES) {
       const link = draftFromLinkHash(draftLinkHash(f));
       expect(link?.ok, f.name).toBe(true);

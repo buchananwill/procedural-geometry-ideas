@@ -290,7 +290,7 @@ function merge(stretches: readonly Stretch[]): Stretch[] {
  * split side's runs are stretches that cover its whole length, in order, each with its settings in their one spelling
  * (`settledSettings`), and neighbours the pipeline would join merged (`merge`). One that merges to a single stretch is a
  * plain side again, unless that stretch carries a setting, which a plain side cannot: then it stays one run. A split side's
- * own `form` and `deg` are derived: its first hip stretch, else its first stretch, which is also what `input@1` reads back.
+ * own `form` and `deg` are derived: its first hip stretch, else its first stretch, which is also what `input@2` reads back.
  * A side whose runs are malformed is left as typed, with its pitches pinned. `fallbackDeg` is the Ring's `defaultDeg`, for a
  * side without a pitch.
  */

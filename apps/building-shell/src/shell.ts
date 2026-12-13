@@ -39,7 +39,7 @@ export interface ShellReport {
   /**
    * Journal decisions 261 and 262: the warning that fully internal Rings were dropped from the solve, as the model index
    * of each, ascending (`internalRings`); empty when none was. A dropped Ring builds nothing, and no other Ring is
-   * renumbered: a shell from `input@1` names the file's own model indices (`withFileModelIndices`).
+   * renumbered: a shell from `input@2` names the file's own model indices (`withFileModelIndices`).
    */
   droppedRings: number[];
   /**

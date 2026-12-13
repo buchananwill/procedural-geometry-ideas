@@ -15,10 +15,10 @@ import {snapCm} from './weld.ts';
 
 /**
  * One face's provenance: the Ring and the side its raw wall came from. `ringModelIndex` is the Ring's model index (its
- * index in the fixture's `rings`, or, for a shell from `input@1`, the file's own model index); `side` is the side
+ * index in the fixture's `rings`, or, for a shell from `input@2`, the file's own model index); `side` is the side
  * index, side i running from corner i to corner i + 1. Spec 23 as amended (journal decision 156, F1) keeps the two
  * apart: a prototype-native fixture's side index is its compass order (S = 0, E = 1, N = 2, W = 3), and a shell from
- * `input@1` carries the file's own slots, mapped back by the adapter (`withFileModelIndices`).
+ * `input@2` carries the file's own slots, mapped back by the adapter (`withFileModelIndices`).
  */
 export interface SideSource { ringModelIndex: number; side: number }
 

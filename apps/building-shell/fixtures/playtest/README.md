@@ -1,6 +1,6 @@
 # Playtest seeds
 
-Every `*.input.json` here is an `input@1` dump, named per solve as
+Every `*.input.json` here is an `input@2` dump, named per solve as
 `<dump basename>.<SolveIndex>.<Subject>.<Seed>.input.json`. The ingestion test,
 [playtest-ingest.test.ts](../../tests/playtest-ingest.test.ts), loads, validates and runs each one through every
 invariant. [wire-seeds.test.ts](../../tests/wire-seeds.test.ts) holds each seed to the code that wrote it.
@@ -33,11 +33,36 @@ The C++ does not snap runs. Under containment replay, a lone box's plate run is 
 contains it. So the seed fails the seventh condition, `isOneWholeRun`, and it stays out of the golden set. Its reason
 is `a side not one run from 0 to its length`.
 
-## What the flag means
+The seed is not `riseReplayable` either. Its S side's gap leaves the side untiled, and its N side's sliver ends
+1.5e-6 cm past 0, off the Cell lattice. Its reasons are `a side whose runs do not tile it from 0 to its length` and
+`a run end off the Cell lattice`.
+
+## What the flags mean
+
+The golden manifest ([golden/manifest.json](../../golden/manifest.json)) carries two flags on every entry. Each entry
+also carries every reason a flag is false, one string each: `reasons` for `cppReplayable` and `riseReasons` for
+`riseReplayable`.
 
 The `cppReplayable` flag means "shown to replay": a conservative subset of the files the C++ accepts, not that set
 exactly (journal decision 182). A file that is not flagged may still replay in the C++. This prototype just cannot
 show that it does.
+
+The `riseReplayable` flag means "shown to replay by a port that builds rises, claimed bands and per-stretch settings"
+(BSA.D374). It is the same kind of conservative subset. `riseReplayabilityOf` in [golden.ts](../../src/golden.ts)
+holds it true exactly when all of these hold:
+
+- the first six conditions of `cppReplayabilityOf` hold;
+- every side's runs, after spec 16's snap, tile the side from 0 to its snapped length, each junction and end within
+  `WIRE_CORNER_SNAP_CM`;
+- every run end lies on the 50 cm Cell lattice within `CPP_LATTICE_SLACK_CM`, as the corners must.
+
+Building a rise is not one of its conditions. Every `cppReplayable` file is `riseReplayable`, and the golden writer
+asserts it. The flag rests on one reading of the C++ replay: each document run is one stretch, and the replay takes a
+side's stretches from its document runs, never from its plate runs.
+
+A manifest entry names its `input` file, `<fixture>.input.json`, where either flag holds. Of the 108 goldens, 58 are
+`cppReplayable` and 98 are `riseReplayable`. The 40 that only `riseReplayable` admits build gable rises. `MidWallRise`
+is not among them, because its gable stretch [330, 610] ends off the lattice.
 
 ## Line endings
 

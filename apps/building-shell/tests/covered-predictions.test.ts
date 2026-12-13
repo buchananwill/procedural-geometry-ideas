@@ -191,20 +191,21 @@ describe('prediction 58: ShellReport.swallowed names an upper storey only where 
   });
 });
 
-describe('the input@1 replay files of the NarrowUpper family (BSA.D416)', () => {
-  // A file is restored only where the golden test's own rule calls its fixture C++-replayable: no side but one whole run, on the lattice, and no rise built (BSA.F74).
+describe('the input@2 replay files of the NarrowUpper family (BSA.D416, BSA.D467)', () => {
+  // A file is restored where the golden test's own rules call its fixture replayable: cppReplayable (no side but one whole run, on the lattice, and no rise
+  // built, BSA.F74), or riseReplayable (every side's runs tile it, on the lattice, BSA.D374), which admits a fixture that builds a rise.
   const manifest = GoldenManifestSchema.parse(JSON.parse(readFileSync(fileURLToPath(new URL('../golden/manifest.json', import.meta.url)), 'utf8')));
   const entryOf = (name: string): GoldenEntry => found(manifest.fixtures.find(e => e.fixture === name), `manifest entry ${name}`);
   const inputFile = (name: string): string => fileURLToPath(new URL(`../golden/${name}.input.json`, import.meta.url));
 
   it('restores TallerUpper\'s, which builds no rise', () => {
-    expect(entryOf('TallerUpper')).toMatchObject({cppReplayable: true, input: 'TallerUpper.input.json'});
+    expect(entryOf('TallerUpper')).toMatchObject({cppReplayable: true, riseReplayable: true, input: 'TallerUpper.input.json'});
     expect(existsSync(inputFile('TallerUpper'))).toBe(true);
   });
 
-  it.each(ATTRIBUTION['58'].map(n => [n] as const))('leaves %s without one: it builds a rise', name => {
-    expect(entryOf(name)).toMatchObject({cppReplayable: false, reasons: [BUILDS_A_RISE]});
-    expect(existsSync(inputFile(name))).toBe(false);
+  it.each(ATTRIBUTION['58'].map(n => [n] as const))('restores %s\'s input: it builds a rise, so it is riseReplayable and not cppReplayable', name => {
+    expect(entryOf(name)).toMatchObject({cppReplayable: false, reasons: [BUILDS_A_RISE], riseReplayable: true, input: `${name}.input.json`});
+    expect(existsSync(inputFile(name))).toBe(true);
   });
 });
 

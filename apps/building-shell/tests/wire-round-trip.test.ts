@@ -1,5 +1,5 @@
 // Journal decisions 125, 126, 140 and 148: the asymmetric-building test, and the byte-identical round trip. An L with one gabled side goes from fixture to
-// `input@1` JSON and back, and winding and side ownership survive: the wire's corners have positive signed area with
+// `input@2` JSON and back, and winding and side ownership survive: the wire's corners have positive signed area with
 // each side on its compass side, the fixture read back means the one written, and the two shells' canonical forms
 // agree. The L is asymmetric, so a mirrored reading cannot pass: its mirror image measures a different canonical form.
 import {beforeAll, describe, expect, it} from 'vitest';

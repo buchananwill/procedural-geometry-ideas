@@ -2,29 +2,30 @@
 // every file's text, so the writer (`scripts/export-golden.ts`) and the drift test (golden.test.ts) read the same bytes.
 // - one `<fixture>.json` per named fixture that builds: its BuildingShell;
 // - one `<fixture>.union.json` beside it: its union stages (raw parts, boolean output, final tagged mesh);
-// - one `<fixture>.input.json` for each C++-replayable fixture, `writeInput` of it (decision 152), or the document it was
-//   read from (decision 161, finding 3), whether it builds or throws (decision 161, finding 1);
-// - `manifest.json`: every named fixture with its replayability and every reason when false, one string each
+// - one `<fixture>.input.json` for each fixture `cppReplayable` or `riseReplayable` (BSA.D374), `writeInput` of it
+//   (decision 152), or the document it was read from (decision 161, finding 3), whether it builds or throws (decision
+//   161, finding 1);
+// - `manifest.json`: every named fixture with both replay flags and every reason each is false, one string each
 //   (decision 160, N6), the genus per component its pin expects and, where it builds, the genus its union measures
 //   (decision 161, finding 5), whether it is clean (decision 156, F4), a residue's class (decision 161, Info), its
 //   files and pinned report and invariant violations, or, for a fixture whose build throws, its error in place of its
 //   shell, union, report and violations.
 //
 // The golden set holds only files the prototype's reader accepts (journal decision 179): every input it ships is
-// C++-replayable, and so is read by `readInput` (decision 158, 2), and a fixture read from a document is read from one
+// `cppReplayable` or `riseReplayable`, and so is read by `readInput` (decision 158, 2), and a fixture read from a document is read from one
 // `readInput` accepts (`fileGolden`). So spec 16's refusals have no golden: their oracle is the unit tests
 // (tests/wire-input.test.ts).
 import {z} from 'zod';
 import {errorMessage} from '../src/errors.ts';
 import {EXPORTED_FIXTURES, HOLED_FIXTURES, RING_SIDES, RISE_FIXTURES, RingSides, ShellFixture, fixtureByName, ring} from '../src/fixture.ts';
 import {
-  GOLDEN_SCHEMA, GenusPerComponent, GoldenEntry, GoldenEntrySchema, GoldenManifest, GoldenManifestSchema, MANIFEST_FILE, ResidueClass, cppReplayabilityOf, goldenText,
-  unionStages,
+  GOLDEN_SCHEMA, GenusPerComponent, GoldenEntry, GoldenEntrySchema, GoldenManifest, GoldenManifestSchema, MANIFEST_FILE, ReplayFields, ResidueClass,
+  cppReplayabilityOf, goldenText, riseReplayabilityOf, unionStages,
 } from '../src/golden.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
 import {withFileModelIndices} from '../src/wire/dump.ts';
 import {AdaptedInput, readInput, writeInput} from '../src/wire/input-adapter.ts';
-import type {BuildingShellInputV1} from '../src/wire/input-types.ts';
+import type {BuildingShellInputV2} from '../src/wire/input-types.ts';
 import {
   CAP_CHAIN_SEED, DRAWS_PER_SEED, OFF_CENTRE_COURTYARD, F2_COURTYARDS, FULL_WINGS_PROBE, PINCH_SEEDS, RosterPitchName, UPPER_U_EDGE_CONTACT,
   courtyardJutFixtures, flushOverReflexFixture, gapFixture, nudgeFixtures, pitchEndFixtures, randomCourtyardFixtures, randomSplitCourtyardFixtures,
@@ -41,11 +42,11 @@ import {NamedFixture, shellFixture} from './test-builds.ts';
 import {ASYMMETRIC_L, rotatedSparse, scrambled} from './wire-round-trip-cases.ts';
 
 /**
- * A golden fixture read from an `input@1` document rather than written from a fixture (journal decision 161, finding
+ * A golden fixture read from an `input@2` document rather than written from a fixture (journal decision 161, finding
  * 3): the document as committed, and what `readInput` made of it, whose model indices and side slots its shell's
  * provenance is mapped back through (`withFileModelIndices`).
  */
-export interface GoldenFile { document: BuildingShellInputV1; read: AdaptedInput }
+export interface GoldenFile { document: BuildingShellInputV2; read: AdaptedInput }
 
 /**
  * What every golden fixture carries: the fixture it builds, the genus per component its pin expects, the manifest's
@@ -82,14 +83,14 @@ function residueGolden<K extends string>(fixture: ShellFixture, expectedGenus: G
  * A golden fixture read from a document (journal decision 161, finding 3), named `name`. The document must be one the
  * prototype's own reader accepts.
  */
-function fileGolden(name: string, document: BuildingShellInputV1, expectedGenus: GenusPerComponent): CleanGolden {
+function fileGolden(name: string, document: BuildingShellInputV2, expectedGenus: GenusPerComponent): CleanGolden {
   const read = readInput(JSON.parse(JSON.stringify(document)), name);
   if (!read.ok) throw new Error(`${name}: readInput refuses its document: ${read.errors.join('; ')}`);
   return {clean: true, fixture: read.fixture, expectedGenus, file: {document, read}};
 }
 
-/** A golden fixture's `input@1`: the document it was read from, or `writeInput` of its fixture. */
-export const goldenInput = (g: GoldenFixture): BuildingShellInputV1 => g.file?.document ?? writeInput(g.fixture);
+/** A golden fixture's `input@2`: the document it was read from, or `writeInput` of its fixture. */
+export const goldenInput = (g: GoldenFixture): BuildingShellInputV2 => g.file?.document ?? writeInput(g.fixture);
 
 /** A fixture renamed for the golden set, where its tests build it at several storey heights under one name. */
 const named = (f: ShellFixture, name: string): ShellFixture => ({...f, name});
@@ -203,7 +204,8 @@ export const MODEL_ORDER_ORACLES: readonly CleanGolden[] = MODEL_ORDER_CONFLICTS
  * - The `*FileReversed` goldens (`MODEL_ORDER_ORACLES`).
  *
  * Spec 16's run snap order has no golden: since journal decision 179, finding 1, a document with a multi-run side is
- * never flagged C++-replayable, so it never joins the golden set. Its oracle is the hand-edited playtest seed
+ * never flagged C++-replayable, and the multi-run documents `riseReplayable` admits (BSA.D374) are `writeInput`'s,
+ * whose runs meet exactly, with no slack, gap or sliver to snap. Its oracle is the hand-edited playtest seed
  * `fixtures/playtest/prototype-seed.0.MultiRunSide.0.input.json`, the dump `seedStem(MULTI_RUN_SEED)` of subject
  * `MULTI_RUN_SEED`, held to `multiRunDocument` by tests/wire-seeds.test.ts and ingested by tests/playtest-ingest.test.ts.
  */
@@ -294,7 +296,8 @@ export const TUCK_ORACLES: readonly CleanGolden[] = [cleanGolden(named(U8_SEED_6
 /**
  * Journal decisions 237 and 243: the rise fixtures that build a Cheek, left out of the golden set. A Cheek there is a fact,
  * pinned exactly by `tests/rise.test.ts`'s `CHEEKS`; but the writer enrols a violation only as a residue, and a residue
- * golden of a rise ships no input (decision 17), which the viewer's defect cases cannot load.
+ * golden of a rise shipped no input when this was ruled (decision 17; BSA.D374 now ships one where it is
+ * `riseReplayable`), which the viewer's defect cases cannot load.
  * `OppositeGablesTPartFacing`'s S rise runs at full height to the N wall's line (rule 1), and over x [400, 450] that line
  * is the stem's S side, under no gable: the rise's end standing above the stem's roof there is a Cheek.
  */
@@ -302,7 +305,8 @@ export const RISE_FIXTURES_WITH_CHEEKS: readonly string[] = ['OppositeGablesTPar
 
 /**
  * Gable rise decisions 1 to 12: every rise fixture (`RISE_FIXTURES`) but those with a Cheek, each clean, the courtyards'
- * genus 1. Every one is marked not yet C++-replayable (decision 17), so none ships an input.
+ * genus 1. Every one that builds a rise is marked not yet `cppReplayable` (decision 17); each that is `riseReplayable`
+ * (BSA.D374) ships its input for a port that builds rises.
  */
 export const RISE_GOLDENS: readonly CleanGolden[] = RISE_FIXTURES.filter(f => !RISE_FIXTURES_WITH_CHEEKS.includes(f.name))
   .map(f => cleanGolden(f, f.name.startsWith('Courtyard') ? [1] : [0]));
@@ -361,26 +365,40 @@ function residueClassOf(g: GoldenFixture, outcome: PinOutcome): ResidueClass {
 export interface GoldenBuilt { files: Map<string, string>; entry: GoldenEntry }
 
 /**
+ * BSA.D374: a golden document's replay fields, its two flags with their reasons and, where either holds, its input,
+ * `<fixture>.input.json`. The writer asserts that every `cppReplayable` document is `riseReplayable`, and refuses to
+ * write the golden set where one is not.
+ */
+export function replayFields(fixture: string, document: BuildingShellInputV2): ReplayFields {
+  const cpp = cppReplayabilityOf(document), rise = riseReplayabilityOf(document), input = `${fixture}.input.json`;
+  if (cpp.cppReplayable) {
+    if (!rise.riseReplayable) throw new Error(`${fixture} is cppReplayable but not riseReplayable (${rise.riseReasons.join('; ')}): BSA.D374 holds every cppReplayable fixture riseReplayable`);
+    return {cppReplayable: true, riseReplayable: true, input};
+  }
+  return rise.riseReplayable
+    ? {cppReplayable: false, reasons: cpp.reasons, riseReplayable: true, input}
+    : {cppReplayable: false, reasons: cpp.reasons, riseReplayable: false, riseReasons: rise.riseReasons};
+}
+
+/**
  * One golden fixture built, and written as the set writes it. Each manifest entry is built as one member of `GoldenEntry`'s union
- * (journal decision 155, B10), in the manifest's key order: the fixture, its replayability, its expected and measured genus, whether it
- * is clean and its class, then its files, report and violations, or its input and error. Throws where the fixture cannot be written: a
- * clean golden whose build measures a defect no pin enrols (`residueClassOf`).
+ * (journal decision 155, B10), in the manifest's key order: the fixture, its replay fields (`replayFields`: both flags, their reasons,
+ * and its input where either holds), its expected and measured genus, whether it is clean and its class, then its files, report and
+ * violations, or its error. Throws where the fixture cannot be written: a clean golden whose build measures a defect no pin enrols
+ * (`residueClassOf`).
  */
 export async function goldenBuilt(g: GoldenFixture): Promise<GoldenBuilt> {
   const files = new Map<string, string>();
   const f = g.fixture, fixture = f.name, expectedGenus = [...g.expectedGenus];
-  const document = goldenInput(g), replay = cppReplayabilityOf(document), input = `${fixture}.input.json`;
-  // Decision 161, finding 1: a replayable fixture ships its input whether it builds or throws.
-  if (replay.cppReplayable) files.set(input, goldenText(document));
+  const document = goldenInput(g), replay = replayFields(fixture, document);
+  // Decision 161, finding 1, and BSA.D374: a fixture either flag replays ships its input whether it builds or throws.
+  if ('input' in replay) files.set(replay.input, goldenText(document));
   let b: ShellBuild;
   try {
     b = await buildShellDetailed(f);
   } catch (e) {
     const error = errorMessage(e), residueClass = residueClassOf(g, [throwsOutcome(error)]);
-    const entry: GoldenEntry = replay.cppReplayable
-      ? {fixture, cppReplayable: true, expectedGenus, clean: false, residueClass, input, error}
-      : {fixture, cppReplayable: false, reasons: replay.reasons, expectedGenus, clean: false, residueClass, error};
-    return {files, entry};
+    return {files, entry: {fixture, ...replay, expectedGenus, clean: false, residueClass, error}};
   }
   const shell = `${fixture}.json`, union = `${fixture}.union.json`, measuredGenus = componentGenera(b.union.mesh);
   // Decision 161, finding 3: a shell read from a document names the document's own Rings and sides, and so does its
@@ -389,16 +407,9 @@ export async function goldenBuilt(g: GoldenFixture): Promise<GoldenBuilt> {
   const report = out.report, violations = invariantViolations(b, {genus: expectedGenus, cheeks: 0});
   files.set(shell, goldenText(out));
   files.set(union, goldenText(unionStages(fixture, b.union)));
-  if (replay.cppReplayable) {
-    const entry: GoldenEntry = violations.length
-      ? {fixture, cppReplayable: true, expectedGenus, measuredGenus, clean: false, residueClass: residueClassOf(g, violations), shell, union, input, report, violations}
-      : {fixture, cppReplayable: true, expectedGenus, measuredGenus, clean: true, shell, union, input, report, violations: []};
-    return {files, entry};
-  }
-  const {reasons} = replay;
   const entry: GoldenEntry = violations.length
-    ? {fixture, cppReplayable: false, reasons, expectedGenus, measuredGenus, clean: false, residueClass: residueClassOf(g, violations), shell, union, report, violations}
-    : {fixture, cppReplayable: false, reasons, expectedGenus, measuredGenus, clean: true, shell, union, report, violations: []};
+    ? {fixture, ...replay, expectedGenus, measuredGenus, clean: false, residueClass: residueClassOf(g, violations), shell, union, report, violations}
+    : {fixture, ...replay, expectedGenus, measuredGenus, clean: true, shell, union, report, violations: []};
   return {files, entry};
 }
 

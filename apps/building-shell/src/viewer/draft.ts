@@ -117,14 +117,14 @@ export const sameFixture = (a: ShellFixture, b: ShellFixture): boolean => stable
 
 // ---- Files and links (decisions 19 and 20) ----------------------------------------------------------------------------------
 
-/** A draft as an `input@1` file's text (decision 19): its provenance subject is the draft's name. */
+/** A draft as an `input@2` file's text (decision 19): its provenance subject is the draft's name. */
 export const draftJson = (f: ShellFixture): string => `${JSON.stringify(writeInput(f), null, 2)}\n`;
 
 export type ParsedDraft = {ok: true; fixture: ShellFixture} | {ok: false; errors: string[]};
 
 /** What `readInput` accepted does not break its own promises; if one is broken, it is a bug here or there, and says so. */
 function invariant(message: string): never {
-  throw new Error(`invariant broken in reading an input@1 file as a draft: ${message}`);
+  throw new Error(`invariant broken in reading an input@2 file as a draft: ${message}`);
 }
 
 /**
@@ -179,7 +179,7 @@ function readDraft(json: unknown, name: string): ReadDraft {
 }
 
 /**
- * Journal decision 198, N2: an `input@1` value read as a draft named `name`, by the same reconstruction a loaded file
+ * Journal decision 198, N2: an `input@2` value read as a draft named `name`, by the same reconstruction a loaded file
  * goes through. A defect case's input is read this way when it becomes a draft.
  */
 export function draftFixtureOfJson(json: unknown, name: string): ParsedDraft {
@@ -188,7 +188,7 @@ export function draftFixtureOfJson(json: unknown, name: string): ParsedDraft {
 }
 
 /**
- * Decisions 19 and 20: an `input@1` text read as a draft, through `readInput`. The draft's name is the file's provenance
+ * Decisions 19 and 20: an `input@2` text read as a draft, through `readInput`. The draft's name is the file's provenance
  * subject, which a download writes as the name, and `fallbackName` stands in only for the `name` argument `readInput`
  * takes. Download then load returns the draft itself, except for the `defaultDeg` of a Ring with all four sides listed.
  */
@@ -448,7 +448,7 @@ export function saveMark(state: {unfinished: boolean; buildsInFlight: number}, l
 
 /**
  * A draft as the text kept in `localStorage`: its fixture and its source, as plain JSON. It is the fixture itself, not
- * `input@1`, because a draft the wire refuses (a pitch of 3) must survive a reload too. History is not kept (decision 21).
+ * `input@2`, because a draft the wire refuses (a pitch of 3) must survive a reload too. History is not kept (decision 21).
  * With `building`, the text carries the mark of a build in progress (journal decision 198, M2).
  */
 export function serializeDraft(d: Draft, building?: BuildMark): string {

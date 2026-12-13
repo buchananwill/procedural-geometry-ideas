@@ -60,17 +60,24 @@ describe('the input files the selector reads', () => {
       'FlushOverReflex300', 'FlushOverReflex250', 'UpperUJoinedByEdgeContact', 'FullWingsProbe',
       // Holed roof decision 48: a defect case until the holed roof cured its cut-piece overshoot.
       'OffCentreCourtyard',
-      // Covered-storey roofs prediction 54: its rise is clipped away, so it is C++-replayable now (gable rise decision 17).
-      'Court5Seed1h300',
+      // BSA.D374: a rise golden, its input shipped because it is riseReplayable.
+      'Court5Seed1h300', 'Court16Seed1h250',
       'SplitBandMixedPitch', 'SplitBand45',
-      'GablePitchL', 'AsymmetricLScrambled', 'SB400-600B100S500g60r024', 'PitchRingConflictFileReversed', 'StoreyRingConflictFileReversed',
-      'BandPitchConflictFileReversed', 'HoleRingConflictFileReversed',
-      // Covered-storey roofs prediction 54: as Court5Seed1h300.
+      // BSA.D374: a rise golden, its input shipped because it is riseReplayable.
+      'SplitBandAllGable75',
+      'GablePitchL', 'AsymmetricLScrambled', 'SB400-600B100S500g60r024',
+      // BSA.D374: FlushRingConflict's, OverlapRingConflict's, ThreeRingConflict's and DistantRingConflict's oracles build
+      // a rise, so each ships its input as riseReplayable.
+      'FlushRingConflictFileReversed', 'OverlapRingConflictFileReversed', 'PitchRingConflictFileReversed', 'ThreeRingConflictFileReversed',
+      'StoreyRingConflictFileReversed', 'BandPitchConflictFileReversed', 'DistantRingConflictFileReversed', 'HoleRingConflictFileReversed',
+      // Holed roof decision 48: a defect case until the holed roof cured its Cheek; BSA.D374: a rise golden, riseReplayable.
       'Court14Seed7h250',
       // Holed roof decision 48: a defect case until the holed roof cured its cut-piece overshoot.
       'CourtyardAt22.5-45s',
       // Journal decisions 260 to 262 (WP-C2): a defect case until the solve dropped its fully internal Ring.
       'CourtyardJutSwapped',
+      // Journal decision 272 (WP-C3): the tuck oracle; BSA.D374: it builds a covered rise, and is riseReplayable.
+      'U8Seed6h300',
     ]);
   });
 

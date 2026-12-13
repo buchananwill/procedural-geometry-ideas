@@ -7,6 +7,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "NarrowUpperStorey.input.json",
    "expectedGenus": [
     0
    ],
@@ -37,6 +39,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "NarrowUpperStoreyGabled.input.json",
    "expectedGenus": [
     0
    ],
@@ -64,6 +68,8 @@
   {
    "fixture": "TallerUpper",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "TallerUpper.input.json",
    "expectedGenus": [
     0
    ],
@@ -73,7 +79,6 @@
    "clean": true,
    "shell": "TallerUpper.json",
    "union": "TallerUpper.union.json",
-   "input": "TallerUpper.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -92,6 +97,8 @@
   {
    "fixture": "Overhang",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "Overhang.input.json",
    "expectedGenus": [
     0
    ],
@@ -101,7 +108,6 @@
    "clean": true,
    "shell": "Overhang.json",
    "union": "Overhang.union.json",
-   "input": "Overhang.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -123,6 +129,8 @@
   {
    "fixture": "OverhangApexOnEave",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "OverhangApexOnEave.input.json",
    "expectedGenus": [
     0
    ],
@@ -132,7 +140,6 @@
    "clean": true,
    "shell": "OverhangApexOnEave.json",
    "union": "OverhangApexOnEave.union.json",
-   "input": "OverhangApexOnEave.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -154,6 +161,8 @@
   {
    "fixture": "Bridge",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "Bridge.input.json",
    "expectedGenus": [
     0
    ],
@@ -163,7 +172,6 @@
    "clean": true,
    "shell": "Bridge.json",
    "union": "Bridge.union.json",
-   "input": "Bridge.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -185,6 +193,8 @@
   {
    "fixture": "BridgeOverBlock",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "BridgeOverBlock.input.json",
    "expectedGenus": [
     1
    ],
@@ -194,7 +204,6 @@
    "clean": true,
    "shell": "BridgeOverBlock.json",
    "union": "BridgeOverBlock.union.json",
-   "input": "BridgeOverBlock.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -216,6 +225,8 @@
   {
    "fixture": "ValleyWings",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "ValleyWings.input.json",
    "expectedGenus": [
     0
    ],
@@ -225,7 +236,6 @@
    "clean": true,
    "shell": "ValleyWings.json",
    "union": "ValleyWings.union.json",
-   "input": "ValleyWings.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -246,6 +256,8 @@
   {
    "fixture": "ValleyWingsPierced",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "ValleyWingsPierced.input.json",
    "expectedGenus": [
     0
    ],
@@ -255,7 +267,6 @@
    "clean": true,
    "shell": "ValleyWingsPierced.json",
    "union": "ValleyWingsPierced.union.json",
-   "input": "ValleyWingsPierced.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -276,6 +287,8 @@
   {
    "fixture": "SingleStoreyT",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "SingleStoreyT.input.json",
    "expectedGenus": [
     0
    ],
@@ -285,7 +298,6 @@
    "clean": true,
    "shell": "SingleStoreyT.json",
    "union": "SingleStoreyT.union.json",
-   "input": "SingleStoreyT.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -306,6 +318,8 @@
   {
    "fixture": "DefaultChalet",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "DefaultChalet.input.json",
    "expectedGenus": [
     0
    ],
@@ -315,7 +329,6 @@
    "clean": true,
    "shell": "DefaultChalet.json",
    "union": "DefaultChalet.union.json",
-   "input": "DefaultChalet.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -334,6 +347,8 @@
   {
    "fixture": "Courtyard",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "Courtyard.input.json",
    "expectedGenus": [
     1
    ],
@@ -343,7 +358,6 @@
    "clean": true,
    "shell": "Courtyard.json",
    "union": "Courtyard.union.json",
-   "input": "Courtyard.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -367,6 +381,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "FlushRingConflict.input.json",
    "expectedGenus": [
     0
    ],
@@ -397,6 +413,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "FlushRingConflictSwapped.input.json",
    "expectedGenus": [
     0
    ],
@@ -427,6 +445,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "OverlapRingConflict.input.json",
    "expectedGenus": [
     0
    ],
@@ -456,6 +476,8 @@
   {
    "fixture": "OverlapRingConflictSwapped",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "OverlapRingConflictSwapped.input.json",
    "expectedGenus": [
     0
    ],
@@ -465,7 +487,6 @@
    "clean": true,
    "shell": "OverlapRingConflictSwapped.json",
    "union": "OverlapRingConflictSwapped.union.json",
-   "input": "OverlapRingConflictSwapped.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -486,6 +507,8 @@
   {
    "fixture": "PitchRingConflict",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "PitchRingConflict.input.json",
    "expectedGenus": [
     0
    ],
@@ -495,7 +518,6 @@
    "clean": true,
    "shell": "PitchRingConflict.json",
    "union": "PitchRingConflict.union.json",
-   "input": "PitchRingConflict.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -514,6 +536,8 @@
   {
    "fixture": "PitchRingConflictSwapped",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "PitchRingConflictSwapped.input.json",
    "expectedGenus": [
     0
    ],
@@ -523,7 +547,6 @@
    "clean": true,
    "shell": "PitchRingConflictSwapped.json",
    "union": "PitchRingConflictSwapped.union.json",
-   "input": "PitchRingConflictSwapped.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -545,6 +568,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "ThreeRingConflict.input.json",
    "expectedGenus": [
     0
    ],
@@ -575,6 +600,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "ThreeRingConflictSwapped.input.json",
    "expectedGenus": [
     0
    ],
@@ -605,6 +632,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "DistantRingConflict.input.json",
    "expectedGenus": [
     0
    ],
@@ -637,6 +666,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "DistantRingConflictSwapped.input.json",
    "expectedGenus": [
     0
    ],
@@ -666,6 +697,8 @@
   {
    "fixture": "StoreyRingConflict",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "StoreyRingConflict.input.json",
    "expectedGenus": [
     0
    ],
@@ -675,7 +708,6 @@
    "clean": true,
    "shell": "StoreyRingConflict.json",
    "union": "StoreyRingConflict.union.json",
-   "input": "StoreyRingConflict.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -694,6 +726,8 @@
   {
    "fixture": "StoreyRingConflictSwapped",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "StoreyRingConflictSwapped.input.json",
    "expectedGenus": [
     0
    ],
@@ -703,7 +737,6 @@
    "clean": true,
    "shell": "StoreyRingConflictSwapped.json",
    "union": "StoreyRingConflictSwapped.union.json",
-   "input": "StoreyRingConflictSwapped.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -722,6 +755,8 @@
   {
    "fixture": "HoleRingConflict",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "HoleRingConflict.input.json",
    "expectedGenus": [
     1
    ],
@@ -731,7 +766,6 @@
    "clean": true,
    "shell": "HoleRingConflict.json",
    "union": "HoleRingConflict.union.json",
-   "input": "HoleRingConflict.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -752,6 +786,8 @@
   {
    "fixture": "HoleRingConflictSwapped",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "HoleRingConflictSwapped.input.json",
    "expectedGenus": [
     1
    ],
@@ -761,7 +797,6 @@
    "clean": true,
    "shell": "HoleRingConflictSwapped.json",
    "union": "HoleRingConflictSwapped.union.json",
-   "input": "HoleRingConflictSwapped.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -782,6 +817,8 @@
   {
    "fixture": "BandPitchConflict",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "BandPitchConflict.input.json",
    "expectedGenus": [
     1
    ],
@@ -791,7 +828,6 @@
    "clean": true,
    "shell": "BandPitchConflict.json",
    "union": "BandPitchConflict.union.json",
-   "input": "BandPitchConflict.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -814,6 +850,8 @@
   {
    "fixture": "BandPitchConflictSwapped",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "BandPitchConflictSwapped.input.json",
    "expectedGenus": [
     1
    ],
@@ -823,7 +861,6 @@
    "clean": true,
    "shell": "BandPitchConflictSwapped.json",
    "union": "BandPitchConflictSwapped.union.json",
-   "input": "BandPitchConflictSwapped.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -849,6 +886,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "PortNarrowUpper300.input.json",
    "expectedGenus": [
     0
    ],
@@ -879,6 +918,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "PortNarrowUpperGabled300.input.json",
    "expectedGenus": [
     0
    ],
@@ -909,6 +950,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "PortPokeOut300.input.json",
    "expectedGenus": [
     0
    ],
@@ -939,6 +982,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "PortPokeOut250.input.json",
    "expectedGenus": [
     0
    ],
@@ -966,6 +1011,8 @@
   {
    "fixture": "FlushOverReflex300",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "FlushOverReflex300.input.json",
    "expectedGenus": [
     0
    ],
@@ -975,7 +1022,6 @@
    "clean": true,
    "shell": "FlushOverReflex300.json",
    "union": "FlushOverReflex300.union.json",
-   "input": "FlushOverReflex300.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -999,6 +1045,8 @@
   {
    "fixture": "FlushOverReflex250",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "FlushOverReflex250.input.json",
    "expectedGenus": [
     0
    ],
@@ -1008,7 +1056,6 @@
    "clean": true,
    "shell": "FlushOverReflex250.json",
    "union": "FlushOverReflex250.union.json",
-   "input": "FlushOverReflex250.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1034,6 +1081,11 @@
    "cppReplayable": false,
    "reasons": [
     "corner off the Cell lattice"
+   ],
+   "riseReplayable": false,
+   "riseReasons": [
+    "corner off the Cell lattice",
+    "a run end off the Cell lattice"
    ],
    "expectedGenus": [
     0
@@ -1072,6 +1124,11 @@
    "reasons": [
     "corner off the Cell lattice"
    ],
+   "riseReplayable": false,
+   "riseReasons": [
+    "corner off the Cell lattice",
+    "a run end off the Cell lattice"
+   ],
    "expectedGenus": [
     0
    ],
@@ -1108,6 +1165,11 @@
    "cppReplayable": false,
    "reasons": [
     "corner off the Cell lattice"
+   ],
+   "riseReplayable": false,
+   "riseReasons": [
+    "corner off the Cell lattice",
+    "a run end off the Cell lattice"
    ],
    "expectedGenus": [
     0
@@ -1146,6 +1208,11 @@
    "reasons": [
     "corner off the Cell lattice"
    ],
+   "riseReplayable": false,
+   "riseReasons": [
+    "corner off the Cell lattice",
+    "a run end off the Cell lattice"
+   ],
    "expectedGenus": [
     0
    ],
@@ -1183,6 +1250,11 @@
    "reasons": [
     "corner off the Cell lattice"
    ],
+   "riseReplayable": false,
+   "riseReasons": [
+    "corner off the Cell lattice",
+    "a run end off the Cell lattice"
+   ],
    "expectedGenus": [
     0
    ],
@@ -1215,6 +1287,11 @@
    "reasons": [
     "corner off the Cell lattice"
    ],
+   "riseReplayable": false,
+   "riseReasons": [
+    "corner off the Cell lattice",
+    "a run end off the Cell lattice"
+   ],
    "expectedGenus": [
     0
    ],
@@ -1244,6 +1321,8 @@
   {
    "fixture": "UpperUJoinedByEdgeContact",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "UpperUJoinedByEdgeContact.input.json",
    "expectedGenus": [
     0
    ],
@@ -1253,7 +1332,6 @@
    "clean": true,
    "shell": "UpperUJoinedByEdgeContact.json",
    "union": "UpperUJoinedByEdgeContact.union.json",
-   "input": "UpperUJoinedByEdgeContact.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1277,6 +1355,8 @@
   {
    "fixture": "FullWingsProbe",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "FullWingsProbe.input.json",
    "expectedGenus": [
     1
    ],
@@ -1286,7 +1366,6 @@
    "clean": true,
    "shell": "FullWingsProbe.json",
    "union": "FullWingsProbe.union.json",
-   "input": "FullWingsProbe.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1307,6 +1386,8 @@
   {
    "fixture": "OffCentreCourtyard",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "OffCentreCourtyard.input.json",
    "expectedGenus": [
     1
    ],
@@ -1316,7 +1397,6 @@
    "clean": true,
    "shell": "OffCentreCourtyard.json",
    "union": "OffCentreCourtyard.union.json",
-   "input": "OffCentreCourtyard.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1337,6 +1417,8 @@
   {
    "fixture": "Court5Seed1h300",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "Court5Seed1h300.input.json",
    "expectedGenus": [
     1
    ],
@@ -1346,7 +1428,6 @@
    "clean": true,
    "shell": "Court5Seed1h300.json",
    "union": "Court5Seed1h300.union.json",
-   "input": "Court5Seed1h300.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1370,6 +1451,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "Court16Seed1h250.input.json",
    "expectedGenus": [
     1
    ],
@@ -1401,6 +1484,11 @@
    "cppReplayable": false,
    "reasons": [
     "corner off the Cell lattice"
+   ],
+   "riseReplayable": false,
+   "riseReasons": [
+    "corner off the Cell lattice",
+    "a run end off the Cell lattice"
    ],
    "expectedGenus": [
     0,
@@ -1436,6 +1524,11 @@
    "reasons": [
     "corner off the Cell lattice"
    ],
+   "riseReplayable": false,
+   "riseReasons": [
+    "corner off the Cell lattice",
+    "a run end off the Cell lattice"
+   ],
    "expectedGenus": [
     0,
     0
@@ -1468,6 +1561,8 @@
   {
    "fixture": "SplitBandMixedPitch",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "SplitBandMixedPitch.input.json",
    "expectedGenus": [
     1
    ],
@@ -1477,7 +1572,6 @@
    "clean": true,
    "shell": "SplitBandMixedPitch.json",
    "union": "SplitBandMixedPitch.union.json",
-   "input": "SplitBandMixedPitch.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1498,6 +1592,8 @@
   {
    "fixture": "SplitBand45",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "SplitBand45.input.json",
    "expectedGenus": [
     1
    ],
@@ -1507,7 +1603,6 @@
    "clean": true,
    "shell": "SplitBand45.json",
    "union": "SplitBand45.union.json",
-   "input": "SplitBand45.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1531,6 +1626,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "SplitBandAllGable75.input.json",
    "expectedGenus": [
     1
    ],
@@ -1565,6 +1662,8 @@
   {
    "fixture": "GablePitchL",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "GablePitchL.input.json",
    "expectedGenus": [
     0
    ],
@@ -1574,7 +1673,6 @@
    "clean": true,
    "shell": "GablePitchL.json",
    "union": "GablePitchL.union.json",
-   "input": "GablePitchL.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1595,6 +1693,8 @@
   {
    "fixture": "AsymmetricLScrambled",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "AsymmetricLScrambled.input.json",
    "expectedGenus": [
     0
    ],
@@ -1604,7 +1704,6 @@
    "clean": true,
    "shell": "AsymmetricLScrambled.json",
    "union": "AsymmetricLScrambled.union.json",
-   "input": "AsymmetricLScrambled.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1625,6 +1724,8 @@
   {
    "fixture": "SB400-600B100S500g60r024",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "SB400-600B100S500g60r024.input.json",
    "expectedGenus": [
     1
    ],
@@ -1634,7 +1735,6 @@
    "clean": true,
    "shell": "SB400-600B100S500g60r024.json",
    "union": "SB400-600B100S500g60r024.union.json",
-   "input": "SB400-600B100S500g60r024.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1658,6 +1758,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "FlushRingConflictFileReversed.input.json",
    "expectedGenus": [
     0
    ],
@@ -1688,6 +1790,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "OverlapRingConflictFileReversed.input.json",
    "expectedGenus": [
     0
    ],
@@ -1717,6 +1821,8 @@
   {
    "fixture": "PitchRingConflictFileReversed",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "PitchRingConflictFileReversed.input.json",
    "expectedGenus": [
     0
    ],
@@ -1726,7 +1832,6 @@
    "clean": true,
    "shell": "PitchRingConflictFileReversed.json",
    "union": "PitchRingConflictFileReversed.union.json",
-   "input": "PitchRingConflictFileReversed.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1748,6 +1853,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "ThreeRingConflictFileReversed.input.json",
    "expectedGenus": [
     0
    ],
@@ -1775,6 +1882,8 @@
   {
    "fixture": "StoreyRingConflictFileReversed",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "StoreyRingConflictFileReversed.input.json",
    "expectedGenus": [
     0
    ],
@@ -1784,7 +1893,6 @@
    "clean": true,
    "shell": "StoreyRingConflictFileReversed.json",
    "union": "StoreyRingConflictFileReversed.union.json",
-   "input": "StoreyRingConflictFileReversed.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1803,6 +1911,8 @@
   {
    "fixture": "BandPitchConflictFileReversed",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "BandPitchConflictFileReversed.input.json",
    "expectedGenus": [
     1
    ],
@@ -1812,7 +1922,6 @@
    "clean": true,
    "shell": "BandPitchConflictFileReversed.json",
    "union": "BandPitchConflictFileReversed.union.json",
-   "input": "BandPitchConflictFileReversed.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1838,6 +1947,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "DistantRingConflictFileReversed.input.json",
    "expectedGenus": [
     0
    ],
@@ -1867,6 +1978,8 @@
   {
    "fixture": "HoleRingConflictFileReversed",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "HoleRingConflictFileReversed.input.json",
    "expectedGenus": [
     1
    ],
@@ -1876,7 +1989,6 @@
    "clean": true,
    "shell": "HoleRingConflictFileReversed.json",
    "union": "HoleRingConflictFileReversed.union.json",
-   "input": "HoleRingConflictFileReversed.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1897,6 +2009,8 @@
   {
    "fixture": "Court14Seed7h250",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "Court14Seed7h250.input.json",
    "expectedGenus": [
     1
    ],
@@ -1906,7 +2020,6 @@
    "clean": true,
    "shell": "Court14Seed7h250.json",
    "union": "Court14Seed7h250.union.json",
-   "input": "Court14Seed7h250.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1927,6 +2040,8 @@
   {
    "fixture": "CourtyardAt22.5-45s",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "CourtyardAt22.5-45s.input.json",
    "expectedGenus": [
     1
    ],
@@ -1936,7 +2051,6 @@
    "clean": true,
    "shell": "CourtyardAt22.5-45s.json",
    "union": "CourtyardAt22.5-45s.union.json",
-   "input": "CourtyardAt22.5-45s.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -1958,6 +2072,13 @@
    "fixture": "G5.86h250",
    "cppReplayable": false,
    "reasons": [
+    "readInput refuses it: Ring 0 (model index 0) side 0 run 0 is solved GableEnd at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)",
+    "readInput refuses it: Ring 0 (model index 0) side 1 run 0 is solved Pitched at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)",
+    "readInput refuses it: Ring 0 (model index 0) side 2 run 0 is solved Pitched at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)",
+    "readInput refuses it: Ring 0 (model index 0) side 3 run 0 is solved Pitched at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)"
+   ],
+   "riseReplayable": false,
+   "riseReasons": [
     "readInput refuses it: Ring 0 (model index 0) side 0 run 0 is solved GableEnd at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)",
     "readInput refuses it: Ring 0 (model index 0) side 1 run 0 is solved Pitched at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)",
     "readInput refuses it: Ring 0 (model index 0) side 2 run 0 is solved Pitched at 5.86 degrees, outside [7, 75] (journal decisions 143, 144 and 153)",
@@ -1993,6 +2114,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "SplitCourt1Seed1h250.input.json",
    "expectedGenus": [
     1
    ],
@@ -2026,6 +2149,8 @@
   {
    "fixture": "ApexEdge5",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "ApexEdge5.input.json",
    "expectedGenus": [
     0
    ],
@@ -2036,7 +2161,6 @@
    "residueClass": "sub-tolerance roof feature",
    "shell": "ApexEdge5.json",
    "union": "ApexEdge5.union.json",
-   "input": "ApexEdge5.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -2061,6 +2185,8 @@
   {
    "fixture": "BridgeOverBlockAt45",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "BridgeOverBlockAt45.input.json",
    "expectedGenus": [
     1
    ],
@@ -2071,7 +2197,6 @@
    "residueClass": "roof meets the floor above",
    "shell": "BridgeOverBlockAt45.json",
    "union": "BridgeOverBlockAt45.union.json",
-   "input": "BridgeOverBlockAt45.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -2096,6 +2221,8 @@
   {
    "fixture": "CourtyardJutSwapped",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "CourtyardJutSwapped.input.json",
    "expectedGenus": [
     1
    ],
@@ -2105,7 +2232,6 @@
    "clean": true,
    "shell": "CourtyardJutSwapped.json",
    "union": "CourtyardJutSwapped.union.json",
-   "input": "CourtyardJutSwapped.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -2131,6 +2257,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "U8Seed6h300.input.json",
    "expectedGenus": [
     0
    ],
@@ -2164,6 +2292,10 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": false,
+   "riseReasons": [
+    "a run end off the Cell lattice"
+   ],
    "expectedGenus": [
     0
    ],
@@ -2195,6 +2327,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "CornerRise.input.json",
    "expectedGenus": [
     0
    ],
@@ -2226,6 +2360,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "RiseBeforeTStem.input.json",
    "expectedGenus": [
     0
    ],
@@ -2255,6 +2391,8 @@
   {
    "fixture": "FlushT",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "FlushT.input.json",
    "expectedGenus": [
     0
    ],
@@ -2264,7 +2402,6 @@
    "clean": true,
    "shell": "FlushT.json",
    "union": "FlushT.union.json",
-   "input": "FlushT.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -2288,6 +2425,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "FlushTSwapped.input.json",
    "expectedGenus": [
     0
    ],
@@ -2321,6 +2460,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "AdjacentRises.input.json",
    "expectedGenus": [
     0
    ],
@@ -2352,6 +2493,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "CourtyardRiseFacingWing.input.json",
    "expectedGenus": [
     1
    ],
@@ -2385,6 +2528,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "CourtyardRiseOnOuterWall.input.json",
    "expectedGenus": [
     1
    ],
@@ -2418,6 +2563,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "TruncatedRise.input.json",
    "expectedGenus": [
     0
    ],
@@ -2449,6 +2596,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "FlatTopRise.input.json",
    "expectedGenus": [
     0
    ],
@@ -2480,6 +2629,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "OverhangCappedRise.input.json",
    "expectedGenus": [
     0
    ],
@@ -2514,6 +2665,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "SetBackCappedRise.input.json",
    "expectedGenus": [
     0
    ],
@@ -2544,6 +2697,8 @@
    "reasons": [
     "a side not one run from 0 to its length"
    ],
+   "riseReplayable": true,
+   "input": "BuriedRise.input.json",
    "expectedGenus": [
     0
    ],
@@ -2574,6 +2729,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "GableBesideHip.input.json",
    "expectedGenus": [
     0
    ],
@@ -2606,6 +2763,8 @@
    "reasons": [
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "GableBesideHipSouthWing.input.json",
    "expectedGenus": [
     0
    ],
@@ -2639,6 +2798,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "RiseFacingGabledWall.input.json",
    "expectedGenus": [
     0
    ],
@@ -2670,6 +2831,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "RiseFacingRiseWall.input.json",
    "expectedGenus": [
     0
    ],
@@ -2701,6 +2864,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "RiseRunsToFarGable.input.json",
    "expectedGenus": [
     0
    ],
@@ -2732,6 +2897,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "RiseBeforeTStemBarRisen.input.json",
    "expectedGenus": [
     0
    ],
@@ -2765,6 +2932,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "OppositeGablesT65.input.json",
    "expectedGenus": [
     0
    ],
@@ -2798,6 +2967,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "OppositeGablesT75.input.json",
    "expectedGenus": [
     0
    ],
@@ -2831,6 +3002,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "OppositeGablesTCovered.input.json",
    "expectedGenus": [
     0
    ],
@@ -2864,6 +3037,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "OppositeGablesTUnequal.input.json",
    "expectedGenus": [
     0
    ],
@@ -2897,6 +3072,8 @@
     "a side not one run from 0 to its length",
     "a gable rise, which the C++ port does not build yet (gable rise decision 17)"
    ],
+   "riseReplayable": true,
+   "input": "GableOnSharedWall.input.json",
    "expectedGenus": [
     0
    ],
@@ -2924,6 +3101,8 @@
   {
    "fixture": "CourtyardWingsBothSides",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "CourtyardWingsBothSides.input.json",
    "expectedGenus": [
     1
    ],
@@ -2933,7 +3112,6 @@
    "clean": true,
    "shell": "CourtyardWingsBothSides.json",
    "union": "CourtyardWingsBothSides.union.json",
-   "input": "CourtyardWingsBothSides.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -2956,6 +3134,8 @@
   {
    "fixture": "CourtyardJutWing",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "CourtyardJutWing.input.json",
    "expectedGenus": [
     1
    ],
@@ -2965,7 +3145,6 @@
    "clean": true,
    "shell": "CourtyardJutWing.json",
    "union": "CourtyardJutWing.union.json",
-   "input": "CourtyardJutWing.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -2986,6 +3165,8 @@
   {
    "fixture": "TwoCourtyards",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "TwoCourtyards.input.json",
    "expectedGenus": [
     2
    ],
@@ -2995,7 +3176,6 @@
    "clean": true,
    "shell": "TwoCourtyards.json",
    "union": "TwoCourtyards.union.json",
-   "input": "TwoCourtyards.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -3016,6 +3196,8 @@
   {
    "fixture": "CourtyardInCourtyard",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "CourtyardInCourtyard.input.json",
    "expectedGenus": [
     1,
     1
@@ -3027,7 +3209,6 @@
    "clean": true,
    "shell": "CourtyardInCourtyard.json",
    "union": "CourtyardInCourtyard.union.json",
-   "input": "CourtyardInCourtyard.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -3048,6 +3229,8 @@
   {
    "fixture": "CourtL",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "CourtL.input.json",
    "expectedGenus": [
     1
    ],
@@ -3057,7 +3240,6 @@
    "clean": true,
    "shell": "CourtL.json",
    "union": "CourtL.union.json",
-   "input": "CourtL.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -3078,6 +3260,8 @@
   {
    "fixture": "JutMidWall",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "JutMidWall.input.json",
    "expectedGenus": [
     1
    ],
@@ -3087,7 +3271,6 @@
    "clean": true,
    "shell": "JutMidWall.json",
    "union": "JutMidWall.union.json",
-   "input": "JutMidWall.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -3108,6 +3291,8 @@
   {
    "fixture": "BandRunsOnPastWing",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "BandRunsOnPastWing.input.json",
    "expectedGenus": [
     1
    ],
@@ -3117,7 +3302,6 @@
    "clean": true,
    "shell": "BandRunsOnPastWing.json",
    "union": "BandRunsOnPastWing.union.json",
-   "input": "BandRunsOnPastWing.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -3138,6 +3322,8 @@
   {
    "fixture": "BandRunsOnPastWingMirrorY",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "BandRunsOnPastWingMirrorY.input.json",
    "expectedGenus": [
     1
    ],
@@ -3147,7 +3333,6 @@
    "clean": true,
    "shell": "BandRunsOnPastWingMirrorY.json",
    "union": "BandRunsOnPastWingMirrorY.union.json",
-   "input": "BandRunsOnPastWingMirrorY.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -3168,6 +3353,8 @@
   {
    "fixture": "JutAlignedS",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "JutAlignedS.input.json",
    "expectedGenus": [
     1
    ],
@@ -3177,7 +3364,6 @@
    "clean": true,
    "shell": "JutAlignedS.json",
    "union": "JutAlignedS.union.json",
-   "input": "JutAlignedS.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -3198,6 +3384,8 @@
   {
    "fixture": "JutAlignedN",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "JutAlignedN.input.json",
    "expectedGenus": [
     1
    ],
@@ -3207,7 +3395,6 @@
    "clean": true,
    "shell": "JutAlignedN.json",
    "union": "JutAlignedN.union.json",
-   "input": "JutAlignedN.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -3228,6 +3415,8 @@
   {
    "fixture": "JutBelowWing",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "JutBelowWing.input.json",
    "expectedGenus": [
     1
    ],
@@ -3237,7 +3426,6 @@
    "clean": true,
    "shell": "JutBelowWing.json",
    "union": "JutBelowWing.union.json",
-   "input": "JutBelowWing.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -3258,6 +3446,8 @@
   {
    "fixture": "JutBelowWingMirrorY",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "JutBelowWingMirrorY.input.json",
    "expectedGenus": [
     1
    ],
@@ -3267,7 +3457,6 @@
    "clean": true,
    "shell": "JutBelowWingMirrorY.json",
    "union": "JutBelowWingMirrorY.union.json",
-   "input": "JutBelowWingMirrorY.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -3288,6 +3477,8 @@
   {
    "fixture": "TwoHolesProbe",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "TwoHolesProbe.input.json",
    "expectedGenus": [
     2
    ],
@@ -3297,7 +3488,6 @@
    "clean": true,
    "shell": "TwoHolesProbe.json",
    "union": "TwoHolesProbe.union.json",
-   "input": "TwoHolesProbe.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -3318,6 +3508,8 @@
   {
    "fixture": "TwoCourtyardsDraft",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "TwoCourtyardsDraft.input.json",
    "expectedGenus": [
     2
    ],
@@ -3327,7 +3519,6 @@
    "clean": true,
    "shell": "TwoCourtyardsDraft.json",
    "union": "TwoCourtyardsDraft.union.json",
-   "input": "TwoCourtyardsDraft.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,
@@ -3348,6 +3539,8 @@
   {
    "fixture": "CourtL-draft",
    "cppReplayable": true,
+   "riseReplayable": true,
+   "input": "CourtL-draft.input.json",
    "expectedGenus": [
     1
    ],
@@ -3357,7 +3550,6 @@
    "clean": true,
    "shell": "CourtL-draft.json",
    "union": "CourtL-draft.union.json",
-   "input": "CourtL-draft.input.json",
    "report": {
     "conflicts": [],
     "survivingInternal": 0,

@@ -8,7 +8,7 @@ import {pinnedGroupLabel} from './pinned-cases.ts';
 import type {PinnedCase} from './pinned-cases.ts';
 import type {ResearchEntry} from './research-cases.ts';
 
-/** A fixture the page reads from a committed `input@1` file: its name (the selector's value and `#hash`) and its URL path. */
+/** A fixture the page reads from a committed `input@2` file: its name (the selector's value and `#hash`) and its URL path. */
 export interface InputFile { name: string; path: string }
 
 /** An input file as the page fetched it: the file, and its JSON as parsed, not yet read by `readInput`. */

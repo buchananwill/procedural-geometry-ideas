@@ -2,11 +2,14 @@
 title: "C++ port handoff: bringing the skeleton solver up to date with e2544d4..HEAD"
 type: technical-reference
 area: straight-skeleton
-status: active
+status: archived
 date: 2026-09-10
 ---
 
 # C++ port handoff: bringing the skeleton solver up to date with `e2544d4..HEAD`
+
+> **Archived 2026-11-19.** The port conforms to `f7b6091`, which this document specified. The delta from `f7b6091` is
+> [cpp-port-handoff-02.md](./cpp-port-handoff-02.md), whose §4 replaces this document's file map (§3.16).
 
 ## 0. Scope and how to read
 

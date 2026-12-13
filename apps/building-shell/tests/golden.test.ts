@@ -12,17 +12,19 @@ import {UnionWall, storeyLoops, unionWallForms} from '../src/ring-forms.ts';
 import {RING_SIDES, ShellFixture, fixtureByName, ring, storeysOf} from '../src/fixture.ts';
 import {
   BUILDS_A_RISE, GoldenEntry, GoldenEntrySchema, GoldenManifest, GoldenManifestSchema, LIVE_RESIDUE_CLASSES, MANIFEST_FILE, NOT_ONE_WHOLE_RUN, RESIDUE_CLASS_NAMES,
-  RETIRED_RESIDUE_CLASSES, Replayability, UnionStages, buildsARise,
-  cppReplayability, cppReplayabilityOf, goldenText, unionStages,
+  RETIRED_RESIDUE_CLASSES, RUNS_NOT_TILING, RUN_END_OFF_LATTICE, Replayability, RiseReplayability, UnionStages, buildsARise,
+  cppReplayability, cppReplayabilityOf, goldenText, riseReplayability, riseReplayabilityOf, snappedSides, unionStages,
 } from '../src/golden.ts';
+import type {SideRun} from '../src/fixture.ts';
+import {DEFAULT_RISE_FACING} from '../src/ring-forms.ts';
 import {BuildingShell, buildShellDetailed} from '../src/shell.ts';
 import {withFileModelIndices} from '../src/wire/dump.ts';
-import {readInput, writeInput} from '../src/wire/input-adapter.ts';
-import type {BuildingShellInputV1, WireRun, WireVec2} from '../src/wire/input-types.ts';
+import {WIRE_FORMS, WiredSettings, readInput, runSettings, snapRunSpans, writeInput} from '../src/wire/input-adapter.ts';
+import type {BuildingShellInputV2, WireRun, WireVec2} from '../src/wire/input-types.ts';
 import {planStorey, roofForms} from '../src/storey.ts';
 import {
   GOLDEN_FIXTURES, MODEL_ORDER_CONFLICTS, MODEL_ORDER_ORACLES, RESIDUE_CLASSES, RING_DROP_ORACLES, RULE_ORACLES, UNMOVED_BY_FILE_ORDER, fileReversedName,
-  REFUSED_GOLDEN_CLASSES, filesOfFixture, goldenExport, goldenInput,
+  REFUSED_GOLDEN_CLASSES, filesOfFixture, goldenExport, goldenInput, replayFields,
 } from './golden-fixtures.ts';
 import {ORDER_FLAG, multiRunDocument} from './wire-round-trip-cases.ts';
 import type {RunTuple} from './wire-round-trip-cases.ts';
@@ -125,6 +127,22 @@ describe('the golden set (journal decisions 129 and 131): a fresh export is the 
       expect(GoldenEntrySchema.safeParse(bare).success).toBe(false);
     }
   });
+
+  // BSA.D374: an entry names its input exactly when either flag holds, and no entry is cppReplayable without being
+  // riseReplayable.
+  it('refuses a riseReplayable entry without its input, an input on an entry neither flag replays, and cppReplayable without riseReplayable (BSA.D374)', () => {
+    const riseOnly = MANIFEST.fixtures.find(e => !e.cppReplayable && e.riseReplayable);
+    const neither = MANIFEST.fixtures.find(e => !e.riseReplayable);
+    const both = MANIFEST.fixtures.find(isReplayableEntry);
+    if (!riseOnly || !('input' in riseOnly) || !neither || !both) throw new Error('the manifest holds no entry of each replay state');
+    const {input: _, ...bare} = riseOnly;
+    expect(GoldenEntrySchema.safeParse(riseOnly).success).toBe(true);
+    expect(GoldenEntrySchema.safeParse(bare).success).toBe(false);
+    expect(GoldenEntrySchema.safeParse({...neither, input: `${neither.fixture}.input.json`}).success).toBe(false);
+    expect(GoldenEntrySchema.safeParse({...both, riseReplayable: false, riseReasons: [RUN_END_OFF_LATTICE]}).success).toBe(false);
+    const {riseReplayable: _r, ...flagless} = both;
+    expect(GoldenEntrySchema.safeParse(flagless).success).toBe(false);
+  });
 });
 
 describe("the golden additions: decisions 156's F3 and 161's rule oracles, and 156's F4 residue classes", () => {
@@ -167,7 +185,7 @@ describe("the golden additions: decisions 156's F3 and 161's rule oracles, and 1
   // Decision 161, finding 3: the committed shell names the document's own Rings and sides, not the fixture's positions or
   // compass order. Ring 0 of the L is model index 7, written from its corner 1, so its W gable (compass 3) is its side 2.
   it("AsymmetricLScrambled: its document starts each Ring at another corner under sparse model indices, and its shell names the file's own sides", () => {
-    const doc = JSON.parse(committed('AsymmetricLScrambled.input.json')) as BuildingShellInputV1;
+    const doc = JSON.parse(committed('AsymmetricLScrambled.input.json')) as BuildingShellInputV2;
     expect(doc.rings.map(r => [r.ringIndex, r.modelIndex, r.corners[0]])).toEqual([[0, 7, {x: 1000, y: 0}], [1, 20, {x: 1000, y: 800}]]);
     const shell = JSON.parse(committed('AsymmetricLScrambled.json')) as BuildingShell;
     expect(shell.faces.filter(x => x.tag.kind === 'Gable').map(x => x.sources)).toEqual([[{ringModelIndex: 7, side: 2}]]);
@@ -192,7 +210,7 @@ describe("the golden additions: decisions 156's F3 and 161's rule oracles, and 1
   // manifest report and shell file both name the dropped Ring.
   it.each(RING_DROP_ORACLES.map(g => [g.fixture.name, g] as const))('%s: a clean, replayable oracle whose input keeps the Ring its report drops', (name, g) => {
     expect(entry(name)).toMatchObject({clean: true, cppReplayable: true, violations: [], input: `${name}.input.json`, report: {droppedRings: [1]}});
-    const doc = JSON.parse(committed(`${name}.input.json`)) as BuildingShellInputV1;
+    const doc = JSON.parse(committed(`${name}.input.json`)) as BuildingShellInputV2;
     expect(doc.rings).toHaveLength(g.fixture.rings.length);
     expect((JSON.parse(committed(`${name}.json`)) as BuildingShell).report.droppedRings).toEqual([1]);
   });
@@ -222,13 +240,14 @@ describe("the golden additions: decisions 156's F3 and 161's rule oracles, and 1
  * reversal could not show.
  */
 describe('the model-order oracle (journal decision 164, finding 2)', () => {
-  // The document is the oracle's own, read from its golden fixture: one whose fixture builds a rise ships no input file
-  // (gable rise decision 17), but its document is still the one its shell was read from.
+  // The document is the oracle's own, read from its golden fixture: one neither flag replays ships no input file (gable
+  // rise decision 17, BSA.D374), but its document is still the one its shell was read from.
   it.each(MODEL_ORDER_CONFLICTS.map(fileReversedName))('%s: its document lists the Rings in reverse model order, each ringIndex its position, and is flagged', name => {
     const g = MODEL_ORDER_ORACLES.find(x => x.fixture.name === name);
     if (!g?.file) throw new Error(`${name} is not read from a document`);
     const doc = g.file.document;
-    if (cppReplayabilityOf(doc).cppReplayable) expect(JSON.parse(committed(`${name}.input.json`))).toEqual(doc);
+    const e = MANIFEST.fixtures.find(x => x.fixture === name);
+    if (e && 'input' in e) expect(JSON.parse(committed(e.input))).toEqual(doc);
     const models = doc.rings.map(r => r.modelIndex);
     expect(models.length).toBeGreaterThan(1);
     expect(models.every((m, i) => i === 0 || m < models[i - 1])).toBe(true);
@@ -296,16 +315,22 @@ describe('C++ replayability (journal decision 152, amended)', () => {
    * The rule restated: every reason a fixture's input is not replayable, in the rule's order. The reader's refusals
    * stand alone: the run shape is read only when it accepts (decision 181, B1).
    */
-  function reasons(w: BuildingShellInputV1): string[] {
-    const on = (v: number): boolean => Math.abs(v - 50 * Math.round(v / 50)) <= 1e-6;
+  function reasons(w: BuildingShellInputV2): string[] {
     const refusals = readBack(w);
+    return [...fileConditions(w), ...(refusals.length ? refusals : [...runShape(w), ...rises(w)])];
+  }
+
+  /** On the 50 cm lattice within 1e-6 cm. */
+  const on = (v: number): boolean => Math.abs(v - 50 * Math.round(v / 50)) <= 1e-6;
+
+  /** Conditions 1 to 5, read from the file as written, every one whatever the reader makes of it. */
+  function fileConditions(w: BuildingShellInputV2): string[] {
     return [
       ...(w.rings.every(r => r.corners.every(c => on(c.x) && on(c.y))) ? [] : ['corner off the Cell lattice']),
       ...(w.rings.every((r, i) => r.ringIndex === i) ? [] : ['ringIndex not its array position']),
       ...(w.cellSizeCm === 50 ? [] : ['cellSize not 50']),
       ...(on(w.storeyHeightCm) ? [] : ['storey height not a whole number of Cells']),
       ...(w.rings.every(r => r.baseStorey + r.storeys <= 32) ? [] : ['a Ring reaching past storey 32']),
-      ...(refusals.length ? refusals : [...runShape(w), ...rises(w)]),
     ];
   }
 
@@ -314,7 +339,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
    * restated from the pipeline's own derivation of each storey's union walls, journal decision 220's rises included, and
    * its covered rises (journal decision 243, rule 3).
    */
-  function rises(w: BuildingShellInputV1): string[] {
+  function rises(w: BuildingShellInputV2): string[] {
     const r = readInput(JSON.parse(JSON.stringify(w)), 'rises');
     if (!r.ok) return [];
     // Journal decisions 222 (L1) and 224: only a PlanRefusal falls back, to the per-extent derivation, whose own refusal
@@ -340,7 +365,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
    * Side `j` carries exactly one run, from 0 to the length between its corners snapped to the 1/1024 cm grid, each end
    * within the wire's 1e-6 cm slack.
    */
-  function runShape(w: BuildingShellInputV1): string[] {
+  function runShape(w: BuildingShellInputV2): string[] {
     const snap = (v: number): number => Math.round(v * 1024) / 1024;
     const oneWholeRun = (corners: readonly WireVec2[], j: number, runs: readonly WireRun[]): boolean => {
       const a = corners[j], b = corners[(j + 1) % corners.length];
@@ -351,18 +376,45 @@ describe('C++ replayability (journal decision 152, amended)', () => {
   }
 
   /** Decision 158, 2's condition: the prototype's own reader accepts the written file, or each refusal is a reason. */
-  function readBack(w: BuildingShellInputV1): string[] {
+  function readBack(w: BuildingShellInputV2): string[] {
     const r = readInput(JSON.parse(JSON.stringify(w)), 'readBack');
     return r.ok ? [] : r.errors.map(x => `readInput refuses it: ${x}`);
   }
 
-  // Decision 161, finding 1: a replayable fixture's input is written whether it builds or throws.
-  it.each(GOLDEN_FIXTURES.map(g => [g.fixture.name, g] as const))('%s: its flag and reasons agree with the rule, and its input is written exactly when replayable', (name, g) => {
+  /**
+   * BSA.D374, restated: every reason a fixture's input is not rise-replayable, in the rule's order. Conditions 1 to 6
+   * are `reasons`' own; on a document the reader accepts, each side's runs, snapped by spec 16's order along the side's
+   * snapped length, must tile it from 0 to that length, and every run end must lie on the 50 cm lattice within 1e-6 cm.
+   */
+  function riseReasons(w: BuildingShellInputV2): string[] {
+    const refusals = readBack(w);
+    if (refusals.length) return [...fileConditions(w), ...refusals];
+    const snap = (v: number): number => Math.round(v * 1024) / 1024;
+    const spansOf = (corners: readonly WireVec2[], j: number, runs: readonly WireRun[]): {length: number; spans: {start: number; end: number}[]} => {
+      const a = corners[j], b = corners[(j + 1) % corners.length];
+      const length = Math.abs(snap(b.x) - snap(a.x)) + Math.abs(snap(b.y) - snap(a.y));
+      return {length, spans: snapRunSpans(runs, length)};
+    };
+    const sides = w.rings.flatMap(r => r.sides.map((s, j) => spansOf(r.corners, j, s.runs)));
+    const tiles = sides.every(({length, spans}) => spans.length > 0 && spans.every((s, k) => Math.abs(s.start - (k ? spans[k - 1].end : 0)) <= 1e-6) && Math.abs(spans[spans.length - 1].end - length) <= 1e-6);
+    const lattice = sides.every(({spans}) => spans.every(s => on(s.start) && on(s.end)));
+    return [...fileConditions(w), ...(tiles ? [] : [RUNS_NOT_TILING]), ...(lattice ? [] : [RUN_END_OFF_LATTICE])];
+  }
+
+  // Decision 161, finding 1, and BSA.D374: an input is written, whether its fixture builds or throws, exactly when
+  // either flag holds.
+  it.each(GOLDEN_FIXTURES.map(g => [g.fixture.name, g] as const))('%s: both flags and their reasons agree with the rules, and its input is written exactly when either holds', (name, g) => {
     const e = MANIFEST.fixtures.find(x => x.fixture === name);
-    const why = reasons(goldenInput(g));
-    expect(e && {cppReplayable: e.cppReplayable, reasons: 'reasons' in e ? e.reasons : undefined, input: 'input' in e ? e.input : undefined}).toEqual(
-      why.length ? {cppReplayable: false, reasons: why, input: undefined} : {cppReplayable: true, reasons: undefined, input: `${name}.input.json`});
-    if (!why.length) expect(committed(`${name}.input.json`)).toBe(goldenText(goldenInput(g)));
+    const why = reasons(goldenInput(g)), riseWhy = riseReasons(goldenInput(g));
+    expect(e && {
+      cppReplayable: e.cppReplayable, reasons: 'reasons' in e ? e.reasons : undefined,
+      riseReplayable: e.riseReplayable, riseReasons: 'riseReasons' in e ? e.riseReasons : undefined, input: 'input' in e ? e.input : undefined,
+    }).toEqual({
+      cppReplayable: !why.length, reasons: why.length ? why : undefined,
+      riseReplayable: !riseWhy.length, riseReasons: riseWhy.length ? riseWhy : undefined,
+      input: why.length && riseWhy.length ? undefined : `${name}.input.json`,
+    });
+    if (!why.length || !riseWhy.length) expect(committed(`${name}.input.json`)).toBe(goldenText(goldenInput(g)));
   });
 
   it('refuses each condition by its own reason', () => {
@@ -391,7 +443,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
   const notWhole: Replayability = {cppReplayable: false, reasons: [NOT_ONE_WHOLE_RUN]};
 
   /** The 500 by 400 box hipped at 45°, as `writeInput` writes it, its side 0 (S) holding `runs` as written. */
-  const withSide0 = (runs: readonly RunTuple[]): BuildingShellInputV1 => {
+  const withSide0 = (runs: readonly RunTuple[]): BuildingShellInputV2 => {
     const w = writeInput(shellFixture('Box', [ring([0, 0, 500, 400], 0, 1, 45)]));
     const [whole] = w.rings[0].sides[0].runs;
     w.rings[0].sides[0].runs = runs.map(([startCm, endCm]) => ({...whole, startCm, endCm}));
@@ -439,7 +491,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
   // 9e-7 cm off the grid, inward at both ends, so its length as written falls 1.8e-6 cm short of its snapped 500, beyond
   // the slack. A run ending at the snapped length is one whole run; one ending at the length as written is not.
   it('measures a side against its snapped length, not its corners as written (decision 181, N1)', () => {
-    const offGrid = (runs: readonly RunTuple[]): BuildingShellInputV1 => {
+    const offGrid = (runs: readonly RunTuple[]): BuildingShellInputV2 => {
       const w = withSide0(runs);
       const [c0, c1] = w.rings[0].corners;
       c0.x = 9e-7;
@@ -462,6 +514,86 @@ describe('C++ replayability (journal decision 152, amended)', () => {
     for (const r of why) expect(r).toMatch(/^readInput refuses it: Ring 0 \(model index 0\) side \d run 0 is solved \w+ at 5\.86 degrees, outside \[7, 75\] \(journal decisions 143, 144 and 153\)$/);
   });
 
+  /** The rise flag's own reasons, as `riseReplayabilityOf` gives them. */
+  const notRise = (...riseReasons: string[]): RiseReplayability => ({riseReplayable: false, riseReasons});
+
+  /** BSA.D374: run shapes on side 0 of `withSide0`'s box, length 500, and what the rise flag makes of each. */
+  const RISE_RUN_CASES: readonly (RunShapeCase & {rise: RiseReplayability})[] = [
+    {name: 'one whole run', runs: [[0, 500]], rise: {riseReplayable: true}},
+    {name: 'two runs meeting at 250, a Cell boundary', runs: [[0, 250], [250, 500]], rise: {riseReplayable: true}},
+    {name: 'three runs meeting at 100 and 400', runs: [[0, 100], [100, 400], [400, 500]], rise: {riseReplayable: true}},
+    {name: 'a junction 5e-7 apart, within the slack', runs: [[0, 250 + 5e-7], [250, 500]], rise: {riseReplayable: true}},
+    {name: 'ends within the slack of 0 and of the length', runs: [[-4e-7, 250], [250, 500 + 3e-7]], rise: {riseReplayable: true}},
+    {name: 'two runs meeting at 225, mid-Cell', runs: [[0, 225], [225, 500]], rise: notRise(RUN_END_OFF_LATTICE)},
+    {name: 'a gap between 200 and 250', runs: [[0, 200], [250, 500]], rise: notRise(RUNS_NOT_TILING)},
+    {name: 'a run stopping at 450', runs: [[0, 450]], rise: notRise(RUNS_NOT_TILING)},
+    {name: 'a run starting at 50', runs: [[50, 500]], rise: notRise(RUNS_NOT_TILING)},
+    {name: 'a gap between 220 and 230', runs: [[0, 220], [230, 500]], rise: notRise(RUNS_NOT_TILING, RUN_END_OFF_LATTICE)},
+    {name: 'an end 2e-6 short of the length, beyond both slacks', runs: [[0, 500 - 2e-6]], rise: notRise(RUNS_NOT_TILING, RUN_END_OFF_LATTICE)},
+  ];
+
+  // BSA.D374: each document here is one `readInput` accepts, so the run conditions are its only reasons, every one, in
+  // the rule's order. The base flag's verdict on each is unchanged: only one whole run replays.
+  it.each(RISE_RUN_CASES)('rise replayability of side 0 holding $name', ({name, runs, rise}) => {
+    expect(readBack(withSide0(runs))).toEqual([]);
+    expect(riseReplayabilityOf(withSide0(runs))).toEqual(rise);
+    expect(cppReplayabilityOf(withSide0(runs))).toEqual(name === 'one whole run' ? {cppReplayable: true} : notWhole);
+  });
+
+  it('gives the rise flag conditions 1 to 6 by their own reasons, in order, and a rise no reason (BSA.D374)', () => {
+    const box = (rect: [number, number, number, number], storeys = 1): ShellFixture['rings'][number] => ring(rect, 0, storeys, 45);
+    expect(riseReplayability(shellFixture('OnLattice', [box([0, 0, 500, 400])]))).toEqual({riseReplayable: true});
+    // A corner off the lattice leaves a side's length, and so its run's end, off it too.
+    expect(riseReplayability(shellFixture('OffLattice', [box([0, 0, 510, 400])]))).toEqual(notRise('corner off the Cell lattice', RUN_END_OFF_LATTICE));
+    expect(riseReplayability({...shellFixture('Cell100', [box([0, 0, 500, 400])]), cellSize: 100})).toEqual(notRise('cellSize not 50'));
+    expect(riseReplayability(shellFixture('Storey263', [box([0, 0, 500, 400])], 263))).toEqual(notRise('storey height not a whole number of Cells'));
+    expect(riseReplayability(shellFixture('Tall', [box([0, 0, 500, 400], 33)]))).toEqual(notRise('a Ring reaching past storey 32'));
+    expect(riseReplayability(fixtureByName('FlushRingConflict'))).toEqual({riseReplayable: true});
+    const misIndexed = writeInput(shellFixture('Two', [box([0, 0, 500, 400]), box([500, 0, 1000, 400])]));
+    misIndexed.rings[0].ringIndex = 1;
+    misIndexed.rings[1].ringIndex = 0;
+    expect(riseReplayabilityOf(misIndexed)).toEqual(notRise('ringIndex not its array position', ...readBack(misIndexed)));
+  });
+
+  // Decision 181, B1, as BSA.D374 requires of the rise flag too.
+  it('gives a three-corner Ring the reader\'s refusals alone for the rise flag, and never throws', () => {
+    const w = withSide0([[0, 250], [250, 500]]);
+    w.rings[0].corners.pop();
+    const refusals = readBack(w);
+    expect(refusals.length).toBeGreaterThan(0);
+    expect(() => riseReplayabilityOf(w)).not.toThrow();
+    expect(riseReplayabilityOf(w)).toEqual(notRise(...refusals));
+  });
+
+  // BSA.D374: the rise flag, measured on the golden set. Every cppReplayable fixture is riseReplayable, and the 43 it
+  // adds are the 44 held back by the rise gate alone, less MidWallRise, whose stretch [330, 610] ends off the lattice.
+  // The 44 are BSA.F123's 41 less the three this branch's covered-storey roofs no longer gate (Court5Seed1h300,
+  // Court14Seed7h250, StoreyRingConflictSwapped), plus the six `input@1` files U1 deleted (BSA.D467), which build a rise.
+  it('flags 55 fixtures cppReplayable and 98 riseReplayable, every cppReplayable one among them (BSA.D374)', () => {
+    const cpp = MANIFEST.fixtures.filter(e => e.cppReplayable), rise = MANIFEST.fixtures.filter(e => e.riseReplayable);
+    expect([cpp.length, rise.length]).toEqual([55, 98]);
+    expect(cpp.every(e => e.riseReplayable)).toBe(true);
+    const gateOnly = MANIFEST.fixtures.filter(e => !e.cppReplayable && e.reasons.every(r => r === BUILDS_A_RISE || r === NOT_ONE_WHOLE_RUN));
+    expect(gateOnly).toHaveLength(44);
+    expect(gateOnly.filter(e => !e.riseReplayable).map(e => e.fixture)).toEqual(['MidWallRise']);
+    expect(rise.filter(e => !e.cppReplayable).every(e => gateOnly.includes(e))).toBe(true);
+  });
+
+  it('MidWallRise is not riseReplayable: its gable stretch [330, 610] ends off the Cell lattice (BSA.D374)', () => {
+    expect(MANIFEST.fixtures.find(x => x.fixture === 'MidWallRise')).toMatchObject({
+      cppReplayable: false, reasons: [NOT_ONE_WHOLE_RUN, BUILDS_A_RISE], riseReplayable: false, riseReasons: [RUN_END_OFF_LATTICE],
+    });
+    expect(COMMITTED).not.toContain('MidWallRise.input.json');
+  });
+
+  // The writer's replay fields: each of the three states, as the manifest's schema admits them.
+  it('builds the replay fields of each state, an input named exactly where either flag holds (BSA.D374)', () => {
+    const box = writeInput(shellFixture('Box', [ring([0, 0, 500, 400], 0, 1, 45)]));
+    expect(replayFields('Box', box)).toEqual({cppReplayable: true, riseReplayable: true, input: 'Box.input.json'});
+    expect(replayFields('Split', withSide0([[0, 250], [250, 500]]))).toEqual({cppReplayable: false, reasons: [NOT_ONE_WHOLE_RUN], riseReplayable: true, input: 'Split.input.json'});
+    expect(replayFields('Gap', withSide0([[0, 200], [250, 500]]))).toEqual({cppReplayable: false, reasons: [NOT_ONE_WHOLE_RUN], riseReplayable: false, riseReasons: [RUNS_NOT_TILING]});
+  });
+
   const replayable = MANIFEST.fixtures.flatMap(e => ('input' in e ? [e] : []));
   it('holds replayable fixtures', () => {
     expect(replayable.length).toBeGreaterThan(0);
@@ -479,4 +611,46 @@ describe('C++ replayability (journal decision 152, amended)', () => {
     expect(goldenText(withFileModelIndices(b.shell, read)) === committed(e.shell)).toBe(true);
     expect(goldenText(unionStages(name, b.union)) === committed(e.union)).toBe(true);
   }, 60_000);
+});
+
+/**
+ * BSA.D256 M1, as BSA.D374 holds it: the exporter never splits a stretch, standing apart or not. Every authored run of
+ * every golden fixture is exactly one wire run in its document: the one run, after spec 16's snap, that meets its
+ * stretch, spanning exactly its bounds, with its form, its pitch (its own, else its side's, else its Ring's default) and
+ * its gable settings. A fixture read from a document is checked against the runs `readInput` made of it, each found on its
+ * file side through the read's model indices and side slots (`snappedSides`).
+ */
+describe('every authored run is one wire run in its document (BSA.D256 M1, BSA.D374)', () => {
+  /** A fixture run's wired settings, each present only where it departs from its default, as `runSettings` reads them. */
+  const authoredSettings = (r: SideRun): WiredSettings => ({
+    ...(r.maxHeight !== undefined && r.maxHeight > 0 ? {maxHeight: r.maxHeight} : {}),
+    ...(r.facing !== undefined && r.facing !== DEFAULT_RISE_FACING ? {facing: r.facing} : {}),
+    ...(r.apart ? {apart: true} : {}),
+  });
+
+  const authored = GOLDEN_FIXTURES.filter(g => g.fixture.rings.some(r => RING_SIDES.some(c => r.sides?.[c]?.runs?.length)));
+
+  it('checks the goldens that author runs', () => {
+    expect(authored.length).toBeGreaterThan(0);
+  });
+
+  it.each(authored.map(g => [g.fixture.name, g] as const))('%s: each authored run is exactly one wire run, with its own bounds and settings', (name, g) => {
+    const read = readInput(JSON.parse(JSON.stringify(goldenInput(g))), name);
+    if (!read.ok) throw new Error(read.errors.join('; '));
+    const sides = snappedSides(read);
+    g.fixture.rings.forEach((ring, position) => RING_SIDES.forEach((c, ci) => {
+      const s = ring.sides?.[c];
+      if (!s?.runs?.length) return;
+      const {side, lengthCm} = sides[position * RING_SIDES.length + ci];
+      const spans = snapRunSpans(side.runs, lengthCm);
+      for (const r of s.runs) {
+        const meeting = side.runs.flatMap((w, k) => (spans[k].start < r.to && spans[k].end > r.from ? [{w, span: spans[k]}] : []));
+        const where = `${name} Ring ${position} side ${c} run [${r.from}, ${r.to}]`;
+        expect(meeting, where).toHaveLength(1);
+        const [{w, span}] = meeting;
+        expect({from: span.start, to: span.end, form: w.form, deg: w.pitchDegrees, settings: runSettings(w)}, where).toEqual(
+          {from: r.from, to: r.to, form: WIRE_FORMS[r.form], deg: r.deg ?? s.deg ?? ring.defaultDeg, settings: authoredSettings(r)});
+      }
+    }));
+  });
 });

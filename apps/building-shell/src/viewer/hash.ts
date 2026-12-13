@@ -29,7 +29,7 @@ export function fixtureFromHash(hash: string, fixtures: readonly ShellFixture[])
 /** Decision 18: the hash of the draft the page keeps in `localStorage`. */
 export const DRAFT_HASH = '#draft';
 
-/** Decision 20: a hash that carries a draft, `#draft=` then the draft's `input@1` JSON in base64url. */
+/** Decision 20: a hash that carries a draft, `#draft=` then the draft's `input@2` JSON in base64url. */
 export const DRAFT_LINK_PREFIX = '#draft=';
 
 /**
@@ -68,7 +68,7 @@ const fromBase64Url = (payload: string): string => {
   return new TextDecoder('utf-8', {fatal: true}).decode(Uint8Array.from(binary, c => c.charCodeAt(0)));
 };
 
-/** Decision 20: the hash that carries `f` as `input@1` JSON, compact, in base64url. */
+/** Decision 20: the hash that carries `f` as `input@2` JSON, compact, in base64url. */
 export const draftLinkHash = (f: ShellFixture): string => `${DRAFT_LINK_PREFIX}${toBase64Url(JSON.stringify(writeInput(f)))}`;
 
 /**

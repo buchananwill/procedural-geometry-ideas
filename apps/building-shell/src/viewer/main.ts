@@ -277,7 +277,7 @@ function inMemoryCaseFixture(sel: LoadSelection): ShellFixture | undefined {
   return s.kind === 'pinned' || s.kind === 'fixture' ? inMemoryFixture(sel.defect.name, s) : undefined;
 }
 
-/** A file-backed selection's `input@1` file, as parsed. Throws, with the reason, when it cannot be had. */
+/** A file-backed selection's `input@2` file, as parsed. Throws, with the reason, when it cannot be had. */
 async function inputOf(sel: FileBackedSelection): Promise<LoadedInput> {
   const file = inputFileOf(sel);
   const res = await fetch(new URL(file.path, document.baseURI));
@@ -349,7 +349,7 @@ function showFailure(message: string, defect?: DefectCase): void {
 /** A selection that is loaded and built whole: a roster fixture, a defect case or an input file. A draft is built by `buildDraft`. */
 type LoadSelection = Exclude<Selection, {kind: 'draft'}>;
 
-/** A selection read from an `input@1` file: a defect case or an input file. */
+/** A selection read from an `input@2` file: a defect case or an input file. */
 type FileBackedSelection = Extract<Selection, {kind: 'case' | 'file'}>;
 
 async function load(sel: LoadSelection): Promise<void> {
@@ -769,7 +769,7 @@ async function buildDraft(): Promise<void> {
   renderPanel();
 }
 
-/** Decision 19: the draft as an `input@1` file. Only a draft the wire accepts is a file the port can ingest. */
+/** Decision 19: the draft as an `input@2` file. Only a draft the wire accepts is a file the port can ingest. */
 function download(): void {
   const d = draft;
   if (!d || !d.validation.ok) return;
@@ -783,7 +783,7 @@ function download(): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Decision 19: an `input@1` file read as a draft. A refused file is reported and changes nothing. */
+/** Decision 19: an `input@2` file read as a draft. A refused file is reported and changes nothing. */
 function loadFile(text: string, filename: string): void {
   const read = parseDraftJson(text, filename.replace(/(\.input)?\.json$/i, ''));
   if (!read.ok) {
@@ -798,7 +798,7 @@ function loadFile(text: string, filename: string): void {
   } else adopt(makeDraft(read.fixture));
 }
 
-/** Decision 20: a link that carries the draft's `input@1` JSON in its hash. */
+/** Decision 20: a link that carries the draft's `input@2` JSON in its hash. */
 async function copyLink(): Promise<void> {
   const d = draft;
   if (!d || !d.validation.ok) return;

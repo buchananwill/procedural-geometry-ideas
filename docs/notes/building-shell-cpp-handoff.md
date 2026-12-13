@@ -21,8 +21,8 @@ that started the arc, coplanar gables clashing where there should be one gable**
 codebase. The selective wall-top cap is deferred (BSA.D456), so the cap stands as built.
 
 **How to read it.**
-- §1 states the fork point and how to check it. Read it first: the commit the C++ side holds is **not in this branch's
-  history**, and that changes what a re-vendor means (§5.6).
+- §1 states the fork point and how to check it. Read it first: the commit the C++ side holds is **in this branch's
+  history since the merge of `main`**, and that changes what a re-vendor means (§5.6).
 - §2 is the coplanar-gable fix, written to be portable on its own, ahead of everything else.
 - §3 is the rest of the shell and massing delta, by mechanism. §4 is the crickets, written from the landed code.
 - §5 is the wire and the goldens, §6 the invariant kit, §7 the residual register, §8 what is send-ready and what waits
@@ -39,9 +39,11 @@ are `implementing`: built and verified, not merged.
 at the branch head and says so (§9). Every claim about code names its file at `89d6ead` on
 `feature/covered-storey-roofs`; every claim about history names its commit.
 
-**One warning on citations.** `BSA.D369` to `BSA.D378` and `BSA.F125`, `BSA.F126` name **different entries on two
-branches** (§1.4). Your own README cites "BSA.D374 to BSA.D376" for `riseReplayable`: those are the entries on
-`feature/skeleton-holes`, not this branch's. Where this document cites one of those ids it says which branch it means.
+**One warning on citations.** `BSA.D369` to `BSA.D378` and `BSA.F123` to `BSA.F126` named **different entries on two
+branches** before `main`'s tail was merged into this one (§1.4). The merge settled them in
+[journal-ids.csv](./journal-ids.csv): this branch's entries keep their numbers, and the tail's take `BSA.D468` to
+`BSA.D477` and `BSA.F154` to `BSA.F157`. Your own README cites "BSA.D374 to BSA.D376" for `riseReplayable`: those are now
+`BSA.D473` to `BSA.D475`. Where this document cites one of the tail's entries it gives the new number.
 
 ## 1. The fork point
 
@@ -66,16 +68,17 @@ branches** (§1.4). Your own README cites "BSA.D374 to BSA.D376" for `riseReplay
 
 So **the fork point is `8687136`**, and everything this repository did to the shell after it is the delta.
 
-### 1.2 `8687136` is not an ancestor of this branch
+### 1.2 `8687136` is an ancestor of this branch
 
-`8687136` lies on `feature/skeleton-holes` (`git branch -a --contains 8687136` names that branch alone), in an 11-commit
-tail, `ccf3598..37c7a3f`, that was committed after `main` merged that branch at `6e3ee95` and was **never merged
-anywhere**. Check it:
+`8687136` lay on `feature/skeleton-holes`, in an 11-commit tail, `ccf3598..37c7a3f`, that was committed after `main`
+merged that branch at `6e3ee95` and was not merged anywhere until the user ruled it (BSA.D465). The tail was merged into
+`main` at `0ff4ed8`, and `main` was then merged into this branch (BSA.D467), so `8687136` is in this branch's history.
+Check it:
 
 ```
-git merge-base --is-ancestor 8687136 HEAD     # exits 1 on feature/covered-storey-roofs
-git merge-base 8687136 HEAD                   # 1c50a36
-git log --oneline 1c50a36..feature/skeleton-holes
+git merge-base --is-ancestor 8687136 HEAD     # exits 0 on feature/covered-storey-roofs
+git merge-base 8687136 HEAD                   # 8687136
+git log --oneline ccf3598..37c7a3f            # the tail
 ```
 
 That tail holds `dc6cb83` (the `input@2` bump), `8687136` (`riseReplayable`), `4163ee6` (the holed fixtures as JSON),
@@ -85,16 +88,25 @@ That tail holds `dc6cb83` (the `input@2` bump), `8687136` (`riseReplayable`), `4
 
 `git diff 1c50a36 8687136 -- apps/building-shell/src` touches the wire layer (`src/wire/`), `golden.ts`
 (`riseReplayable`), the viewer, and comments only in `fixture.ts`, `provenance.ts`, `ring-forms.ts` and `shell.ts`. No
-roof, union or step-4 rule differs. So the **behavioural delta is `1c50a36..89d6ead`**, and on the wire and the goldens
-this branch is **behind** you:
+roof, union or step-4 rule differs. So the **behavioural delta is `1c50a36..89d6ead`**, and since the merge the wire and
+the goldens' replay fields are **level** with yours:
 
-- this branch writes `input@1` (`src/wire/input-types.ts:16`, `INPUT_SCHEMA_VERSION = 1`); you read only version 2
+- this branch writes `input@2` (`src/wire/input-types.ts:19`, `INPUT_SCHEMA_VERSION = 2`), the one version you read
   (`Public/.../Wire/BuildingShellInput.h:19`, refused otherwise at `BuildingShellReaderRefusals.cpp:130-135`);
-- this branch's manifest has no `riseReplayable` and no `riseReasons` (searched `golden/manifest.json`: 0 matches);
-- this branch's golden set holds 55 `.input.json` files against your 98. A comparison of every input between `8687136` and
-  `HEAD` (a scratch script parsing each JSON) finds the 55 common files differ by `schemaVersion` alone, and 43 are absent
-  here: the 37 rise inputs whose fixtures still build a rise, and the six `NarrowUpperStorey` and `Port` inputs, which
-  left the set when the coplanar-gable fix made them build rises (§2.6).
+- this branch's manifest carries `riseReplayable` on all 108 entries, and `riseReasons` on the 10 that are not
+  `riseReplayable` (`golden/manifest.json`): 98 are `riseReplayable`, and 55 of those are `cppReplayable`;
+- this branch's golden set holds 98 `.input.json` files, **the same 98 file names as yours, each byte-identical to
+  `8687136`'s** (`git diff --stat 8687136 HEAD -- 'apps/building-shell/golden/*.input.json'` is empty).
+
+The replay flags are not the same as yours at nine fixtures, because this branch's shell builds rises where `8687136`'s
+did not, or the reverse (the entries differ, and the inputs do not):
+- six are `cppReplayable: false` here, reason "a gable rise, which the C++ port does not build yet", where yours are
+  `cppReplayable: true`: `NarrowUpperStorey`, `NarrowUpperStoreyGabled`, `PortNarrowUpper300`, `PortNarrowUpperGabled300`,
+  `PortPokeOut250` and `PortPokeOut300`. The coplanar-gable fix made them build rises (§2.6). They are `riseReplayable`, so
+  their inputs are in the set;
+- three are `cppReplayable: true` here, where yours are `false`: `Court5Seed1h300`, `Court14Seed7h250` and
+  `StoreyRingConflictSwapped`, whose rise the plate outline clips away;
+- `BuriedRise` keeps `cppReplayable: false`, but loses the reason "a gable rise ...", since it builds none here.
 
 **Measured size** of the delta: 133 commits from `1c50a36` to `HEAD`, 30 of them touching `apps/building-shell/src` or
 `golden/`; `src` alone 54 files, +3,093/−1,743 (`git diff --shortstat 1c50a36 HEAD -- apps/building-shell/src`).
@@ -103,19 +115,21 @@ which you vendored on 2026-12-06), so **there is no skeleton delta**.
 
 ### 1.4 The journal id collision
 
-`feature/skeleton-holes` holds its own `building-shell-arc-journal-06.md` (decisions 369 to 373) and `-07.md` (374 to
-378). This branch's `-07.md` opens at decision 369 too. So, for example:
-- `BSA.D374` here: the pins the covered-storey spec changes are rewritten to the new values;
-  `BSA.D374` there: the `riseReplayable` flag ("shown to replay by a port that builds rises, claimed bands and per-stretch
-  settings"; true when the base replay conditions hold, each side's runs tile it, and every run end lies on the 50 cm
-  lattice).
-- `BSA.D375` here: the user's rule that a gable runs its wall's full length under a covering storey unless it would rise
-  through it (§2.3); there: the rise limits are data-chosen policies, and the floor cap and the wall-top cap are
-  clean-geometry defaults that always apply.
-- `BSA.D371` here: each unit re-exports the goldens it changes, with every change attributed; there: the user's ruling
-  that the input file bumps to `schemaVersion` 2.
+`feature/skeleton-holes` held its own `building-shell-arc-journal-06.md` entries (decisions 369 to 373) and a `-07.md`
+(374 to 378, findings F123 to F126), while this branch's `-07.md` opened at decision 369 and finding F123 too. The merge kept
+both, this branch's `-07.md` as it was and the tail's as `building-shell-arc-journal-7.md`, and settled the ids in
+[journal-ids.csv](./journal-ids.csv): the tail's ten decisions and four findings took the next free numbers. So, for example:
+- `BSA.D374` is this branch's: the pins the covered-storey spec changes are rewritten to the new values; the tail's
+  `riseReplayable` flag ("shown to replay by a port that builds rises, claimed bands and per-stretch settings"; true when
+  the base replay conditions hold, each side's runs tile it, and every run end lies on the 50 cm lattice) is now `BSA.D473`;
+- `BSA.D375` is this branch's: the user's rule that a gable runs its wall's full length under a covering storey unless it
+  would rise through it (§2.3); the tail's rise limits, which are data-chosen policies with the floor cap and the wall-top
+  cap as clean-geometry defaults that always apply, are now `BSA.D474`;
+- `BSA.D371` is this branch's: each unit re-exports the goldens it changes, with every change attributed; the tail's
+  ruling that the input file bumps to `schemaVersion` 2 is now `BSA.D470`.
 
-Merging the tail into this line will collide in those two journal files. That is this repository's to resolve (§9).
+The tail's own text still cites its entries by the old numbers: a `BSA.D374` inside a tail entry means the tail's entry,
+which is now `BSA.D473`.
 
 ## 2. The coplanar-gable fix (decisions 1 to 16, and prediction 54)
 
@@ -277,8 +291,9 @@ user ruled correct. `TowerThroughPlateShallow` (test 40) adds that the 15.5° pl
 `PortPokeOut250` (`[100,0,500,200]`, 250 cm), each over `ring([0,0,600,600], 0, 1, 60, {S: gable})`. The clip takes the
 lower S gable off the covered stretch, the lower roof there is a hip slope, and **storey 1 now shows wall and roof where
 it measured zero** (BSA.F125: `PortNarrowUpper300` 25,981 cm² of storey-1 wall; `NarrowUpperStorey` 18,042 cm² each side).
-All four now build rises, so the four regression goldens' `.input.json` files left this branch's golden set (BSA.D374 on
-this branch); `TallerUpper.input.json` is back (BSA.D453).
+All four now build rises, so the four regression goldens' `.input.json` files left this branch's golden set (BSA.D374)
+until the merge of `main` brought `riseReplayable` (BSA.D473), which admits them again (BSA.D467); `TallerUpper.input.json`
+is back (BSA.D453).
 
 ### 2.7 Porting it on its own
 
@@ -671,12 +686,13 @@ The face kinds and ShellEdge kinds are unchanged: no new `EBuildingShellKind`, n
 ### 5.2 The manifest and the union file
 
 - **Manifest** (`GoldenManifestSchema`, [golden.ts](../../apps/building-shell/src/golden.ts)): `schema`
-  `building-shell/golden@2`; each entry's `report` gains `swallowed`, `stranded`, `pointSinks` and loses `partialCells`. On
-  this branch it has **no `riseReplayable` and no `riseReasons`** (§1.3); entries for the six `NarrowUpperStorey`/`Port`
-  fixtures read `cppReplayable: false`, reason "a gable rise, which the C++ port does not build yet".
+  `building-shell/golden@2`; each entry's `report` gains `swallowed`, `stranded`, `pointSinks` and loses `partialCells`. Each
+  entry carries `riseReplayable` (and `riseReasons` where false), as yours do (§1.3); entries for the six
+  `NarrowUpperStorey`/`Port` fixtures read `cppReplayable: false`, reason "a gable rise, which the C++ port does not build
+  yet", and `riseReplayable: true`.
 - **Union file** (`unionStages`): unchanged in shape. Its `rawParts` and `faceIDs` are the **final** union's, so with
   crickets they hold the cricket parts last (§3.4) and the faceIDs the cuts registered.
-- **Input files:** unchanged but for the version digit you are ahead on (§1.3).
+- **Input files:** `input@2`, the same 98 as yours, byte for byte (§1.3).
 
 ### 5.3 What the re-exports changed, attributed
 
@@ -727,21 +743,22 @@ reader (`BuildingShellManifestEntry.h`) reads `report.cheeks`, `unclassifiedEdge
 `netEdges|NetEdge|partialCells|PartialCells` finds one comment and no read; a search of `Source/PistePerfect` for
 `partialCells|"cells"|cells\[\]` finds only two MapGen specs. So `golden@2` shells load.
 
+**What blocked a re-vendor from this branch, and no longer does:** the wire. Every input here is now `schemaVersion` 2,
+which your reader accepts; the manifest carries `riseReplayable`/`riseReasons`, which `BuildingShellGoldenHold.h` reads;
+and the 43 inputs that were absent are back (the 37 rise inputs and the six `NarrowUpperStorey` and `Port` ones), so the
+set holds the same 98 inputs as yours. This came from merging `feature/skeleton-holes`' tail (`ccf3598..37c7a3f`) into `main`
+(`0ff4ed8`, BSA.D465) and `main` into this branch (BSA.D467); the goldens were re-exported after it.
+
 **What still blocks a re-vendor from this branch as it stands:**
-1. **The wire is behind you.** Every input here is `schemaVersion` 1, which your reader refuses; the manifest has no
-   `riseReplayable`/`riseReasons`, which `BuildingShellGoldenHold.h` reads; and 43 inputs are absent, among them the four
-   `Port` regression goldens'. Unblocked when `feature/skeleton-holes`' tail (`ccf3598..37c7a3f`) is merged into this line
-   and the goldens re-exported, so the set is `input@2` with `riseReplayable` again. That merge is this repository's, and
-   it collides in two journal files (§1.4).
-2. **The arc is not finished** (BSA.D457): U4's tests (the spec's `verified_by`), the Opus audit over `fde018d..` and the
+1. **The arc is not finished** (BSA.D457): U4's tests (the spec's `verified_by`), the Opus audit over `fde018d..` and the
    merge to `main` are still to come, and the hand-off is corrected for anything the audit changes. Vendor from `main` after
    the merge, at a named commit.
-3. **Your gates read rules you have not ported.** Your sweep gates every count of the report and the T1 raw-parts table
+2. **Your gates read rules you have not ported.** Your sweep gates every count of the report and the T1 raw-parts table
    (part, kind, storey, wall, plane, oriented plane) against the goldens. A golden that encodes the clip, the ends, the cut
    or crickets fails a port that lacks them. Vendor in step with the port: the coplanar fix's oracle is `0206358`'s set
-   (§2.7), but it too is `input@1`, so it needs the same wire fix before you can replay it.
-4. **Four goldens are stale** (§5.4): hold `GapAligned1`, `Seed4Fuzz134h250`, `Seed4Fuzz134h300` and `BridgeOverBlockAt45` by name.
-5. Your vendored README still describes shells with "NetEdges ... and Cells"; that text is yours to update.
+   (§2.7), but it is `input@1`, so it needs the same wire fix before you can replay it.
+3. **Four goldens are stale** (§5.4): hold `GapAligned1`, `Seed4Fuzz134h250`, `Seed4Fuzz134h300` and `BridgeOverBlockAt45` by name.
+4. Your vendored README still describes shells with "NetEdges ... and Cells"; that text is yours to update.
 
 ## 6. The invariant kit
 
@@ -832,7 +849,7 @@ faces a passing Ring's upper wall prism back to back, a bare contact that decisi
 `roof-parts-agreement.test.ts` cases 2d, 4j and 8a, red since `c7648c4` (BSA.F147), for which I found no class or note
 (searched `docs/notes` for `roof-parts-agreement`: only journal lines listing the count).
 
-**The legacy rule** you already follow (cpp-port-handoff-02's BSA.D373, the other branch): the port leaves red-by-design
+**The legacy rule** you already follow (cpp-port-handoff-02's BSA.D373, now BSA.D472): the port leaves red-by-design
 tests out rather than porting them red, and never inverts one.
 
 ## 8. What is send-ready, and what waits
@@ -849,8 +866,8 @@ tests out rather than porting them red, and never inverts one.
 
 Nothing is pushed or merged (session 9's next work). **Send-ready now:** the design and its oracle for §2 (the tree
 `0206358`) and for §3; the crickets' design and code as §4 describes them, with their residual reds. **Waits:** U4, the
-audit, the merge, the four refused goldens' cures, the selective cap (deferred), and the `input@2`/`riseReplayable` merge
-before any re-vendor (§5.6).
+audit, the merge, the four refused goldens' cures, and the selective cap (deferred). The `input@2`/`riseReplayable`
+merge is done (§5.6).
 
 ### 8.2 What depends on rises
 
@@ -886,8 +903,8 @@ of the six fixtures above and must be registered as a divergence.
   not from running both.
 - **"The C++ side has not ported arbitrary gable rises"** (BSA.D456) contradicts your rises spec, `completed`, which ports
   rises and replays 33 rise goldens. I read the user's statement as the game's authoring path, which does not reach rises
-  (§8.2). This branch's own manifest still says "a gable rise, which the C++ port does not build yet", because it never
-  got `riseReplayable`; that text may be where the belief comes from. "Arbitrary rise pitches" I read as pitches the game
+  (§8.2). This branch's manifest still says "a gable rise, which the C++ port does not build yet" in the `reasons` of its
+  rise fixtures, which is `cppReplayable`'s reason and not `riseReplayable`'s; that text may be where the belief comes from. "Arbitrary rise pitches" I read as pitches the game
   does not author, which a cricket's derived rakes are.
 - **BSA.D457 says the fix is decisions 1 to 16 and 54;** I put the drops (9 to 12) inside §2 because they are among 1 to 16,
   and the covered zones (BSA.D416 F4) there because prediction 54 cannot hold without them.
