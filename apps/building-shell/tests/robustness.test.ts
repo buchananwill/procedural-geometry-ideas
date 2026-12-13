@@ -271,13 +271,13 @@ describe('near-touching islands (journal decision 150, F6)', () => {
   // Journal decision 163, N1: each pin is read by the fixture's own name.
   const cases = regressLayouts('gap').map(l => [l.fixture.name, l] as const);
   it.each(cases)('%s keeps every invariant, or exactly its measured defect', async (name, l) => {
-    expect(await cricketFreeOutcome(l, {genus: [0, 0], cheeks: 0})).toEqual(pinnedOutcome(GAP_DEFECTS, name));
+    expect(await cricketFreeOutcome(l, {genus: [0, 0], cheeks: 0})).toEqual(pinnedOutcome<string>(GAP_DEFECTS, name));
   });
 });
 
 describe('a courtyard cut collinear with a jutting wall (journal decision 175, F55)', () => {
   it.each(regressLayouts('jut').map(l => [l.fixture.name, l] as const))('%s keeps every invariant, or exactly its measured defect', async (name, l) => {
-    expect(await courtyardOutcome(l)).toEqual(pinnedOutcome(COURTYARD_JUT_DEFECTS, name));
+    expect(await courtyardOutcome(l)).toEqual(pinnedOutcome<string>(COURTYARD_JUT_DEFECTS, name));
   });
 });
 
@@ -302,7 +302,7 @@ function seedList(spec: string): number[] {
 }
 
 /** `SHELL_FUZZ_HEIGHTS`, a test-only setting: the opt-in fuzz's storey heights, a comma list, by default both heights. */
-const FUZZ_HEIGHTS: number[] = process.env.SHELL_FUZZ_HEIGHTS ? process.env.SHELL_FUZZ_HEIGHTS.split(',').map(Number) : HEIGHTS;
+const FUZZ_HEIGHTS: readonly number[] = process.env.SHELL_FUZZ_HEIGHTS ? process.env.SHELL_FUZZ_HEIGHTS.split(',').map(Number) : HEIGHTS;
 const FUZZ_SEEDS = seedList(process.env.SHELL_FUZZ_SEEDS ?? '');
 const COURT_FUZZ_SEEDS = seedList(process.env.SHELL_COURT_SEEDS ?? '');
 

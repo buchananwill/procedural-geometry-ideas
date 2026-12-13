@@ -1032,7 +1032,10 @@ export const DRAWN_KINDS: Readonly<Record<DrawnGroup, DrawnKind>> = {
 };
 
 /** One draw of a drawn group: its fixture, and for a split band the line its Ring was cut along. */
-export type DrawnCase = Pick<SplitCourtyard, 'fixture'> & Partial<Pick<SplitCourtyard, 'split'>>;
+export type DrawnCase = Pick<CourtyardDraw, 'fixture' | 'split'>;
+
+/** Whether `f` is named as `randomSplitCourtyards` names its draws. */
+const isSplitCourtFixture = (f: NamedFixture<string>): f is NamedFixture<SplitCourtName> => /^SplitCourt\d+$/.test(f.name);
 
 /** The draws of one drawn group at a seed and a storey height, made once: the one cache every reader of a drawn layout shares. */
 const draws = new Map<string, readonly DrawnCase[]>();
@@ -1061,7 +1064,8 @@ export function drawnFixture(group: DrawnGroup, key: string): ShellFixture {
 export function splitDrawOf(key: string): SplitCourtyard | undefined {
   const {seed, height, name} = parseSeededKey(key);
   const found = drawnCases('splitband', seed, height).find(x => x.fixture.name === name);
-  return found?.split && {fixture: found.fixture, split: found.split};
+  if (!found?.split || !isSplitCourtFixture(found.fixture)) return undefined;
+  return {fixture: found.fixture, split: found.split};
 }
 
 /** A seeded regression case: the heights at which `seededFixture(seed, index, height)` is built (journal decisions 122 and 206). */

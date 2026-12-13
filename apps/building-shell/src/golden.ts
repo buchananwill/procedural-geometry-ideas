@@ -207,8 +207,7 @@ export const ShellReportSchema = z.strictObject({
   droppedRings: z.array(z.number().int().nonnegative()),
   swallowed: z.array(z.strictObject({storey: z.number().int().nonnegative(), island: z.number().int().nonnegative()})),
   stranded: z.array(z.strictObject({storey: z.number().int().nonnegative()})),
-  // A pinned report that predates decision 77 holds no sink, until the set is re-exported.
-  pointSinks: z.array(z.tuple([z.number(), z.number(), z.number()])).default([]),
+  pointSinks: z.array(z.tuple([z.number(), z.number(), z.number()])),
 });
 
 /** The residue classes the golden set enrols a member of, each by its stable name (journal decision 161). */

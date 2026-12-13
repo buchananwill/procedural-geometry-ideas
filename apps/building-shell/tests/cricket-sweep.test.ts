@@ -16,7 +16,7 @@ describe('the cricket sweep: every layout whose cricket-free shell holds a troug
   it.each([...CRICKET_SWEEP_CASES])('%s keeps every invariant, creates no vertical face, and ends its ridges on their targets', async key => {
     const l = cricketSweepLayout(key);
     const b = await buildShellDetailed(l.fixture);
-    const ends = Object.entries(cricketEnds(b)).flatMap(([reading, lines]) => lines.map(line => `${reading}: ${line}`));
+    const ends = Object.entries(cricketEnds(b)).flatMap(([reading, lines]: [string, string[]]) => lines.map(line => `${reading}: ${line}`));
     expect([...invariantViolations(b, l.want), ...l.extra(b), ...ends]).toEqual([]);
     // Each reading found the crickets it reads: a ridge for every cricket part, two ends and a trough for every ridge.
     const finds = cricketFinds(b), placed = cricketsOf(b.union.plans).length;
