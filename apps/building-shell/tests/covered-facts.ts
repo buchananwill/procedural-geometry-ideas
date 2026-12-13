@@ -1,19 +1,25 @@
-// What covered-storey roofs predictions 48 to 53, 67 and 68 read of a shell, and how two shells are held to each other. A shell's `FixtureFacts` are its
-// faces by kind, storey and plane, its Edge kind totals, its report's counters and its genus; the base's are committed in `covered-baseline.json`,
-// measured at `afe94a6` by `scripts/export-covered-baseline.ts` from that commit's golden set, so a test compares the head with the base without
-// checking the base out. Everything here is plain data and arithmetic: no build runs in this module.
+// What covered-storey roofs predictions 48 to 53, 67 and 68 read of a build, and how two builds are held to each other. A build's `FixtureFacts` are its faces by kind,
+// storey and plane, its Edge kind totals, its report's counters and conflicts, its genus, its raw parts' volumes and its top storey's rises. The base's are committed in
+// `covered-baseline.json` (`scripts/export-covered-baseline.ts`), so a test compares the head with the base without a checkout of it. Plain data and arithmetic: no build runs here.
 import {z} from 'zod';
+import {CRICKET_LABEL} from '../src/cricket.ts';
 import {EDGE_KINDS} from '../src/edges.ts';
 import type {EdgeKind} from '../src/edges.ts';
+import {RISE_FACINGS, RISE_LIMITS} from '../src/fixture.ts';
+import {GenusPerComponentSchema, ShellReportSchema} from '../src/golden.ts';
 import {makeUnionFind} from '../src/halfedge.ts';
 import type {ShellMesh} from '../src/mesh.ts';
+import {RISE_CAP_NAMES} from '../src/rise.ts';
+import type {RisePiece} from '../src/rise.ts';
 import type {Pt} from '../src/roof/model.ts';
+import type {BuildingShell, ShellBuild} from '../src/shell.ts';
+import type {RawPart, StoreyPlan} from '../src/storey.ts';
 import {SHELL_KINDS, planeLabel, samePlane} from '../src/tags.ts';
 import type {Plane3, ShellKind} from '../src/tags.ts';
 import {dist3} from '../src/vec3.ts';
-import {topHeight} from './top-surface.ts';
+import {SAMPLE_PERIOD_CM, heightsDiffer, sampleAxis, topHeight} from './top-surface.ts';
 
-/** The base commit the baseline was measured at. */
+/** The commit the baseline was measured at: the covered-storey roofs branch's base. */
 export const BASE_COMMIT = 'afe94a6';
 
 /** The areas of one plane's faces agree to this, in cm2 (prediction 50). */
@@ -22,16 +28,11 @@ export const AREA_AGREES_CM2 = 1;
 /** The Edge kind totals agree to this, in cm (prediction 50). */
 export const EDGE_LENGTH_AGREES_CM = 0.1;
 
+/** A raw part's volume agrees to this, in cm3: what the cut (decision 23) and the endings (decision 17) leave alone. */
+export const VOLUME_AGREES_CM3 = 1;
+
 const Vec3Schema = z.tuple([z.number(), z.number(), z.number()]);
-
-/** A shell as a golden file holds it, read for the facts below and no more: a `BuildingShell` satisfies it, and a golden `<name>.json` parses to it. */
-export const ShellFileSchema = z.object({
-  faces: z.array(z.object({tag: z.object({kind: z.enum(SHELL_KINDS), storey: z.number()}), normal: Vec3Schema, offset: z.number(), area: z.number()})),
-  edges: z.array(z.object({kind: z.enum(EDGE_KINDS), a: Vec3Schema, b: Vec3Schema})),
-  report: z.object({survivingInternal: z.number(), unclassifiedEdges: z.number(), cheeks: z.number(), tucks: z.number(), conflicts: z.array(z.string())}),
-});
-
-export type ShellFile = z.output<typeof ShellFileSchema>;
+const PtSchema = z.strictObject({x: z.number(), y: z.number()});
 
 /** One face as the predictions read it: its kind and storey, its oriented plane and its area. */
 export const FaceFactSchema = z.strictObject({kind: z.enum(SHELL_KINDS), storey: z.number().int(), n: Vec3Schema, d: z.number(), area: z.number()});
@@ -39,26 +40,36 @@ export const FaceFactSchema = z.strictObject({kind: z.enum(SHELL_KINDS), storey:
 export type FaceFact = z.output<typeof FaceFactSchema>;
 
 /** The report counters prediction 49 holds. */
-export const CountersSchema = z.strictObject({survivingInternal: z.number().int(), unclassifiedEdges: z.number().int(), cheeks: z.number().int(), tucks: z.number().int()});
+export const CountersSchema = z.strictObject(ShellReportSchema.pick({survivingInternal: true, unclassifiedEdges: true, cheeks: true, tucks: true}).shape);
 
 export type Counters = z.output<typeof CountersSchema>;
 
-/** A sampled grid of the top surface over a fixture's plan: heights at the cell centres from `(x0, y0)` by `step`, `nx` by `ny`, row by row in y; null where nothing stands. */
-export const TopGridSchema = z.strictObject({
-  x0: z.number(), y0: z.number(), step: z.number(), nx: z.number().int(), ny: z.number().int(), heights: z.array(z.number().nullable()),
+/** A rise of a storey as prediction 53 reads it: its band, pitch, limit and caps, the piece it builds, and how far that piece reaches. */
+export const RiseFactSchema = z.strictObject({
+  lo: z.number(), hi: z.number(), deg: z.number(), maxHeight: z.number().optional(), limit: z.enum(RISE_LIMITS), facing: z.enum(RISE_FACINGS), apart: z.boolean(),
+  bandLo: z.number(), bandHi: z.number(), planes: z.array(z.number().int()), wall: z.strictObject({a: PtSchema, b: PtSchema}),
+  limitPlane: z.number().int().optional(), capCm: z.number().optional(), cap: z.enum(RISE_CAP_NAMES).optional(),
+  farDist: z.number(),
 });
+
+export type RiseFact = z.output<typeof RiseFactSchema>;
+
+/** A sampled top surface (prediction 68): its heights at every `xs` by `ys` plan point, row by row in y; null where nothing stands. */
+export const TopGridSchema = z.strictObject({xs: z.array(z.number()), ys: z.array(z.number()), rows: z.array(z.array(z.number().nullable()))});
 
 export type TopGrid = z.output<typeof TopGridSchema>;
 
 export const FixtureFactsSchema = z.strictObject({
-  genus: z.array(z.number()),
+  genus: GenusPerComponentSchema,
   counters: CountersSchema,
-  conflicts: z.number().int(),
+  conflicts: ShellReportSchema.shape.conflicts,
   faces: z.array(FaceFactSchema),
   edgeLengths: z.partialRecord(z.enum(EDGE_KINDS), z.number()),
-  /** The top storey's `planStorey` rises as JSON, compared field by field (prediction 53); absent where the top storey builds none. */
-  topRises: z.array(z.unknown()),
-  /** The sampled top surface, for the fixtures prediction 68 reads. */
+  /** The volume of each raw part but the crickets', by name. */
+  rawParts: z.record(z.string(), z.number()),
+  /** The top storey's rises, built. */
+  topRises: z.array(RiseFactSchema),
+  /** The top surface, sampled for the fixtures prediction 68 reads. */
   topGrid: TopGridSchema.optional(),
 });
 
@@ -68,25 +79,60 @@ export const BaselineSchema = z.strictObject({commit: z.literal(BASE_COMMIT), fi
 
 export type Baseline = z.output<typeof BaselineSchema>;
 
-const round = (v: number, places: number): number => Math.round(v * 10 ** places) / 10 ** places + 0;
+/** `v` to `places` decimals, and never a negative zero. */
+function round(v: number, places: number): number {
+  const rounded = Math.round(v * 10 ** places) / 10 ** places;
+  return rounded === 0 ? 0 : rounded;
+}
 
 /** The Edge kind totals of `shell`, in cm. */
-export function edgeLengths(shell: Pick<ShellFile, 'edges'>): FixtureFacts['edgeLengths'] {
+export function edgeLengths({edges}: Pick<BuildingShell, 'edges'>): FixtureFacts['edgeLengths'] {
   const totals: Partial<Record<EdgeKind, number>> = {};
-  for (const e of shell.edges) totals[e.kind] = (totals[e.kind] ?? 0) + dist3(e.a, e.b);
+  for (const e of edges) totals[e.kind] = (totals[e.kind] ?? 0) + dist3(e.a, e.b);
   return Object.fromEntries(Object.entries(totals).map(([kind, length]) => [kind, round(length, 3)]));
 }
 
-/** What a shell and its genus say of themselves; `topRises` and `topGrid` are the caller's. */
-export function factsOfShell(shell: ShellFile, genus: readonly number[], topRises: readonly unknown[], topGrid?: TopGrid): FixtureFacts {
-  const {survivingInternal, unclassifiedEdges, cheeks, tucks} = shell.report;
+/** A raw part's volume, in cm3, by the divergence theorem over its triangles. */
+function volumeOf({soup}: RawPart): number {
+  const P = soup.positions;
+  let six = 0;
+  for (let t = 0; t < soup.tris.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map(j => 3 * soup.tris[t + j]);
+    six += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]);
+  }
+  return six / 6;
+}
+
+/** Every raw part's volume by name, the crickets' left out: the base had none. */
+export function rawPartVolumes(parts: readonly RawPart[]): FixtureFacts['rawParts'] {
+  const volumes: Record<string, number> = {};
+  for (const part of parts.filter(p => !p.name.includes(CRICKET_LABEL))) volumes[part.name] = round((volumes[part.name] ?? 0) + volumeOf(part), 1);
+  return volumes;
+}
+
+/** A rise as `RiseFactSchema` reads it. */
+export const riseFactOf = ({rise, piece, limitPlane, capCm, cap}: RisePiece): RiseFact => ({
+  lo: rise.lo, hi: rise.hi, deg: rise.deg, maxHeight: rise.maxHeight, limit: rise.limit, facing: rise.facing, apart: rise.apart,
+  bandLo: piece.bandLo, bandHi: piece.bandHi, planes: piece.planes, wall: {a: piece.wall.a, b: piece.wall.b}, limitPlane, capCm, cap, farDist: piece.farDist,
+});
+
+/** The rises of the highest storey of `plans`: the one no storey stands over. */
+export function topRisesOf(plans: readonly StoreyPlan[]): RiseFact[] {
+  const top = plans.reduce((best, plan) => (plan.storey > best.storey ? plan : best));
+  return (top.rises ?? []).map(riseFactOf);
+}
+
+/** What a build says of itself through `shell`: its visible shell, `b.shell` or `b.cricketFree`; its genus, raw parts and top rises are the build's own. */
+export function factsOfBuild({union}: Pick<ShellBuild, 'union'>, shell: BuildingShell, genus: readonly number[], topGrid?: TopGrid): FixtureFacts {
+  const {survivingInternal, unclassifiedEdges, cheeks, tucks, conflicts} = shell.report;
   return {
     genus: [...genus],
     counters: {survivingInternal, unclassifiedEdges, cheeks, tucks},
-    conflicts: shell.report.conflicts.length,
+    conflicts,
     faces: shell.faces.map(f => ({kind: f.tag.kind, storey: f.tag.storey, n: f.normal, d: round(f.offset, 6), area: round(f.area, 3)})),
     edgeLengths: edgeLengths(shell),
-    topRises: [...topRises],
+    rawParts: rawPartVolumes(union.parts),
+    topRises: topRisesOf(union.plans),
     ...(topGrid ? {topGrid} : {}),
   };
 }
@@ -97,25 +143,28 @@ export const isVisibleKind = (kind: ShellKind): boolean => kind !== 'Tuck' && ki
 /** The faces of one kind, storey and plane on each side, by area, ascending. */
 export interface PlaneGroup { kind: ShellKind; storey: number; plane: Plane3; base: number[]; head: number[] }
 
+/** A face with the side it was read from. */
+interface SidedFace { face: FaceFact; side: 'base' | 'head' }
+
+const planeOf = ({face}: SidedFace): Plane3 => ({n: face.n, d: face.d});
+
 /**
  * The faces of `base` and `head` grouped by kind, storey and plane (`samePlane`: normals within `PLANE_NORMAL_TOL`, offsets within `SHELL_TOLERANCE_CM`, joined
  * transitively), each group's areas ascending. A group holds the faces of one identity on one plane: two islands' faces on a plane are one group.
  */
 export function planeGroups(base: readonly FaceFact[], head: readonly FaceFact[]): PlaneGroup[] {
-  const faces = [...base.map(f => ({f, side: 'base' as const})), ...head.map(f => ({f, side: 'head' as const}))];
+  const faces = [...base.map((face): SidedFace => ({face, side: 'base'})), ...head.map((face): SidedFace => ({face, side: 'head'}))];
   const uf = makeUnionFind(faces.length);
-  const planeOf = ({f}: {f: FaceFact}): Plane3 => ({n: f.n, d: f.d});
   faces.forEach((a, i) => {
-    for (let j = 0; j < i; j++) {
-      const b = faces[j];
-      if (a.f.kind === b.f.kind && a.f.storey === b.f.storey && samePlane(planeOf(a), planeOf(b))) uf.join(i, j);
-    }
+    faces.slice(0, i).forEach((b, j) => {
+      if (a.face.kind === b.face.kind && a.face.storey === b.face.storey && samePlane(planeOf(a), planeOf(b))) uf.join(i, j);
+    });
   });
   const byRoot = new Map<number, PlaneGroup>();
   faces.forEach((x, i) => {
     const root = uf.find(i);
-    const group = byRoot.get(root) ?? {kind: x.f.kind, storey: x.f.storey, plane: planeOf(x), base: [], head: []};
-    group[x.side].push(x.f.area);
+    const group = byRoot.get(root) ?? {kind: x.face.kind, storey: x.face.storey, plane: planeOf(x), base: [], head: []};
+    group[x.side].push(x.face.area);
     byRoot.set(root, group);
   });
   const groups = [...byRoot.values()];
@@ -146,6 +195,16 @@ export function edgeChanges(base: FixtureFacts['edgeLengths'], head: FixtureFact
   });
 }
 
+/** Every raw part the head adds, drops or whose volume differs from the base's by more than `VOLUME_AGREES_CM3`, each a line naming the part. */
+export function rawPartChanges(base: FixtureFacts['rawParts'], head: FixtureFacts['rawParts']): string[] {
+  return [...new Set([...Object.keys(base), ...Object.keys(head)])].sort().flatMap((name): string[] => {
+    const [a, b] = [base[name], head[name]];
+    if (a === undefined) return [`${name}: added`];
+    if (b === undefined) return [`${name}: dropped`];
+    return Math.abs(a - b) > VOLUME_AGREES_CM3 ? [`${name}: volume ${a.toFixed(1)} became ${b.toFixed(1)} cm3`] : [];
+  });
+}
+
 /** The counters that rose from the base to the head (prediction 49), each a line; the genus is held separately. */
 export function counterGains(base: Counters, head: Counters): string[] {
   return CountersSchema.keyof().options.flatMap(k => (head[k] > base[k] ? [`${k}: ${base[k]} became ${head[k]}`] : []));
@@ -163,33 +222,50 @@ export function topStoreyLosses(base: readonly FaceFact[], head: readonly FaceFa
   });
 }
 
-/** The spacing of the sampled top surface (prediction 68), in cm. */
-export const TOP_GRID_STEP_CM = 25;
+/** How much farther a rise may stand than its base: none, bar round-off. */
+const FAR_DIST_ROUND_OFF_CM = 1e-9;
 
-/** Where a mesh's plan is sampled: cell centres on a `TOP_GRID_STEP_CM` lattice from one cell short of the mesh's plan bounds to one cell past them. */
-export function gridOver(mesh: Pick<ShellMesh, 'positions'>): Omit<TopGrid, 'heights'> {
-  const P = mesh.positions;
-  const xs = Array.from({length: P.length / 3}, (_, i) => P[3 * i]), ys = Array.from({length: P.length / 3}, (_, i) => P[3 * i + 1]);
-  const lo = (vs: number[]): number => (Math.floor(Math.min(...vs) / TOP_GRID_STEP_CM) - 1) * TOP_GRID_STEP_CM + TOP_GRID_STEP_CM / 2;
-  const count = (vs: number[], from: number): number => Math.ceil((Math.max(...vs) - from) / TOP_GRID_STEP_CM) + 2;
-  const [x0, y0] = [lo(xs), lo(ys)];
-  return {x0, y0, step: TOP_GRID_STEP_CM, nx: count(xs, x0), ny: count(ys, y0)};
+/**
+ * Every way the head's top-storey rises differ from the base's (prediction 53): one more or fewer, a field but `farDist` that differs, or a `farDist` the head
+ * lengthens. A rise's `farDist` is the one field decision 17 sets, so it may only shorten.
+ */
+export function riseChanges(base: readonly RiseFact[], head: readonly RiseFact[]): string[] {
+  if (base.length !== head.length) return [`${base.length} rises became ${head.length}`];
+  return base.flatMap((a, i): string[] => {
+    const b = head[i];
+    const fields = Object.keys(RiseFactSchema.shape).filter((k): k is Exclude<keyof RiseFact, 'farDist'> => k !== 'farDist')
+      .filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+    return [
+      ...fields.map(k => `rise ${i}: ${k} ${JSON.stringify(a[k])} became ${JSON.stringify(b[k])}`),
+      ...(b.farDist > a.farDist + FAR_DIST_ROUND_OFF_CM ? [`rise ${i}: farDist ${a.farDist} lengthened to ${b.farDist}`] : []),
+    ];
+  });
 }
 
-/** The top surface of `mesh` at every cell centre of `grid`, row by row in y: the highest height over it, null where the mesh has nothing over it. */
-export function sampleTopGrid(mesh: ShellMesh, grid: Omit<TopGrid, 'heights'>): TopGrid {
-  const heights = Array.from({length: grid.nx * grid.ny}, (_, k): number | null => {
-    const h = topHeight(mesh, {x: grid.x0 + (k % grid.nx) * grid.step, y: grid.y0 + Math.floor(k / grid.nx) * grid.step});
+/** Every rise the head adds or drops, and every rise whose far reach differs from the base's (decision 17's ending), each a line. */
+export function reachChanges(base: readonly RiseFact[], head: readonly RiseFact[]): string[] {
+  if (base.length !== head.length) return [`${base.length} rises became ${head.length}`];
+  return base.flatMap((a, i) => (Math.abs(a.farDist - head[i].farDist) > FAR_DIST_ROUND_OFF_CM ? [`rise ${i}: farDist ${a.farDist} became ${head[i].farDist}`] : []));
+}
+
+/** The top surface of `mesh` over every `xs` by `ys` point of `axes`, row by row in y: the highest height over it, null where the mesh has nothing over it. */
+export function sampleTopGrid(mesh: ShellMesh, axes: Pick<TopGrid, 'xs' | 'ys'>): TopGrid {
+  const rows = axes.ys.map(y => axes.xs.map((x): number | null => {
+    const h = topHeight(mesh, {x, y});
     return h === undefined ? null : round(h, 3);
-  });
-  return {...grid, heights};
+  }));
+  return {...axes, rows};
 }
 
-/** The plan points where two sampled grids of one lattice differ by more than `within` cm, or where only one has a surface. */
-export function topChanges(base: TopGrid, head: TopGrid, within: number): Pt[] {
-  return base.heights.flatMap((a, k): Pt[] => {
-    const b = head.heights[k];
-    const differs = a === null || b === null ? a !== b : Math.abs(a - b) > within;
-    return differs ? [{x: base.x0 + (k % base.nx) * base.step, y: base.y0 + Math.floor(k / base.nx) * base.step}] : [];
-  });
+/** The sample axes over a mesh's plan: from one period short of its bounds to one past them. */
+export function gridOver(mesh: Pick<ShellMesh, 'positions'>): Pick<TopGrid, 'xs' | 'ys'> {
+  const coords = (offset: 0 | 1): number[] => Array.from({length: mesh.positions.length / 3}, (_, i) => mesh.positions[3 * i + offset]);
+  const axis = (vs: number[]): number[] =>
+    sampleAxis(vs.reduce((m, v) => Math.min(m, v), Infinity) - SAMPLE_PERIOD_CM, vs.reduce((m, v) => Math.max(m, v), -Infinity) + SAMPLE_PERIOD_CM);
+  return {xs: axis(coords(0)), ys: axis(coords(1))};
+}
+
+/** The plan points where two grids sampled over one set of axes differ (`heightsDiffer`). */
+export function topChanges(base: TopGrid, head: TopGrid): Pt[] {
+  return base.rows.flatMap((row, j) => row.flatMap((a, i): Pt[] => (heightsDiffer(a, head.rows[j][i]) ? [{x: base.xs[i], y: base.ys[j]}] : [])));
 }

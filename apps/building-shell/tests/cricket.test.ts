@@ -7,15 +7,15 @@ import {
   CRICKET_EMBED_CM, CRICKET_LABEL, CRICKET_SINK_CM, CRICKET_TOP_MARGIN_CM, CricketPiece, Junction, cricketPieces, cricketRidge, cricketStubs, sideTarget, storeyJunctions, withOwnBuilding,
 } from '../src/cricket.ts';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
-import {COVERED_STOREY_FIXTURES, ShellFixture, named, ring, storeysOf, towerThroughPlate} from '../src/fixture.ts';
+import {ShellFixture, named, ring, storeysOf, towerThroughPlate} from '../src/fixture.ts';
 import {CRICKETS_OFF} from './cricket-free.ts';
 import {SOLID_EXPECTED, drawnFixture, gapFixture, nudgeFixtures} from './robustness-fixtures.ts';
 import {DEFAULT_BUILD_OPTIONS} from '../src/build-options.ts';
 import {Wasm, getManifold} from '../src/manifold.ts';
 import {pointSinks} from '../src/point-sinks.ts';
 import {degOfTan, tanDeg} from '../src/ring-forms.ts';
-import {pieceRect, storeyPieces} from '../src/rise.ts';
-import {BBox, Pt, bboxOf} from '../src/roof/model.ts';
+import {storeyPieces} from '../src/rise.ts';
+import {BBox, Pt} from '../src/roof/model.ts';
 import {ShellBuild, buildShellDetailed, buildShellFromUnion} from '../src/shell.ts';
 import {StoreyPlan, cricketsOf, cricketsOfPlan, planStorey} from '../src/storey.ts';
 import {inverseRidges} from '../src/trough.ts';
@@ -26,16 +26,15 @@ import {add3, dist3} from '../src/vec3.ts';
 import type {ShellVertex} from '../src/vertices.ts';
 import {CricketEnds, apexReaches, cricketEnds, cricketFinds, endClasses, ridgeClearances} from './cricket-ends.ts';
 import {inverseRidgeViolations, invariantViolations} from './shell-invariants.ts';
-import {facesWhere} from './shell-queries.ts';
+import {covered} from './covered-roofs.ts';
+import {cricketBoxes, facesWhere, inBox} from './shell-queries.ts';
 import {found, memoBuilds, shellFixture} from './test-builds.ts';
-import {topHeight} from './top-surface.ts';
+import {topHeight, topSurfaceDifferences} from './top-surface.ts';
 
 const build = memoBuilds();
 
 let wasm: Wasm;
 beforeAll(async () => { wasm = await getManifold(); });
-
-const covered = (name: string): ShellFixture => named(COVERED_STOREY_FIXTURES, name, 'COVERED_STOREY_FIXTURES');
 
 /** Every storey of `f` planned and decided as the pipeline decides it before any cricket: drops, then cuts and ends. */
 const decided = (f: ShellFixture): StoreyPlan[] => withCutsAndEnds(wasm, withDrops(wasm, storeysOf(f).map(n => planStorey(f, n))));
@@ -66,11 +65,6 @@ function unequalCricket(b: ShellBuild): [StoreyPlan, CricketPiece] {
   const pairs = b.union.plans.flatMap(plan => cricketsOfPlan(plan).map((c): [StoreyPlan, CricketPiece] => [plan, c]));
   return found(pairs.find(([, c]) => Math.abs(c.deg.lo - c.deg.hi) > 1), 'a cricket with unequal rakes');
 }
-
-/** The plan rectangles of every cricket of a build: the places a build may differ from the roof alone (tests 39 to 41). */
-const cricketBoxes = (b: ShellBuild): BBox[] => b.union.plans.flatMap(p => cricketsOfPlan(p).map(c => bboxOf(pieceRect(p.building, c.piece))));
-
-const inBox = (p: Pt, box: BBox): boolean => p.x >= box.x0 && p.x <= box.x1 && p.y >= box.y0 && p.y <= box.y1;
 
 /** A build that is closed, shows no Internal face, no conflict, no Cheek and no tuck. */
 const expectCleanBuild = (b: ShellBuild): void => {
@@ -459,10 +453,7 @@ describe('tests 39 and 40: the roof beside a tower is the roof alone, but where 
   async function differences(g: ShellFixture, plans: BBox[]): Promise<string[]> {
     const [full, alone] = await Promise.all([build(g), build(ring0Alone(g))]);
     const boxes = [...plans, ...cricketBoxes(full)];
-    return SAMPLES.filter(p => !boxes.some(box => inBox(p, box))).flatMap(p => {
-      const a = topHeight(full.union.mesh, p), b = topHeight(alone.union.mesh, p);
-      return a === undefined || b === undefined || Math.abs(a - b) > 0.1 ? [`(${p.x}, ${p.y}): ${a} against ${b}`] : [];
-    });
+    return topSurfaceDifferences(full.union.mesh, alone.union.mesh, SAMPLES.filter(p => !boxes.some(box => inBox(p, box))));
   }
 
   const tower: BBox = {x0: 1599, y0: 1599, x1: 2201, y1: 2201};

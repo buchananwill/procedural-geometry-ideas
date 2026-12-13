@@ -23,3 +23,31 @@ export function topHeight(mesh: ShellMesh, {x, y}: Pt): number | undefined {
   }
   return best;
 }
+
+/** Two top surfaces agree where their heights differ by no more than this, in cm. */
+export const TOP_AGREES_CM = 0.1;
+
+/** Whether two heights of a top surface differ: by more than `TOP_AGREES_CM`, or where only one has a surface. */
+export const heightsDiffer = (a: number | null | undefined, b: number | null | undefined): boolean =>
+  a == null || b == null ? (a ?? null) !== (b ?? null) : Math.abs(a - b) > TOP_AGREES_CM;
+
+/** The period of a top surface's sample lines, in cm: the fixtures' Ring sides lie on multiples of it. */
+export const SAMPLE_PERIOD_CM = 25;
+
+/** How far either side of a sample line a sample lies, in cm: a change that leaks past a line-aligned edge by more than this is sampled. */
+const SAMPLE_REACH_CM = 1;
+
+/** The sample coordinates between `from` and `to`: `SAMPLE_REACH_CM` before and after every multiple of `SAMPLE_PERIOD_CM`, ascending. */
+export function sampleAxis(from: number, to: number): number[] {
+  const first = Math.floor(from / SAMPLE_PERIOD_CM) - 1, last = Math.ceil(to / SAMPLE_PERIOD_CM) + 1;
+  return Array.from({length: last - first + 1}, (_, i) => (first + i) * SAMPLE_PERIOD_CM)
+    .flatMap(line => [line - SAMPLE_REACH_CM, line + SAMPLE_REACH_CM]).filter(v => v >= from && v <= to);
+}
+
+/** The plan points of `points` where the top surfaces of two meshes differ, each a line with both heights. */
+export function topSurfaceDifferences(a: ShellMesh, b: ShellMesh, points: readonly Pt[]): string[] {
+  return points.flatMap(p => {
+    const [here, there] = [topHeight(a, p), topHeight(b, p)];
+    return heightsDiffer(here, there) ? [`(${p.x}, ${p.y}): ${here} against ${there}`] : [];
+  });
+}

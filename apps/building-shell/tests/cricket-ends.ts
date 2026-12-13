@@ -3,7 +3,7 @@
 // (`b.cricketFree`), never of the placement's own record (`plan.crickets`): a cricket the placement got wrong shows here whatever the placement believes. A
 // cricket's raw parts are told by `CRICKET_LABEL`, the name the placement gives every cricket's piece. `cricketFinds` says how many crickets, ridges and ridge ends
 // the readings found, so a test can assert that a reading which comes back empty has read something.
-import {CRICKET_EMBED_CM, CRICKET_LABEL, CRICKET_SINK_CM, CRICKET_TOP_MARGIN_CM, CRICKET_UPRIGHT} from '../src/cricket.ts';
+import {CRICKET_EMBED_CM, CRICKET_SINK_CM, CRICKET_TOP_MARGIN_CM, CRICKET_UPRIGHT} from '../src/cricket.ts';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {edgesAtVertex, ShellEdge} from '../src/edges.ts';
 import {tanDeg} from '../src/ring-forms.ts';
@@ -14,6 +14,7 @@ import {InverseRidge, inverseRidges, isLevelEdge} from '../src/trough.ts';
 import {dist3, highestOf, segmentDistance} from '../src/vec3.ts';
 import {WIRE_MAX_PITCH_DEG} from '../src/wire/input-types.ts';
 import {placeText} from './shell-invariants.ts';
+import {cricketParts} from './shell-queries.ts';
 
 /** What a build's crickets leave against decision 78: one violation line each. */
 export interface CricketEnds {
@@ -102,7 +103,7 @@ function endClassOf(b: ShellBuild, parts: ReadonlySet<number>, own: ReadonlySet<
 
 /** Reads a build's crickets once: their parts, their ridges with the trough each stands on, and the class of every ridge end. */
 function readCrickets(b: ShellBuild): CricketRead {
-  const parts = new Set(b.union.parts.filter(p => p.name.includes(CRICKET_LABEL)).map(p => p.id));
+  const parts = new Set(cricketParts(b).map(p => p.id));
   const edgesOf = ridgeEdges(b, parts);
   const own = new Set([...edgesOf.values()].flat().map(e => e.id));
   const vertexOf = (v: number): Vec3 => b.shell.vertices[v].p;
@@ -150,7 +151,7 @@ function ridgeSpan(ridge: Pick<BuiltRidge, 'ends'>, line: TroughLine): RidgeSpan
  * The inverse ridge of the cricket-free shell a built ridge stands on: of those the ridge's line crosses (its coordinate along the trough within the trough's
  * tips, the trough's line between the ridge's ends) and that lie no higher than the ridge, the highest. Found by place alone, from the built ridge.
  */
-function troughUnder(troughs: readonly InverseRidge[], ridge: Pick<BuiltRidge, 'z' | 'ends'>): InverseRidge | undefined {
+export function troughUnder(troughs: readonly InverseRidge[], ridge: Pick<BuiltRidge, 'z' | 'ends'>): InverseRidge | undefined {
   const crossed = troughs.filter(r => {
     const line = troughLine(r), span = ridgeSpan(ridge, line);
     return span.along >= line.lo - LINE_TOL_CM && span.along <= line.hi + LINE_TOL_CM

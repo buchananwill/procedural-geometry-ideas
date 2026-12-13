@@ -2,25 +2,17 @@
 // any golden JSON the set no longer names. A golden the writer refuses keeps its committed files and manifest entry, and the run exits non-zero naming
 // each refusal (BSA.D450). Run from the app as `pnpm --filter @proc-geo/building-shell golden`.
 // tests/golden.test.ts fails when a fresh export differs from the committed files, so the commit's hash names the bytes.
-//
-// The pipeline loads through Vite's module runner with the core-source alias restated: the runner does not read
-// `configFile` (journal manual, decision 150, F7), and the golden set must measure core's source, never its `dist/`.
 import {existsSync, readFileSync} from 'node:fs';
 import {mkdir, readdir, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
-import type {InlineConfig} from 'vite';
 import {CORE_SOURCE} from '../vite.config.ts';
-
-const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
+import {APP_ROOT, loadModule} from './runner.ts';
 
 /** Where the golden set lives. */
 export const GOLDEN_DIR = path.join(APP_ROOT, 'golden');
 
 async function main(): Promise<void> {
-  const {runnerImport} = await import('vite');
-  const config: InlineConfig = {root: APP_ROOT, logLevel: 'error', resolve: {alias: [{find: /^@proc-geo\/core$/, replacement: CORE_SOURCE}]}};
-  const {module: golden} = await runnerImport<typeof import('../tests/golden-fixtures.ts')>(path.join(APP_ROOT, 'tests', 'golden-fixtures.ts'), config);
+  const golden = await loadModule<typeof import('../tests/golden-fixtures.ts')>(APP_ROOT, 'tests/golden-fixtures.ts', CORE_SOURCE);
   const {files, refusals} = await golden.goldenExport(name => (existsSync(path.join(GOLDEN_DIR, name)) ? readFileSync(path.join(GOLDEN_DIR, name), 'utf8') : undefined));
   await mkdir(GOLDEN_DIR, {recursive: true});
   for (const name of await readdir(GOLDEN_DIR)) if (name.endsWith('.json') && !files.has(name)) await rm(path.join(GOLDEN_DIR, name));

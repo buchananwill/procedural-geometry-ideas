@@ -25,14 +25,13 @@ import {eventDepths} from '../src/wedge-events.ts';
 import {buryExcess, hostOf} from '../src/wedge-host.ts';
 import {sourceLabel} from '../src/viewer/readout.ts';
 import {faceSignature, memoBuilds, shellFixture} from './test-builds.ts';
+import {covered} from './covered-roofs.ts';
 import {topHeight} from './top-surface.ts';
 
 const build = memoBuilds();
 
 let wasm: Wasm;
 beforeAll(async () => { wasm = await getManifold(); });
-
-const covered = (name: string): ShellFixture => named(COVERED_STOREY_FIXTURES, name, 'COVERED_STOREY_FIXTURES');
 
 /** A box's corners: `[x0, y0, z0, x1, y1, z1]`. */
 type Rect3 = [number, number, number, number, number, number];

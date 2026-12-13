@@ -1,66 +1,67 @@
-// Writes `tests/covered-baseline.json`: the facts of every golden fixture that builds, read from the `golden/` directory of the tree it runs in, and the
-// top storey's `planStorey` rises as that tree plans them (`tests/covered-facts.ts`). The committed baseline is the tree at `afe94a6`, the covered-storey
-// roofs branch's base, so it was produced from a `git archive` of that commit, never a checkout:
-//   git archive afe94a6 apps/building-shell packages/core packages/test-fixtures tsconfig.base.json package.json pnpm-workspace.yaml | tar -x -C <copy>
-//   (node_modules junctions from the copy's root, apps/building-shell and packages/core to this repo's), then, in the copy's apps/building-shell, with
-//   this script, tests/covered-facts.ts and tests/top-surface.ts copied in:
-//   node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/export-covered-baseline.ts <out.json> <fixtures whose top surface is sampled, comma-separated>
-// The sampled fixtures are those of prediction 68 (`tests/covered-roofs.ts`, `CLASS_68`); `tests/covered-predictions.test.ts` holds the list
-// against the baseline, so neither can go stale.
-// The pipeline loads through Vite's module runner with the core-source alias restated, as `export-golden.ts` does.
-import {readFileSync} from 'node:fs';
-import {writeFile} from 'node:fs/promises';
+// Writes `tests/covered-baseline.json`: what the golden set's fixtures were at the covered-storey roofs branch's base (`BASE_COMMIT`), which the predictions compare the head with.
+// The base is extracted from git into a temporary tree, never checked out, and each golden fixture is built by that tree's own pipeline. A fixture that throws there is left out,
+// and named. Run from the app as `pnpm --filter @proc-geo/building-shell covered-baseline`.
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
-import type {InlineConfig} from 'vite';
-import {z} from 'zod';
+import {isDeepStrictEqual} from 'node:util';
+import {errorMessage} from '../src/errors.ts';
+import type {FixtureFacts} from '../tests/covered-facts.ts';
 import {CORE_SOURCE} from '../vite.config.ts';
+import {APP_ROOT, loadModule} from './runner.ts';
 
-const APP_ROOT = fileURLToPath(new URL('..', import.meta.url));
-const GOLDEN_DIR = path.join(APP_ROOT, 'golden');
+const REPO_ROOT = path.resolve(APP_ROOT, '../..');
 
-/** The manifest's entries, read for the files each names and the genus its union measured; a fixture whose build threw names none. */
-const ManifestSchema = z.object({
-  fixtures: z.array(z.object({fixture: z.string(), shell: z.string().optional(), union: z.string().optional(), measuredGenus: z.array(z.number()).optional()})),
-});
+/** What of the repository the base's pipeline needs: the app, core, and the config they extend. */
+const BASE_PATHS = ['apps/building-shell', 'packages/core', 'tsconfig.base.json', 'package.json', 'pnpm-workspace.yaml'];
 
-/** A golden union file's output mesh, as lists. */
-const UnionFileSchema = z.object({unionOutput: z.object({positions: z.array(z.number()), tris: z.array(z.number()), faceIDs: z.array(z.number())})});
+/** Where each tree of the base finds its dependencies: this repository's own install. */
+const LINKED_MODULES = ['', 'apps/building-shell', 'packages/core'];
 
-const readJson = (file: string): unknown => JSON.parse(readFileSync(path.join(GOLDEN_DIR, file), 'utf8'));
+/** The base commit's tree, extracted into `tree` and linked to this repository's `node_modules`. */
+function extractBase(commit: string, tree: string): void {
+  execFileSync('git', ['archive', '--format=tar', `--output=${path.join(tree, 'base.tar')}`, commit, ...BASE_PATHS], {cwd: REPO_ROOT});
+  execFileSync('tar', ['-xf', 'base.tar'], {cwd: tree});
+  for (const dir of LINKED_MODULES) symlinkSync(path.join(REPO_ROOT, dir, 'node_modules'), path.join(tree, dir, 'node_modules'), 'junction');
+}
+
+/** `value` as JSON, indented, with every array and object of scalars on one line: a re-export reads as a diff of facts. */
+function prettyJson(value: unknown): string {
+  const oneLine = (text: string): string => text.replace(/\s*\n\s*/g, ' ');
+  const text = JSON.stringify(value, null, 2).replace(/\[[^[\]{}]*\]/g, oneLine).replace(/\{[^{}]*\}/g, oneLine);
+  if (!isDeepStrictEqual(JSON.parse(text), JSON.parse(JSON.stringify(value)))) throw new Error('the compacted JSON is not the value');
+  return `${text}\n`;
+}
 
 async function main(): Promise<void> {
-  const [out, gridList = ''] = process.argv.slice(2);
-  if (!out) throw new Error('usage: export-covered-baseline.ts <out.json> [fixtures to sample, comma-separated]');
-  const sampled = new Set(gridList.split(',').filter(Boolean));
-  const {runnerImport} = await import('vite');
-  const config: InlineConfig = {root: APP_ROOT, logLevel: 'error', resolve: {alias: [{find: /^@proc-geo\/core$/, replacement: CORE_SOURCE}]}};
-  const load = async <M>(file: string): Promise<M> => (await runnerImport<M>(path.join(APP_ROOT, file), config)).module;
-  const facts = await load<typeof import('../tests/covered-facts.ts')>('tests/covered-facts.ts');
-  const golden = await load<typeof import('../tests/golden-fixtures.ts')>('tests/golden-fixtures.ts');
-  const storey = await load<typeof import('../src/storey.ts')>('src/storey.ts');
-  const fixture = await load<typeof import('../src/fixture.ts')>('src/fixture.ts');
-  const manifest = ManifestSchema.parse(readJson('manifest.json'));
-  const fixtures: Record<string, ReturnType<typeof facts.factsOfShell>> = {};
-  for (const entry of manifest.fixtures) {
-    if (!entry.shell || !entry.union) continue;
-    const g = golden.GOLDEN_FIXTURES.find(x => x.fixture.name === entry.fixture);
-    if (!g) throw new Error(`${entry.fixture}: no golden fixture of that name`);
-    const top = Math.max(...fixture.storeysOf(g.fixture));
-    const topRises = z.array(z.unknown()).parse(JSON.parse(JSON.stringify(storey.planStorey(g.fixture, top).rises ?? [])));
-    let topGrid: ReturnType<typeof facts.sampleTopGrid> | undefined;
-    if (sampled.has(entry.fixture)) {
-      const {unionOutput} = UnionFileSchema.parse(readJson(entry.union));
-      const mesh = {positions: Float32Array.from(unionOutput.positions), tris: Uint32Array.from(unionOutput.tris), faceIDs: Uint32Array.from(unionOutput.faceIDs)};
-      topGrid = facts.sampleTopGrid(mesh, facts.gridOver(mesh));
+  const facts = await loadModule<typeof import('../tests/covered-facts.ts')>(APP_ROOT, 'tests/covered-facts.ts', CORE_SOURCE);
+  const roofs = await loadModule<typeof import('../tests/covered-roofs.ts')>(APP_ROOT, 'tests/covered-roofs.ts', CORE_SOURCE);
+  const invariants = await loadModule<typeof import('../tests/shell-invariants.ts')>(APP_ROOT, 'tests/shell-invariants.ts', CORE_SOURCE);
+  const tree = mkdtempSync(path.join(tmpdir(), 'covered-base-'));
+  try {
+    extractBase(facts.BASE_COMMIT, tree);
+    const base = await loadModule<typeof import('../src/shell.ts')>(path.join(tree, 'apps/building-shell'), 'src/shell.ts', path.join(tree, 'packages/core/src/index.ts'));
+    const sampled = new Set(roofs.CLASS_68.map(f => f.name));
+    const fixtures: Record<string, FixtureFacts> = {};
+    const threw: string[] = [];
+    for (const f of roofs.GOLDEN) {
+      try {
+        const b = await base.buildShellDetailed(f);
+        const {mesh} = b.union;
+        fixtures[f.name] = facts.factsOfBuild(b, b.shell, invariants.componentGenera(mesh), sampled.has(f.name) ? facts.sampleTopGrid(mesh, facts.gridOver(mesh)) : undefined);
+      } catch (e) {
+        threw.push(`${f.name}: ${errorMessage(e)}`);
+      }
     }
-    fixtures[entry.fixture] = facts.factsOfShell(facts.ShellFileSchema.parse(readJson(entry.shell)), entry.measuredGenus ?? [], topRises, topGrid);
+    writeFileSync(path.join(APP_ROOT, 'tests', 'covered-baseline.json'), prettyJson(facts.BaselineSchema.parse({commit: facts.BASE_COMMIT, fixtures})), 'utf8');
+    console.log(`wrote ${Object.keys(fixtures).length} fixtures; the base threw on ${threw.length}${threw.map(t => `\n  ${t}`).join('')}`);
+  } finally {
+    rmSync(tree, {recursive: true, force: true});
   }
-  await writeFile(out, `${JSON.stringify({commit: facts.BASE_COMMIT, fixtures})}\n`, 'utf8');
-  console.log(`wrote ${Object.keys(fixtures).length} fixtures to ${out}`);
 }
 
 main().catch((e: unknown) => {
-  console.error(`export-covered-baseline: ${e instanceof Error ? e.message : String(e)}`);
+  console.error(`export-covered-baseline: ${errorMessage(e)}`);
   process.exit(1);
 });
