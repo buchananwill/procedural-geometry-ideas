@@ -409,6 +409,30 @@ session 3's own.
     a lead, not a verified figure.
   - **The spec is set `implementing`,** overdue since U3's first commit (notes-protocol).
   - **The U3 review covers `5fd1a2a..6ae0f29`,** all of U3 (§4 item 3), with the shape and safety reviewers in parallel.
+- **443. U3's first review (`u3-shape-1.md`: 39 findings, 2 unconfirmed; `u3-safety-1.md`: 21, 6 unconfirmed; under
+  `Saved/Reviews/feature-covered-storey-roofs/`) is ruled, and the revision goes to a fresh Sonnet reviser.**
+  - **Every cited finding is accepted as reported.** The weightiest: decision 78's three readings have no negative
+    control, and `apexMisses` finds the apex from the placement's own record, so an off-apex ridge passes; `cricketEnds`
+    returns empty when it finds no cricket; `surface-walk.ts` and three refusal paths have no direct test; legacy pins
+    in `narrow-upper.ts`, `port.test.ts`, `shell.test.ts`, `gable-settings.test.ts` and `union.test.ts` were re-pinned
+    or weakened with comments of the retired placement; a vertical back face is decided twice (`JunctionBack.kind` and
+    the walk's `face` target); and dead exports and comments are left from the bounds placement.
+  - **The legacy pins of safety F5 are expected values a correct cricket moves, not defects pinned:** each asserts the
+    value its fixture builds under the new placement, read from a run, its comment attributing the change. A weakened
+    assertion is restored.
+  - **Declined, shape F37:** §1's roster keeps `storeyJunctions` in `cricket.ts`.
+  - **Declined, safety F6:** a unit test that decision 32 refuses `GapAligned1`'s cricket tests the specified refusal.
+    The trough stays red at build level, in the sweep, under the cricket-residuals note's class 3, which is BSA.D266's
+    guard form.
+  - **Safety F7 partly:** the claim that crickets cure `GapAligned1` and `GapAligned3` is struck wherever it stands.
+    Their golden keeps asserting the correct result, red under the note; nothing is re-pinned.
+  - **Ruled for safety F21: an apex lies strictly inside the band only if it stands more than `SHELL_TOLERANCE_CM` from
+    each tip;** otherwise the ridge stands over the band's middle. Any corpus apex within 1 cm of a tip is reported to
+    the lead with the rake it builds, since a near-vertical rake is close to the vertical face BSA.D429 forbids.
+  - **The unconfirmed findings go to the reviser to confirm, then fix or rebut with a run's evidence:** safety F12
+    (troughs of 0.01 cm or less dropped by `isTroughEdge`), F13, F14, F16 (throws in `readRidge` and `islandOf` where
+    decision 32 wants a refusal), F20; shape F17 and F36.
+  - **The reviser also owes BSA.D442's list,** once runs are released.
 
 ## Findings
 
