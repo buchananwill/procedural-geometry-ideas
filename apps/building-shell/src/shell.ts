@@ -2,13 +2,15 @@
 // 33). Steps 1 to 3 are `union.ts`'s; step 4 lays faces, Edges and vertices on the final mesh only.
 import {BuildOptions, DEFAULT_BUILD_OPTIONS} from './build-options.ts';
 import {EdgeAssembly, EdgeKind, NEW_EDGE_KINDS, ShellEdge, facesAndEdgesOf} from './edges.ts';
-import {FaceAssembly, ShellFace, reduceFaceLoops} from './faces.ts';
+import type {FaceAssembly, ShellFace} from './faces.ts';
 import {swallowedIslands} from './cover.ts';
 import {ShellFixture, internalRings} from './fixture.ts';
 import {pointSinks} from './point-sinks.ts';
 import {SourceSpan, faceSources, makeSourceSpans} from './provenance.ts';
+import type {Wasm} from './manifold.ts';
+import {StoreyPlan, cricketsOf} from './storey.ts';
 import type {Vec3} from './tags.ts';
-import {ShellUnion, unionShellStaged} from './union.ts';
+import {ShellUnion, unionShellStaged, unionStaged} from './union.ts';
 import {ShellVertex, vertexRecords} from './vertices.ts';
 
 export {DEFAULT_BUILD_OPTIONS} from './build-options.ts';
@@ -149,11 +151,12 @@ function report(fixture: ShellFixture, u: ShellUnion, faces: ShellFace[], edges:
 
 /**
  * Step 4 on a union already taken: faces (decision 18), Edges (19 to 21), face provenance and vertices. `cricketFree` is the shell of the
- * build's first union (`unionStaged`), and the shell itself where the build has none.
+ * build's first union (`unionStaged`), which a union that holds crickets must be given (BSA.D461, F8); undefined where the union holds none, and
+ * the build's cricket-free shell is then the shell itself.
  */
-export function buildShellFromUnion(fixture: ShellFixture, u: ShellUnion, cricketFree?: BuildingShell): ShellBuild {
+export function buildShellFromUnion(fixture: ShellFixture, u: ShellUnion, cricketFree: BuildingShell | undefined): ShellBuild {
+  if (!cricketFree && cricketsOf(u.plans).length) throw new Error(`${fixture.name}: the union holds crickets, so the shell of the first union, with none, must be given`);
   const {asm, reg, ea} = facesAndEdgesOf(u, fixture.storeyHeight);
-  reduceFaceLoops(asm, u.mesh.positions, v => ea.endpoints.has(v));
   // Cell removal decisions 20 to 28: each Wall and Gable face's sources, read from the fixture's Ring rectangles.
   const spansOf = makeSourceSpans(fixture);
   const spans = asm.faces.map(spansOf);
@@ -163,9 +166,15 @@ export function buildShellFromUnion(fixture: ShellFixture, u: ShellUnion, cricke
   return {shell, union: u, faces: asm, edges: ea, spans, cricketFree: cricketFree ?? shell};
 }
 
+/** Every step of the four-step model on already-planned storeys of `fixture`, with its intermediate records: the unions are `unionStaged`'s, so a union that holds crickets is given its cricket-free shell. */
+export function buildShellFromPlans(wasm: Wasm, fixture: ShellFixture, plans: StoreyPlan[], options: BuildOptions = DEFAULT_BUILD_OPTIONS): ShellBuild {
+  const staged = unionStaged(wasm, fixture.name, plans, first => buildShellFromUnion(fixture, first, undefined).shell, options);
+  return buildShellFromUnion(fixture, staged.union, staged.cricketFree);
+}
+
 /** Every step of the four-step model on one fixture, with its intermediate records. */
 export async function buildShellDetailed(fixture: ShellFixture, options: BuildOptions = DEFAULT_BUILD_OPTIONS): Promise<ShellBuild> {
-  const staged = await unionShellStaged(fixture, first => buildShellFromUnion(fixture, first).shell, options);
+  const staged = await unionShellStaged(fixture, first => buildShellFromUnion(fixture, first, undefined).shell, options);
   return buildShellFromUnion(fixture, staged.union, staged.cricketFree);
 }
 

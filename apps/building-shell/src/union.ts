@@ -10,6 +10,7 @@ import {BuildOptions, DEFAULT_BUILD_OPTIONS} from './build-options.ts';
 import {CleanStats, NO_CLEAN, cleanMesh, meshOf} from './clean.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {withCrickets} from './cricket.ts';
+import {heldCrickets} from './cricket-guard.ts';
 import {withDrops} from './cover.ts';
 import {ShellFixture, storeysOf} from './fixture.ts';
 import {Wasm, getManifold, soupManifold, withSections} from './manifold.ts';
@@ -292,9 +293,22 @@ export interface StagedUnion<TShell extends TroughShell> { union: ShellUnion; cr
 const storeyHeightOf = (plans: readonly StoreyPlan[]): number => plans[0].plate - plans[0].floor;
 
 /** The faces and Edges of a union, step 4's first two parts: what the junctions are read from. */
-function readTroughShell(u: ShellUnion): TroughShell {
+export function readTroughShell(u: ShellUnion): TroughShell {
   const {asm, ea} = facesAndEdgesOf(u, storeyHeightOf(u.plans));
   return {faces: asm.faces, edges: ea.edges};
+}
+
+/** A part context holding the raw parts of every storey of `decided`, and no cricket's. */
+function storeyContext(wasm: Wasm, decided: readonly StoreyPlan[]): PartContext {
+  const ctx = makePartContext(wasm, makeShellTags());
+  for (const plan of decided) buildStoreyParts(ctx, plan);
+  return ctx;
+}
+
+/** Decision 36's second union: the raw parts in `ctx`, which hold the storeys' own alone, with every cricket of `plans` added, then unioned. */
+function unionCrickets(wasm: Wasm, label: string, plans: StoreyPlan[], ctx: PartContext): ShellUnion {
+  for (const plan of plans) buildCrickets(ctx, plan);
+  return unionRawParts(wasm, label, plans, ctx.parts, ctx.tags);
 }
 
 /**
@@ -304,6 +318,10 @@ function readTroughShell(u: ShellUnion): TroughShell {
  * junctions are the inverse ridges of that union's shell, as `read` makes it; each storey takes the crickets it owns, and the second
  * union adds their parts alone to the first's. A build with no cricket is its first union, and so is a build whose `options`
  * turn crickets off (decision 35): it reads no junction.
+ *
+ * The backstop guard (decision 32, BSA.D461): the second union's own shell is read, and a cricket whose footprint holds an inverse ridge or an
+ * upright face of a cricket's part (`heldCrickets`) is turned away; the second union is built again, from fresh parts, without it, until no cricket
+ * holds one. A build that turns every cricket away is its first union.
  */
 export function unionStaged<TShell extends TroughShell>(wasm: Wasm, label: string, plans: StoreyPlan[], read: (first: ShellUnion) => TShell,
   options: BuildOptions = DEFAULT_BUILD_OPTIONS): StagedUnion<TShell> {
@@ -314,10 +332,17 @@ export function unionStaged<TShell extends TroughShell>(wasm: Wasm, label: strin
   const first = unionRawParts(wasm, label, decided, [...ctx.parts], tags);
   if (first.status !== 'NoError' || !options.crickets) return {union: first};
   const shell = read(first);
-  const final = withCrickets(shell, decided);
-  if (final.every((plan, k) => plan === decided[k])) return {union: first};
-  for (const plan of final) buildCrickets(ctx, plan);
-  return {union: unionRawParts(wasm, label, final, ctx.parts, tags), cricketFree: shell};
+  const refused = new Set<string>();
+  let [final, own] = [withCrickets(shell, decided, refused), ctx];
+  while (!final.every((plan, k) => plan === decided[k])) {
+    const firstCricketPart = own.parts.length;
+    const union = unionCrickets(wasm, label, final, own);
+    const held = union.status === 'NoError' ? heldCrickets(readTroughShell(union), final, firstCricketPart) : [];
+    if (!held.length) return {union, cricketFree: shell};
+    held.forEach(key => refused.add(key));
+    [final, own] = [withCrickets(shell, decided, refused), storeyContext(wasm, decided)];
+  }
+  return {union: first};
 }
 
 /** Unions already-planned storeys (`unionStaged`): the final union alone. */

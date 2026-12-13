@@ -11,7 +11,7 @@ import type {LineId} from '../src/ring-forms.ts';
 import {planStorey} from '../src/storey.ts';
 import type {TroughShell} from '../src/trough.ts';
 import type {Vec3} from '../src/tags.ts';
-import {bareFace, fallingFaces, gableFace, handFace, levelEdge, shellOf, strip, stripX} from './hand-shells.ts';
+import {bareFace, fallingFaces, gableFace, handFace, levelEdge, shellOf, strip, stripX, upFace} from './hand-shells.ts';
 import {shellFixture} from './test-builds.ts';
 
 const TROUGH_Z = 10;
@@ -140,6 +140,77 @@ describe('decisions 26 and 33: a ridge the placement cannot read onto a plan bui
     const faces = [bareFace(0, 'Wall', [1, 0, 0]), ...fallingFaces(0.5).map(f => ({...f, id: f.id + 1})), bareFace(3, 'Roof', fallingFaces(0.5)[1].normal)];
     const edges = [edge(0, 0, 50, [0, 2]), edge(1, 50, 100, [1, 3])];
     expect(storeyJunctions({faces, edges}, [], 0)).toEqual([]);
+  });
+});
+
+describe('decision 33 (BSA.D461): the end check reads where a face edge crosses the end line, and stops where the walk stops', () => {
+  // The trough of the file's header on a plate of its own, behind it a flat face top at 60 and in front a roof rising one cm a cm: the ridge stands at 59.9 over
+  // x = 50, its rakes rise 1.018 cm a cm from each tip, and its front end stands 49.91 cm out, where the roof stands 59.91.
+  const plan = planStorey(shellFixture('EndCheck', [ring([0, -200, 100, 200], 0, 1, 45)]), 0);
+  const P = plan.plate;
+  const on = junction({kind: 'face', faces: []});
+  const top = strip(11, -100, P + 60, 0, P + 60);
+  const built = (...front: ShellFace[]): number => cricketPieces(withOwnBuilding(plan), [on], shellOf(top, ...front)).length;
+  const roof = (id: number, x0: number, x1: number, y1: number): ShellFace =>
+    upFace(id, [x0, 0, P + 10], [x1, 0, P + 10], [x1, y1, P + 10 + y1], [x0, y1, P + 10 + y1]);
+
+  /** The front roof, z = 10 + y over y 0 to 100, with a notch whose two planar faces meet in a valley from (35, 40, 50) to (38, 100, 10): audit probe 3. */
+  const notched = (): ShellFace[] => [
+    upFace(10, [0, 0, P + 10], [100, 0, P + 10], [100, 100, P + 110], [40, 100, P + 110], [35, 40, P + 50], [30, 100, P + 110], [0, 100, P + 110]),
+    upFace(11, [35, 40, P + 50], [38, 100, P + 10], [30, 100, P + 110]),
+    upFace(12, [35, 40, P + 50], [40, 100, P + 110], [38, 100, P + 10]),
+  ];
+
+  it('control: the roof without its notch takes the cricket', () => {
+    expect(built(roof(10, 0, 100, 100))).toBe(1);
+  });
+
+  it('F1: a valley that crosses the end line between two of its lines stands the section out of the surface, so no cricket (probe 3: 1.7 cm out at x = 35.5)', () => {
+    expect(built(...notched())).toBe(0);
+  });
+
+  /**
+   * The notched roof with its valley's far end `B` set so that, where the valley crosses the end line, the surface stands `over` cm over the cricket's section: the section
+   * there rises 1.018 cm a cm from the tip (the ridge 59.9 over x = 50), so over x = 35 + 3t, t = 9.91 / 60, it stands at 9 + 1.018 x.
+   */
+  const valleyOver = (over: number): ShellFace[] => {
+    const t = 9.91 / 60, x = 35 + 3 * t;
+    const bz = 50 + (9 + (((59.9 - TROUGH_Z + CRICKET_SINK_CM) / 50) * x) + over - 50) / t;
+    return [
+      upFace(10, [0, 0, P + 10], [100, 0, P + 10], [100, 100, P + 110], [40, 100, P + 110], [35, 40, P + 50], [30, 100, P + 110], [0, 100, P + 110]),
+      upFace(11, [35, 40, P + 50], [38, 100, P + bz], [30, 100, P + 110]),
+      upFace(12, [35, 40, P + 50], [40, 100, P + 110], [38, 100, P + bz]),
+    ];
+  };
+
+  it('F21: an end that stands inside the clearance of decision 19 is no end in the roof: a valley 0.005 cm over the section at the end line builds no cricket, and one 0.02 cm over builds', () => {
+    expect(built(...valleyOver(0.005))).toBe(0);
+    expect(built(...valleyOver(0.02))).toBe(1);
+  });
+
+  /** The top of the solid behind the trough over x from `x0` to `x1`, at height `z`. */
+  const behindOver = (id: number, x0: number, x1: number, z: number): ShellFace => upFace(id, [x0, -100, P + z], [x1, -100, P + z], [x1, 0, P + z], [x0, 0, P + z]);
+  const FRONT = roof(10, 0, 100, 100);
+
+  it('F4: where the faces behind the trough stand lower along the band than at the ridge, the back strip would show above them, so no cricket', () => {
+    const level = [behindOver(11, 0, 100, 60)];
+    const stepped = [behindOver(11, 0, 60, 60), behindOver(12, 60, 100, 20)];
+    expect(cricketPieces(withOwnBuilding(plan), [on], shellOf(...level, FRONT)).length).toBe(1);
+    expect(cricketPieces(withOwnBuilding(plan), [on], shellOf(...stepped, FRONT)).length).toBe(0);
+  });
+
+  it('F4: a line along the band with no face behind the trough reads no face\'s top: the band\'s end, where the wall stops short, refuses nothing', () => {
+    expect(cricketPieces(withOwnBuilding(plan), [on], shellOf(behindOver(11, 5, 100, 60), FRONT)).length).toBe(1);
+  });
+
+  const overhead = upFace(22, [0, 0, P + 200], [100, 0, P + 200], [100, 100, P + 200], [0, 100, P + 200]);
+
+  it('control: a roof that runs on under a flat roof overhead takes the cricket', () => {
+    expect(built(roof(20, 0, 30, 100), roof(21, 30, 100, 100), overhead)).toBe(1);
+  });
+
+  it('F2: a roof that ends in an eave under a roof overhead is no surface at the end past the eave, so the section stands out there, and no cricket (probe 1)', () => {
+    expect(built(roof(20, 0, 30, 30), roof(21, 30, 100, 100), overhead)).toBe(0);
   });
 });
 

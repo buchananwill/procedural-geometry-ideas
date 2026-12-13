@@ -442,13 +442,24 @@ export const REFUSED_GOLDEN_CLASSES: Readonly<Record<string, string>> = {
 };
 
 /** The files a fixture writes, by name: its shell, its union stages and its input. */
-const filesOfFixture = (fixture: string): string[] => [`${fixture}.json`, `${fixture}.union.json`, `${fixture}.input.json`];
+export const filesOfFixture = (fixture: string): string[] => [`${fixture}.json`, `${fixture}.union.json`, `${fixture}.input.json`];
 
 /** A committed manifest as an earlier export wrote it, which may predate `report.pointSinks`: its entries as records, which keep their keys in the order written. */
 const CommittedManifestSchema = z.object({fixtures: z.array(z.record(z.string(), z.unknown()))});
 
 /** A committed entry's report as a record. */
 const CommittedReportSchema = z.record(z.string(), z.unknown());
+
+/** The entries of a committed manifest's text, as records: malformed JSON is raised as a named error (TSAFE.R4), not as the parser's. */
+function committedEntries(manifestText: string): Record<string, unknown>[] {
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(manifestText);
+  } catch (e) {
+    throw new Error(`the committed manifest ${MANIFEST_FILE} is no JSON: ${errorMessage(e)}`, {cause: e});
+  }
+  return CommittedManifestSchema.parse(manifest).fixtures;
+}
 
 /** Whether `x` is a manifest entry, the value itself kept: a parse would write its keys in the schema's order, and a kept entry stands as committed. */
 const isGoldenEntry = (x: unknown): x is GoldenEntry => GoldenEntrySchema.safeParse(x).success;
@@ -459,7 +470,7 @@ const isGoldenEntry = (x: unknown): x is GoldenEntry => GoldenEntrySchema.safePa
  * committed set holds no entry of the fixture, which has nothing to keep.
  */
 function keptGolden(fixture: string, committed: (name: string) => string | undefined, manifestText: string | undefined): GoldenBuilt | undefined {
-  const entry = manifestText === undefined ? undefined : CommittedManifestSchema.parse(JSON.parse(manifestText)).fixtures.find(e => e.fixture === fixture);
+  const entry = manifestText === undefined ? undefined : committedEntries(manifestText).find(e => e.fixture === fixture);
   if (!entry) return undefined;
   const report = CommittedReportSchema.safeParse(entry.report);
   const kept = report.success && !('pointSinks' in report.data) ? {...entry, report: {...report.data, pointSinks: []}} : entry;
@@ -474,18 +485,24 @@ function keptGolden(fixture: string, committed: (name: string) => string | undef
 
 /**
  * Every golden file by name, with its text, and each golden refused: a refused golden keeps its committed files and manifest entry (`keptGolden`) so
- * the set loses nothing it already holds, and every other golden is written as built. `committed` reads one committed file's text, or undefined.
+ * the set loses nothing it already holds, and every other golden is written as built. A refused golden whose committed entry cannot be kept (BSA.D461, F24)
+ * is a refusal still, which names both errors, and the export goes on. `committed` reads one committed file's text, or undefined.
  */
-export async function goldenExport(committed: (name: string) => string | undefined): Promise<GoldenExport> {
+export async function goldenExport(committed: (name: string) => string | undefined, fixtures: readonly GoldenFixture[] = GOLDEN_FIXTURES): Promise<GoldenExport> {
   const manifestText = committed(MANIFEST_FILE);
   const built: GoldenBuilt[] = [], refusals: GoldenRefusal[] = [];
-  for (const g of GOLDEN_FIXTURES) {
+  for (const g of fixtures) {
     try {
       built.push(await goldenBuilt(g));
     } catch (e) {
-      refusals.push({fixture: g.fixture.name, error: errorMessage(e)});
-      const kept = keptGolden(g.fixture.name, committed, manifestText);
-      if (kept) built.push(kept);
+      const refusal: GoldenRefusal = {fixture: g.fixture.name, error: errorMessage(e)};
+      refusals.push(refusal);
+      try {
+        const kept = keptGolden(g.fixture.name, committed, manifestText);
+        if (kept) built.push(kept);
+      } catch (keptError) {
+        refusal.error += `; its committed golden could not be kept: ${errorMessage(keptError)}`;
+      }
     }
   }
   return {files: goldenFilesOf(built), refusals};

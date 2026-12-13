@@ -13,7 +13,7 @@ import type {Piece} from './roof/algoB.ts';
 import {Comp, Pt, Wall, compLoops, wallLabel} from './roof/model.ts';
 import {WALL_LINE_EPS} from './roof/wall-line.ts';
 import {StoreyPlan, cricketsOfPlan} from './storey.ts';
-import {COORD_EPS, SurfaceWalk, WalkSide, WalkTarget, surfaceHeightAt, walkReach, walkSurface} from './surface-walk.ts';
+import {COORD_EPS, SurfaceWalk, WalkSide, WalkTarget, crossingsOf, surfaceHeightAt, walkReach, walkSurface} from './surface-walk.ts';
 import type {Vec3} from './tags.ts';
 import {InverseRidge, Stub, TroughShell, inverseRidges} from './trough.ts';
 import {highestOf} from './vec3.ts';
@@ -225,7 +225,7 @@ function rakeTans(j: Junction, at: number, z: number): PerTip {
 const sectionAt = (j: Junction, plate: number, tans: PerTip, s: number): number =>
   plate + j.z - CRICKET_SINK_CM + Math.min(tans.lo * (s - j.lo), tans.hi * (j.hi - s));
 
-/** The lines along a junction the end check reads: its two band ends, the ridge, every shell vertex inside the band, and the nine lines at tenths of it (decision 33). */
+/** The lines along a junction the end check reads: its two band ends, the ridge, every shell vertex inside the band, and the nine lines at tenths of it (decision 33); `crossingLines` adds the rest. */
 function checkLines(shell: TroughShell, j: Junction, at: number): number[] {
   const {along} = axesOfLine(j.line.axis);
   const vertices = shell.faces.flatMap(f => f.loops.flatMap(loop => loop.map(p => p[along]))).filter(s => s > j.lo + COORD_EPS && s < j.hi - COORD_EPS);
@@ -234,15 +234,41 @@ function checkLines(shell: TroughShell, j: Junction, at: number): number[] {
 }
 
 /**
- * Decision 33's end check: whether the cricket's section stands out of the surface at an end in a roof, on any line of `checkLines`: at the front
- * end, and at the back end where the back side is a roof, the section's height there over the surface's, read by the same walk, followed past any peak.
- * The back end on a line is where the piece stops there: at its made wall, `ridge.backEnd` behind the line, or where the island ends sooner, `behind(s)`.
+ * The lines along a junction where an edge of a shell face crosses the end line `depth` into `side` (BSA.D461, F1): the section less the surface is piecewise
+ * linear along the end, and breaks at every such crossing, so the greatest height the section stands over the surface lies on a vertex, a band end or one
+ * of these. A valley's crossing is the one a vertex or a tenth need not meet.
  */
-function standsOutAtAnEnd(shell: TroughShell, j: Junction, plate: number, ridge: CricketRidge, behind: (s: number) => number): boolean {
+function crossingLines(shell: TroughShell, j: Junction, side: WalkSide, depth: number): number[] {
+  const {along, across} = axesOfLine(j.line.axis);
+  const end = j.line.at + facingOfLine(j.line) * (side === 'front' ? 1 : -1) * depth;
+  return shell.faces.flatMap(f => crossingsOf(f, across, along, end)).filter(s => s > j.lo + COORD_EPS && s < j.hi - COORD_EPS);
+}
+
+/** The height a cricket's end keeps under the surface it stands in (decision 19), less the round-off of the plane arithmetic that placed the end there. */
+const END_CLEARANCE_CM = SHELL_TOLERANCE_CM - 1e-6;
+
+/**
+ * Decision 33's end check: whether the cricket's section stands out of its surroundings, on any line of `checkLines` and wherever a face edge crosses an end
+ * (`crossingLines`):
+ * - at the front end, and at the back end where the back side is a roof: the surface there stands less than `END_CLEARANCE_CM` over the section, read by
+ *   the same walk, which stops where the walk stops (`surfaceHeightAt`), and is followed past any peak. The back end on a line is where the piece stops there: at its
+ *   made wall, `ridge.backEnd` behind the line, or where the island ends sooner, `behind(s)`;
+ * - where the back side is a face: the section stands over the top of the face the walk finds behind the trough on that line (a line with no face behind is
+ *   no reading of a face's top).
+ */
+function sectionStandsOut(shell: TroughShell, j: Junction, plate: number, ridge: CricketRidge, behind: (s: number) => number): boolean {
   const tans = rakeTans(j, ridge.at, ridge.z);
-  const out = (side: WalkSide, depth: (s: number) => number): boolean => checkLines(shell, j, ridge.at)
-    .some(s => sectionAt(j, plate, tans, s) - surfaceHeightAt(shell, j.line, s, plate + j.z, side, depth(s)) > 0);
-  return out('front', () => ridge.frontEnd) || (ridge.back.kind === 'peak' && out('back', s => Math.min(ridge.backEnd, behind(s))));
+  const section = (s: number): number => sectionAt(j, plate, tans, s);
+  const lines = checkLines(shell, j, ridge.at);
+  const outOfRoof = (side: WalkSide, depth: (s: number) => number): boolean => {
+    const crossings = [...new Set(lines.map(depth))].flatMap(d => crossingLines(shell, j, side, d));
+    return [...lines, ...crossings].some(s => surfaceHeightAt(shell, j.line, s, plate + j.z, side, depth(s)) - section(s) < END_CLEARANCE_CM);
+  };
+  const overFace = (): boolean => lines.some(s => {
+    const back = walkOf(shell, j, plate, s, 'back');
+    return back.kind === 'face' && section(s) > back.z;
+  });
+  return outOfRoof('front', () => ridge.frontEnd) || (ridge.back.kind === 'peak' ? outOfRoof('back', s => Math.min(ridge.backEnd, behind(s))) : overFace());
 }
 
 // ---- The pieces (decisions 27, 32 and 33) -----------------------------------------------------------------------------------------------
@@ -295,7 +321,7 @@ function cricketOn(plan: StoreyPlan, j: Junction, shell: TroughShell): CricketPi
   const behind = (s: number): number => islandBehind(comp, j, s);
   const backEnd = placed.back.kind === 'face' ? placed.backEnd : Math.min(placed.backEnd, behind(placed.at));
   const ridge: CricketRidge = {...placed, backEnd};
-  if (standsOutAtAnEnd(shell, j, plan.plate, ridge, behind)) return undefined;
+  if (sectionStandsOut(shell, j, plan.plate, ridge, behind)) return undefined;
   const tans = rakeTans(j, ridge.at, ridge.z), deg: PerTip = {lo: degOfTan(tans.lo), hi: degOfTan(tans.hi)};
   const wall = madeWall(movedLine(j.line, -backEnd), island, j, Math.max(deg.lo, deg.hi));
   const piece: Piece = {wall, bandLo: j.lo, bandHi: j.hi, farDist: backEnd + ridge.frontEnd, planes: rakesOf(plan, island, j, tans), label: labelOf(wall, j, Math.max(deg.lo, deg.hi))};
@@ -314,13 +340,17 @@ export function cricketPieces(plan: StoreyPlan, junctions: readonly Junction[], 
 /** `plan` with a Building of its own, whose plane list `cricketPieces` may add the rakes to, so the plan given stays as it was. */
 export const withOwnBuilding = (plan: StoreyPlan): StoreyPlan => ({...plan, building: {...plan.building, planes: [...plan.building.planes]}});
 
+/** A cricket told by its storey and the place of its junction, which no rebuild of the plans changes (decision 32's backstop guard, BSA.D461). */
+export const cricketKey = (storey: number, j: Junction): string => `${storey} ${j.line.axis} = ${j.line.at} [${j.lo}, ${j.hi}]`;
+
 /**
- * Decision 36: `plans`, which hold no cricket, with the crickets of the junctions each storey owns on the cricket-free `shell`. A storey with no
- * cricket is itself; a storey with some is a copy with its own Building, which holds the crickets' planes.
+ * Decision 36: `plans`, which hold no cricket, with the crickets of the junctions each storey owns on the cricket-free `shell`, less those of the
+ * `refused` (`cricketKey`), which the backstop guard turned away (decision 32). A storey with no cricket is itself; a storey with some is a copy with
+ * its own Building, which holds the crickets' planes.
  */
-export function withCrickets(shell: TroughShell, plans: readonly StoreyPlan[]): StoreyPlan[] {
+export function withCrickets(shell: TroughShell, plans: readonly StoreyPlan[], refused: ReadonlySet<string>): StoreyPlan[] {
   return plans.map(plan => {
-    const junctions = storeyJunctions(shell, plans, plan.storey);
+    const junctions = storeyJunctions(shell, plans, plan.storey).filter(j => !refused.has(cricketKey(plan.storey, j)));
     const own = withOwnBuilding(plan);
     const crickets = cricketPieces(own, junctions, shell);
     return crickets.length ? {...own, crickets} : plan;

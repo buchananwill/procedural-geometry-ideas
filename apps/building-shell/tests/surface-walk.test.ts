@@ -125,8 +125,20 @@ describe('surfaceHeightAt: the shell\'s height at a distance, followed past ever
     expect(surfaceHeightAt(shell, LINE, S, 10, 'front', 150)).toBe(-Infinity);
   });
 
-  it('steps up onto the lowest face above where the walk meets a vertical face, and goes on over its top', () => {
+  it('ends where the walk steps up past the line, as the walk does: a roof overhead past an eave is no surface (BSA.D461, F2)', () => {
     const stepped = shellOf(strip(0, 0, 10, 50, 35), strip(1, 50, 100, 100, 100));
-    expect(surfaceHeightAt(stepped, LINE, S, 10, 'front', 80)).toBeCloseTo(100, 9);
+    expect(surfaceHeightAt(stepped, LINE, S, 10, 'front', 40)).toBeCloseTo(30, 9);
+    expect(surfaceHeightAt(stepped, LINE, S, 10, 'front', 80)).toBe(-Infinity);
+  });
+
+  it('ends under a roof overhead past an eave that the roof under it ends at', () => {
+    const overhead = shellOf(strip(0, 0, 10, 30, 25), strip(1, 0, 200, 100, 200));
+    expect(surfaceHeightAt(overhead, LINE, S, 10, 'front', 20)).toBeCloseTo(20, 9);
+    expect(surfaceHeightAt(overhead, LINE, S, 10, 'front', 60)).toBe(-Infinity);
+  });
+
+  it('goes on over the top of a vertical face at the line: the step up at the line is the face behind the trough', () => {
+    const behind = shellOf(strip(0, -100, 100, 0, 100));
+    expect(surfaceHeightAt(behind, LINE, S, 10, 'back', 50)).toBeCloseTo(100, 9);
   });
 });

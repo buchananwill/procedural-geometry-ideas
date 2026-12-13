@@ -18,7 +18,7 @@ import {BuildingShell, ShellBuild, buildShellFromUnion} from '../src/shell.ts';
 import {samePlane} from '../src/tags.ts';
 import type {FaceTag, Plane3, Vec3} from '../src/tags.ts';
 import {TuckModel, TuckPlane, flipPlane, labelTucks} from '../src/tuck.ts';
-import {retagPass, unionShell} from '../src/union.ts';
+import {retagPass, unionShellStaged} from '../src/union.ts';
 import {lineDistance} from '../src/vec3.ts';
 import {mirrorDifferences, mirrorFixture} from './mirror-oracle.ts';
 import {pinnedOutcome} from './pin-table.ts';
@@ -301,12 +301,13 @@ describe('journal decision 272: a fold between two faces that are not both Tuck 
   // exactly when the labelling found a tuck. A build with no tuck has no fold to leave unlabelled.
   it('fires on U8Seed6h300 with the labelling taken off, where the labelling found a tuck', async () => {
     const f = U8_SEED_6_H300;
-    const u = await unionShell(f);
+    const staged = await unionShellStaged(f, first => buildShellFromUnion(f, first, undefined).shell);
+    const u = staged.union;
     const labelled = u.triTags.some(t => t.kind === 'Tuck');
     // The same cut mesh, its tags as the re-tag pass gives them, before the tuck pass labels the layers.
     const {triTags} = retagPass(u.label, u.mesh, makeRegionModel(u.parts, u.tags));
     expect(triTags.some(t => t.kind === 'Tuck')).toBe(false);
-    const unlabelled = (): ShellBuild => buildShellFromUnion(f, {...u, triTags});
+    const unlabelled = (): ShellBuild => buildShellFromUnion(f, {...u, triTags}, staged.cricketFree);
     if (labelled) expect(unlabelled).toThrow(/^a fold from \([-\d., ]+\) to \([-\d., ]+\) between face \d+ \(\w+\|\d+\|[^)]*\) and face \d+ \(\w+\|\d+\|[^)]*\): a tuck left unlabelled$/);
     else expect(unlabelled).not.toThrow();
   });

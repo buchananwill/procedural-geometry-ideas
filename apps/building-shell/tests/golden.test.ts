@@ -22,7 +22,7 @@ import type {BuildingShellInputV1, WireRun, WireVec2} from '../src/wire/input-ty
 import {planStorey, roofForms} from '../src/storey.ts';
 import {
   GOLDEN_FIXTURES, MODEL_ORDER_CONFLICTS, MODEL_ORDER_ORACLES, RESIDUE_CLASSES, RING_DROP_ORACLES, RULE_ORACLES, UNMOVED_BY_FILE_ORDER, fileReversedName,
-  goldenExport, goldenInput,
+  REFUSED_GOLDEN_CLASSES, filesOfFixture, goldenExport, goldenInput,
 } from './golden-fixtures.ts';
 import {ORDER_FLAG, multiRunDocument} from './wire-round-trip-cases.ts';
 import type {RunTuple} from './wire-round-trip-cases.ts';
@@ -66,8 +66,24 @@ describe('the golden set (journal decisions 129 and 131): a fresh export is the 
       expect(COMMITTED).toEqual([...fresh.keys()].sort());
     });
 
-    it.each(COMMITTED)('%s: is byte-identical to a fresh export', name => {
+    // A refused golden keeps its committed files (`keptGolden`), so its fresh bytes are its committed bytes whatever the code does: those files are held to no
+    // comparison (BSA.D461, F7 and F17), and the red that stands for each is its "refused by nothing" test above.
+    const refusedFiles = new Set(Object.keys(REFUSED_GOLDEN_CLASSES).flatMap(filesOfFixture));
+
+    it.each(COMMITTED.filter(name => !refusedFiles.has(name)))('%s: is byte-identical to a fresh export', name => {
       expect(committed(name) === fresh.get(name), `${name} differs from a fresh export: re-export, and say why it moved`).toBe(true);
+    });
+  });
+
+  // BSA.D461, F24: the writer's refusal path reads the committed manifest, and a committed manifest that is no JSON must not take the refusals already found with it.
+  describe('the writer\'s refusal path', () => {
+    const refused = GOLDEN_FIXTURES.filter(g => g.fixture.name in REFUSED_GOLDEN_CLASSES);
+
+    it('reports every refused golden, each with the named error, where the committed manifest is no JSON', async () => {
+      const exported = await goldenExport(name => (name === MANIFEST_FILE ? '{"fixtures": [' : undefined), refused);
+      expect(exported.refusals.map(r => r.fixture)).toEqual(refused.map(g => g.fixture.name));
+      expect(refused.length).toBeGreaterThan(0);
+      for (const {error} of exported.refusals) expect(error).toContain(`its committed golden could not be kept: the committed manifest ${MANIFEST_FILE} is no JSON`);
     });
   });
 

@@ -10,10 +10,9 @@ import {getManifold} from '../src/manifold.ts';
 import {tanDeg} from '../src/ring-forms.ts';
 import {CASES} from '../src/roof/cases.ts';
 import {Rect, Sel, buildFromRects} from '../src/roof/model.ts';
-import {CONVENTION_CHEEK, CONVENTION_CORNER_BY_GEOMETRY, ShellBuild, ShellReport, buildShellDetailed, buildShellFromUnion} from '../src/shell.ts';
+import {CONVENTION_CHEEK, CONVENTION_CORNER_BY_GEOMETRY, ShellBuild, ShellReport, buildShellDetailed, buildShellFromPlans} from '../src/shell.ts';
 import {planChecked} from '../src/storey.ts';
 import {FaceTag, Vec3, clusterKeyOf} from '../src/tags.ts';
-import {unionPlans} from '../src/union.ts';
 import {SNAP_STEPS_PER_CM} from '../src/weld.ts';
 import {AREA_TOL, dist, faceLoopViolations, planHolds, tagPlaneViolations} from './shell-invariants.ts';
 import {RISE_FRONTS_CM2, UPPER_GABLE_CM2, UPPER_ROOF_CM2, UPPER_WALL_ON_SIDE_CM2, UPPER_WALL_ON_Y0_CM2} from './narrow-upper.ts';
@@ -38,7 +37,7 @@ const U_PROBE: ShellFixture = {name: 'UProbe', cellSize: 50, storeyHeight: STORE
 async function buildUProbe(): Promise<ShellBuild> {
   const wasm = await getManifold();
   const plan = planChecked(U_PROBE.name, 0, 0, STOREY_HEIGHT_CM, buildFromRects(U_RECTS, U_SELS, tanDeg(45)));
-  return buildShellFromUnion(U_PROBE, unionPlans(wasm, U_PROBE.name, [plan]));
+  return buildShellFromPlans(wasm, U_PROBE, [plan]);
 }
 
 /** One fixture's build, or the error it threw (journal decision 100, N6). */

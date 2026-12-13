@@ -7,10 +7,14 @@ import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {Wasm, getManifold} from '../src/manifold.ts';
 import {CASES} from '../src/roof/cases.ts';
 import {runB} from '../src/roof/algoB.ts';
-import {Building, Pt, cross, dot, sub} from '../src/roof/model.ts';
-import {planBuilding} from '../src/storey.ts';
+import {Building, Pt, bboxOf, cross, dot, sub} from '../src/roof/model.ts';
+import {CRICKET_LABEL, CRICKET_UPRIGHT, cricketStubs} from '../src/cricket.ts';
+import {pieceRect} from '../src/rise.ts';
+import {cricketsOf, cricketsOfPlan, planBuilding} from '../src/storey.ts';
+import {inverseRidges} from '../src/trough.ts';
 import {BuildOptions} from '../src/build-options.ts';
-import {unionStaged} from '../src/union.ts';
+import {readTroughShell, unionStaged} from '../src/union.ts';
+import {inBox} from './shell-queries.ts';
 import {topHeight} from './top-surface.ts';
 
 const PLATE = 300;
@@ -61,6 +65,9 @@ const courtyards = CASES.filter(c => c.build().comps.some(comp => comp.holes.len
  */
 const MEASURED_CHEEKS: Record<string, number> = {'2b': 1, '4b': 2, '8b': 1};
 
+/** The cases whose roofs hold a trough, so that the default build places a cricket on each (BSA.F143): the cases above compare these with crickets off. */
+const CRICKET_CASES: readonly string[] = ['2d', '4j', '8a'];
+
 describe('solveRoofParts agrees with runB', () => {
   it('covers every case: all 53, the four courtyards 9a to 9d among them', () => {
     expect(CASES.length).toBe(53);
@@ -93,6 +100,33 @@ describe('solveRoofParts agrees with runB', () => {
       }
     }
     expect(checked).toBeGreaterThan(0);
+    expect(misses.slice(0, 10)).toEqual([]);
+  }, 60_000);
+
+  // BSA.D461, F14: the crickets cases 2d, 4j and 8a place are no part of the comparison above, so each case is built again with crickets on. Its final shell holds no inverse ridge (decision 76)
+  // and no upright face of a cricket's part in view (decision 78's vertical-face reading), and its top surface is runB's plus the plate outside every cricket's plan rectangle, and no lower inside one.
+  it.each(CASES)('case $id: built with crickets on, it holds no inverse ridge and no vertical face of a cricket, and agrees with runB outside its crickets', c => {
+    const b = c.build();
+    const staged = unionStaged(wasm, `case ${c.id}`, [planBuilding(`case ${c.id}`, 0, 0, PLATE, b)], readTroughShell);
+    const {union: u} = staged, crickets = cricketsOf(u.plans);
+    expect(u.status).toBe('NoError');
+    expect(u.closed).toBe(true);
+    expect(crickets.length > 0).toBe(CRICKET_CASES.includes(c.id));
+    const shell = readTroughShell(u);
+    expect(inverseRidges(shell, cricketStubs(u.plans)).map(r => `inverse ridge from (${r.a}) to (${r.b})`)).toEqual([]);
+    const cricketPartIds = new Set(u.parts.filter(part => part.name.includes(CRICKET_LABEL)).map(part => part.id));
+    expect(shell.faces.filter(f => cricketPartIds.has(f.tag.part) && Math.abs(f.normal[2]) < CRICKET_UPRIGHT && f.area > 1e-4).map(f => `${f.tag.kind} face ${f.id} of ${f.area.toFixed(1)} cm2`)).toEqual([]);
+    const boxes = u.plans.flatMap(plan => cricketsOfPlan(plan).map(k => bboxOf(pieceRect(plan.building, k.piece))));
+    const surface = runB(b, {far: 'plane'});
+    const misses: string[] = [];
+    for (let x = b.bbox.x0 + OFFSET_X; x < b.bbox.x1; x += STEP) {
+      for (let y = b.bbox.y0 + OFFSET_Y; y < b.bbox.y1; y += STEP) {
+        const p = {x, y}, want = surface.eval(p), got = topHeight(u.mesh, p);
+        if (!b.inside(p) || !clearOfWalls(b, p) || !want || got === undefined) continue;
+        const over = got - (want.h + PLATE);
+        if (over < -SHELL_TOLERANCE_CM || (over > SHELL_TOLERANCE_CM && !boxes.some(box => inBox(p, box)))) misses.push(`(${x},${y}): runB ${want.h + PLATE}, union ${got}`);
+      }
+    }
     expect(misses.slice(0, 10)).toEqual([]);
   }, 60_000);
 });

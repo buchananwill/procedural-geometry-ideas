@@ -133,7 +133,8 @@ export function makeRegionModel(parts: RawPart[], tags: ShellTags): RegionModel 
     const to2 = planeFrame(planes[f]);
     const triangle = ccw(corners.map(to2));
     const read = erode(triangle, HELD_INSET_CM) ?? triangle;
-    if (!(area2(read) > 0)) return [];
+    // A triangle of no area is the thinnest triangle, read below as the thin ones are (BSA.D461, F22); one whose corners are no numbers is held by nothing.
+    if (Number.isNaN(area2(read))) return [];
     const eps = AREA_EPS_PER_CM2 * Math.max(1, area2(read));
     const lo = [0, 1, 2].map(a => Math.min(...corners.map(c => c[a])));
     const hi = [0, 1, 2].map(a => Math.max(...corners.map(c => c[a])));

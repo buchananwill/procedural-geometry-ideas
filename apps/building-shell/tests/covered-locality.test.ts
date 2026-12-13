@@ -18,7 +18,7 @@ const build = memoBuilds();
 describe('decisions 60 to 62: no Ring\'s storey count, pitch or gable or hip setting creates a non-local feature', () => {
   // A feature is a Roof or Gable face of a storey's roof parts, or a cricket. Its cause is the Ring whose side generates its plane (a cricket's: the Rings whose sides
   // generate its trough's two faces), and it is local where it stands over the plate island of its cause or touches its cause's wall in plan. A Roof face also stands over an
-  // island that a wall generating it belongs to (decision 64). Red outside every class: `GapAligned1`'s four Roof faces span its two Rings, which stand 0.001 cm apart.
+  // island that a wall generating it belongs to (decision 64). Red under class 9's root of the cricket-residuals note (BSA.D458): `GapAligned1`'s four Roof faces span its two Rings, which stand 0.001 cm apart and fuse in the union.
   it.each(cases(LOCALITY_ROSTER))('%s: every roof face has a cause among the plate Rings of its storey and is local to it', async (_name, f) => {
     expect(featureLocality(f, await build(f))).toEqual([]);
   });

@@ -12,9 +12,8 @@ import {
   FLOOR_CAP_GAP_CM, LimitContext, NO_WALL, RisePiece, algorithmBBuildsGable, algorithmBSpan, builtRoofReading, claimedWalls, hipRoofReading, ridgeSlope,
   ridgeSlopeReadings, risePieces, slopeInBuilding, storeyGables, storeyRises,
 } from '../src/rise.ts';
-import {ShellBuild, buildShellDetailed, buildShellFromUnion} from '../src/shell.ts';
+import {ShellBuild, buildShellDetailed, buildShellFromPlans} from '../src/shell.ts';
 import {StoreyPlan, buildingOf, planChecked, planStorey, roofForms, storeyForms} from '../src/storey.ts';
-import {unionPlans} from '../src/union.ts';
 import {WIRE_FORMS, readInput, writeInput} from '../src/wire/input-adapter.ts';
 import type {BuildingShellInputV1} from '../src/wire/input-types.ts';
 import {RISE_ORACLE_TOL_CM, intervalTop, riseBreakthrough, riseOracle} from './rise-oracle.ts';
@@ -280,7 +279,7 @@ describe('decision 21 and journal decision 204: the gates', () => {
     const walls = unionWallForms(rings, storeyLoops(rings.map(r => r.ring.rect)))
       .map(w => (w.axis === 'y' && w.at === 0 ? {...w, rises: [{lo: 0, hi: 1000, deg, limit: 'ridgeSlope' as const, facing: 'centreLine' as const, apart: false}]} : w));
     plan.rises = risePieces(hipped, plan, walls);
-    const wide = buildShellFromUnion(gable, unionPlans(wasm, hipped.name, [plan]));
+    const wide = buildShellFromPlans(wasm, gable, [plan]);
     expect(signature(wide)).toBe(signature(await build(gable)));
   });
 
@@ -405,7 +404,7 @@ describe('journal decision 220: a gable belongs to the Ring side that asked for 
     expect(changed).toBe(false);
     walls.forEach((w, k) => expect(w).toBe(derived[k]));
     const wasm = await getManifold();
-    const perExtent = buildShellFromUnion(f, unionPlans(wasm, f.name, [planChecked(f.name, 0, 0, 250, b0)]));
+    const perExtent = buildShellFromPlans(wasm, f, [planChecked(f.name, 0, 0, 250, b0)]);
     const built = await build(f);
     expect(Array.from(built.union.mesh.positions)).toEqual(Array.from(perExtent.union.mesh.positions));
     expect(Array.from(built.union.mesh.tris)).toEqual(Array.from(perExtent.union.mesh.tris));

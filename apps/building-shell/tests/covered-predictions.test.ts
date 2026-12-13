@@ -9,10 +9,10 @@ import {BUILDS_A_RISE, GoldenEntry, GoldenManifestSchema} from '../src/golden.ts
 import type {ShellFixture} from '../src/fixture.ts';
 import {Wasm, getManifold} from '../src/manifold.ts';
 import type {ShellBuild} from '../src/shell.ts';
-import {ATTRIBUTION, CRICKET_ATTRIBUTION, CURED_BY_CELL_REMOVAL, Difference, PREDICTIONS, attributionViolations, differenceOf} from './covered-attribution.ts';
+import {ATTRIBUTION, CRICKET_ATTRIBUTION, CRICKET_CONFLICT_ATTRIBUTION, CURED_BY_CELL_REMOVAL, Difference, PREDICTIONS, attributionViolations, differenceOf} from './covered-attribution.ts';
 import {BASELINE, IN_BASE, NOT_IN_BASE, baseOf} from './covered-baseline.ts';
 import {
-  BASE_COMMIT, FaceFact, FixtureFacts, RiseFact, TopGrid, counterGains, edgeChanges, factsOfBuild, faceChanges, gridOver, rawPartChanges, riseChanges, sampleTopGrid, topChanges, topStoreyLosses,
+  BASE_COMMIT, FaceFact, FixtureFacts, RiseFact, TopGrid, counterGains, edgeChanges, factsOfBuild, faceChanges, gridOver, rawPartChanges, reachChanges, riseChanges, sampleTopGrid, topChanges, topStoreyLosses,
 } from './covered-facts.ts';
 import {cutterIntrusions, endsAWedgeEarly, gablesOnCoveredWallTop, swallowedViolations} from './covered-readings.ts';
 import {CLASS_68, GOLDEN, ROSTER, cases, covered, golden, isSingleStorey, plateBoxes, platesFewerThanStanding, topOf} from './covered-roofs.ts';
@@ -78,6 +78,13 @@ describe('prediction 48: every difference in the golden set is attributed, by fi
     expect(placed).toBe(CRICKET_ATTRIBUTION.includes(f.name));
     expect(faceChanges(off.faces, on.faces).length + edgeChanges(off.edgeLengths, on.edgeLengths).length > 0).toBe(placed);
   });
+
+  it.each(cases(IN_BASE))('%s: crickets add a conflict only where it is a listed conflict fixture, and take none away', async (_name, f) => {
+    const {shell, cricketFree} = await withCrickets(f);
+    const added = shell.report.conflicts.filter(c => !cricketFree.report.conflicts.includes(c));
+    expect(cricketFree.report.conflicts.filter(c => !shell.report.conflicts.includes(c))).toEqual([]);
+    expect(added.length > 0).toBe(CRICKET_CONFLICT_ATTRIBUTION.includes(f.name));
+  });
 });
 
 describe('prediction 49: no fixture gains a Cheek, an Unclassified Edge, a surviving Internal face or a tuck, or changes genus', () => {
@@ -123,6 +130,15 @@ describe('prediction 53: a rise on a storey with no storey above keeps its band,
 
   it.each(cases(IN_BASE))('%s', async (_name, f) => {
     expect(riseChanges(baseOf(f).topRises, factsOn(await withCrickets(f)).topRises)).toEqual([]);
+  });
+
+  // The shortening is decision 17's ending in the rise's own storey's hip roof (BSA.D453, BSA.D461 F13): a far reach shortens exactly in the fixtures prediction 50 attributes, and each
+  // of them ends a wedge early, the cause itself read off the plans.
+  it.each(cases(IN_BASE))('%s: its far reach shortens only where decision 17 ends a wedge early, in a fixture prediction 50 names', async (_name, f) => {
+    const b = await withCrickets(f);
+    const shortens = reachChanges(baseOf(f).topRises, factsOn(b).topRises).length > 0;
+    expect(shortens).toBe(ATTRIBUTION['50'].includes(f.name));
+    if (shortens) expect(endsAWedgeEarly(f, b)).toBe(true);
   });
 });
 

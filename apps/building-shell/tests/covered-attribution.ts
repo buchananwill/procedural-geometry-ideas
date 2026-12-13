@@ -60,6 +60,12 @@ export const CRICKET_ATTRIBUTION: readonly string[] = [
   'Court14Seed7h250', 'SplitCourt1Seed1h250', 'BridgeOverBlockAt45', 'OverhangCappedRise', 'GableBesideHip',
 ];
 
+/**
+ * The golden fixtures whose crickets add a conflict (BSA.D461, F11), class 8 of the cricket-residuals note: a cricket's Cheek lies on the plane of another face and the other
+ * wins. A fixture's crickets add none unless it is listed, and each listed fixture's add one or more.
+ */
+export const CRICKET_CONFLICT_ATTRIBUTION: readonly string[] = ['Seed2Fuzz109h300', 'Seed2Fuzz109h250', 'Seed3Fuzz3h300', 'Seed3Fuzz3h250', 'SplitBandAllGable75'];
+
 /** The one golden fixture that threw at the base, and the change of another spec that cured it: no prediction of this group explains it (`G5.86h250`, Cell removal decision 52). */
 export const CURED_BY_CELL_REMOVAL: readonly string[] = ['G5.86h250'];
 
@@ -83,7 +89,7 @@ export function attributionViolations(prediction: Prediction, f: ShellFixture, {
     'a visible shell that differs': visible.length > 0,
     'a visible shell that is equal': visible.length === 0,
     'conflicts that fall': conflicts.head.length < conflicts.base.length,
-    'conflicts that are equal': conflicts.head.length === conflicts.base.length,
+    'conflicts that are equal': conflicts.head.length === conflicts.base.length && conflicts.head.every(conflict => conflicts.base.includes(conflict)),
     'a Wall-over-Gable conflict that is cured': wallOverGable(conflicts.base) && !wallOverGable(conflicts.head),
     'hidden geometry that differs': hidden.length > 0,
     'hidden geometry that is equal': hidden.length === 0,

@@ -155,7 +155,9 @@ describe('the re-tag of an Internal triangle judges the whole triangle (BSA.D404
   const thinOverTheEdge: FlatPoint[] = [[1, 5], [19, 5], [1, 5.004]];
   /** At the area tolerance (about 6e-11 cm^2, under 1e-9), its bounding box inside the square's slack, but its far corner 1.5e-3 cm past the square's edge x = 10, beyond the re-tag slack: the square holds no part of it by area, and not all its corners. */
   const hairPastTheEdge: FlatPoint[] = [[10.0005, 1], [10.0015, 1], [10.0005, 1 + 2 ** -23]];
-  const triangles = [acrossDiagonal, overTheEdge, beside, thinInside, thinOverTheEdge, hairPastTheEdge];
+  /** No area at all, its corners collinear and all inside the square's lower triangle: held whole, as the sliver above is, and not shut out for want of an area to read (BSA.D461, F22). */
+  const noAreaInside: FlatPoint[] = [[6, 2], [9, 2], [7.5, 2]];
+  const triangles = [acrossDiagonal, overTheEdge, beside, thinInside, thinOverTheEdge, hairPastTheEdge, noAreaInside];
   const parts = [flatPart(0, internal, triangles), flatPart(1, roof, square)];
   const mesh = flatMesh(triangles, internal);
   const retagged = retagPass('flat', mesh, makeRegionModel(parts, tags));
@@ -185,6 +187,10 @@ describe('the re-tag of an Internal triangle judges the whole triangle (BSA.D404
 
   it('leaves a triangle at the area tolerance Internal where a corner lies off every raw face, though its bounding box stands under one (BSA.D417)', () => {
     expect(retagged.triTags[5].kind).toBe('Internal');
+  });
+
+  it('gives a triangle of no area a real face\'s tag where that face holds all its corners, as it does a sliver (BSA.D461, F22)', () => {
+    expect(retagged.triTags[6].kind).toBe('Roof');
   });
 
   it('has the region invariant accept that re-tag, and refuse a triangle relabelled though no face holds all of it', () => {

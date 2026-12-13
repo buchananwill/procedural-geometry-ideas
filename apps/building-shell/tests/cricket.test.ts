@@ -4,7 +4,7 @@ import {beforeAll, describe, expect, it} from 'vitest';
 import {withCutsAndEnds} from '../src/bury.ts';
 import {withDrops} from '../src/cover.ts';
 import {
-  CRICKET_EMBED_CM, CRICKET_LABEL, CRICKET_SINK_CM, CRICKET_TOP_MARGIN_CM, CricketPiece, Junction, cricketPieces, cricketRidge, cricketStubs, sideTarget, storeyJunctions, withOwnBuilding,
+  CRICKET_EMBED_CM, CRICKET_LABEL, CRICKET_SINK_CM, CRICKET_TOP_MARGIN_CM, CricketPiece, Junction, cricketKey, cricketPieces, cricketRidge, cricketStubs, sideTarget, storeyJunctions, withCrickets, withOwnBuilding,
 } from '../src/cricket.ts';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {ShellFixture, named, ring, storeysOf, towerThroughPlate} from '../src/fixture.ts';
@@ -17,17 +17,19 @@ import {degOfTan, tanDeg} from '../src/ring-forms.ts';
 import {storeyPieces} from '../src/rise.ts';
 import {BBox, Pt} from '../src/roof/model.ts';
 import {ShellBuild, buildShellDetailed, buildShellFromUnion} from '../src/shell.ts';
-import {StoreyPlan, cricketsOf, cricketsOfPlan, planStorey} from '../src/storey.ts';
+import {StoreyPlan, buildCrickets, cricketsOf, cricketsOfPlan, makePartContext, planStorey} from '../src/storey.ts';
 import {inverseRidges} from '../src/trough.ts';
 import {unionShellStaged} from '../src/union.ts';
 import type {ShellFace} from '../src/faces.ts';
-import type {Vec3} from '../src/tags.ts';
+import type {Piece} from '../src/roof/algoB.ts';
+import {makeShellTags, type Vec3} from '../src/tags.ts';
 import {add3, dist3} from '../src/vec3.ts';
 import type {ShellVertex} from '../src/vertices.ts';
-import {CricketEnds, apexReaches, cricketEnds, cricketFinds, endClasses, ridgeClearances} from './cricket-ends.ts';
+import {CricketEnds, apexReaches, cricketEnds, cricketFinds, endClasses, ridgeClearances, troughUnder} from './cricket-ends.ts';
 import {inverseRidgeViolations, invariantViolations} from './shell-invariants.ts';
 import {covered} from './covered-roofs.ts';
-import {cricketBoxes, facesWhere, inBox} from './shell-queries.ts';
+import {cricketCauses} from './covered-locality.ts';
+import {cricketBoxes, facesWhere, inBox, partsOfPiece} from './shell-queries.ts';
 import {found, memoBuilds, shellFixture} from './test-builds.ts';
 import {topHeight, topSurfaceDifferences} from './top-surface.ts';
 
@@ -64,6 +66,30 @@ const backFacesOf = (b: ShellBuild, j: Junction): [kind: string, storey: number]
 function unequalCricket(b: ShellBuild): [StoreyPlan, CricketPiece] {
   const pairs = b.union.plans.flatMap(plan => cricketsOfPlan(plan).map((c): [StoreyPlan, CricketPiece] => [plan, c]));
   return found(pairs.find(([, c]) => Math.abs(c.deg.lo - c.deg.hi) > 1), 'a cricket with unequal rakes');
+}
+
+/**
+ * What the built shell and the cricket-free shell say of a cricket's rakes (BSA.D461, F15), the pitches the Roof faces of its parts give by their normals and the pitches its
+ * ridge's height and place and its trough give by the sink: both read off the shells, so neither is `plan.crickets`, `rakeTans` or the pitch the cricket records. Sorted, in degrees.
+ */
+function rakeReadings(b: ShellBuild, piece: Piece): {built: number[]; expected: number[]} {
+  const ids = new Set(partsOfPiece(b, piece).map(p => p.id));
+  const roofs = b.shell.faces.filter(f => ids.has(f.tag.part) && f.tag.kind === 'Roof');
+  const points = roofs.flatMap(f => f.loops.flat());
+  const ridgeZ = Math.max(...points.map(p => p[2]));
+  const ridge = points.filter(p => p[2] > ridgeZ - SHELL_TOLERANCE_CM);
+  const trough = found(troughUnder(inverseRidges(b.cricketFree, []), {z: ridgeZ, ends: ridge}), 'the cricket\'s trough in the cricket-free shell');
+  const along = Math.abs(trough.b[0] - trough.a[0]) >= Math.abs(trough.b[1] - trough.a[1]) ? 0 : 1;
+  const at = ridge.reduce((sum, p) => sum + p[along], 0) / ridge.length;
+  const [lo, hi] = [trough.a[along], trough.b[along]].sort((p, q) => p - q);
+  const rise = ridgeZ - (trough.a[2] + trough.b[2]) / 2 + CRICKET_SINK_CM;
+  const degrees = (tan: number): number => (Math.atan(tan) * 180) / Math.PI;
+  /** The pitches ascending, those within 0.01 degrees of one another counted once: a face the union splits, and two rakes at one pitch. */
+  const distinct = (pitches: number[]): number[] => pitches.sort((p, q) => p - q).filter((d, i, all) => i === 0 || d - all[i - 1] > 0.01);
+  return {
+    built: distinct(roofs.map(f => degrees(Math.hypot(f.normal[0], f.normal[1]) / f.normal[2]))),
+    expected: distinct([degrees(rise / (at - lo)), degrees(rise / (hi - at))]),
+  };
 }
 
 /** A build that is closed, shows no Internal face, no conflict, no Cheek and no tuck. */
@@ -179,13 +205,17 @@ describe('decision 28: the tips, the sink and the stub', () => {
 
 describe('decision 29: the ridge stands over the apex of a Gable face behind the trough where it lies inside the band, and over the band\'s middle otherwise', () => {
   it('an apex off the trough\'s middle moves the ridge under it, and the two rakes take unequal pitches: Court13 at 250 cm, 38.02 and 30.92 degrees', async () => {
-    const [, c] = unequalCricket(await build(court13()));
+    const b = await build(court13());
+    const [, c] = unequalCricket(b);
     expect(c.ridge.at).toBeCloseTo(558.451, 3);
     expect(c.ridge.at - c.junction.lo).toBeCloseTo(31.83, 1);
     expect(c.junction.hi - c.ridge.at).toBeCloseTo(41.55, 1);
     expect([c.deg.lo, c.deg.hi]).toEqual([expect.closeTo(38.02, 2), expect.closeTo(30.92, 2)]);
-    expect(tanDeg(c.deg.lo) * (c.ridge.at - c.junction.lo)).toBeCloseTo(c.ridge.z - c.junction.z + CRICKET_SINK_CM, 6);
-    expect(tanDeg(c.deg.hi) * (c.junction.hi - c.ridge.at)).toBeCloseTo(c.ridge.z - c.junction.z + CRICKET_SINK_CM, 6);
+    // The built rakes stand at the pitches the ridge's height and place and the trough give, read off the shells.
+    const {built, expected} = rakeReadings(b, c.piece);
+    expect(built).toHaveLength(2);
+    expect(built).toEqual(expected.map(d => expect.closeTo(d, 2)));
+    expect(built).toEqual([expect.closeTo(30.92, 2), expect.closeTo(38.02, 2)]);
   });
 
   it('an apex outside the band leaves the ridge over its middle, meeting the gable face below its rake: GableUnderTowerCorner', async () => {
@@ -199,10 +229,11 @@ describe('decision 29: the ridge stands over the apex of a Gable face behind the
   });
 
   it('the pitches follow the ridge: tan(pitch) = (ridge height - trough height + sink) / (distance from the tip to the ridge)', async () => {
-    const [c] = cricketsOfStorey(await build(covered('FrontBlock')), 0);
-    const rise = c.ridge.z - c.junction.z + CRICKET_SINK_CM;
-    expect(tanDeg(c.deg.lo)).toBeCloseTo(rise / (c.ridge.at - c.junction.lo), 9);
-    expect(tanDeg(c.deg.hi)).toBeCloseTo(rise / (c.junction.hi - c.ridge.at), 9);
+    const b = await build(covered('FrontBlock'));
+    const [c] = cricketsOfStorey(b, 0);
+    const {built, expected} = rakeReadings(b, c.piece);
+    expect(built).toEqual(expected.map(d => expect.closeTo(d, 2)));
+    expect(built).toEqual([expect.closeTo(c.deg.lo, 2)]);
   });
 });
 
@@ -321,22 +352,37 @@ describe('decisions 33 and 34: the piece', () => {
 });
 
 describe('decisions 18 and 73: a cricket has no host, and no host holds a cricket', () => {
-  /** What a cricket is, whichever order or company it was made in: its ridge, its pitches and its reach. */
-  const shapeOf = (c: CricketPiece): unknown[] => [c.ridge, c.deg, c.piece.farDist];
+  // BSA.D461, F18: the crickets of a plan are made alone, each from the cricket-free shell with every other junction's cricket refused, and the raw part each makes is compared
+  // with the part the build holds for it: the geometry of the part, read off the part's own mesh. A cricket made in company, in a host that held another, would differ.
+  it.each(['FrontBlock', 'ColumnBesideTallGable', 'FrameOnPlate'])('%s: each cricket made alone is the raw part the build holds for it, vertex for vertex', async name => {
+    const f = covered(name);
+    const b = await build(f);
+    const keys = b.union.plans.flatMap(plan => cricketsOfPlan(plan).map(c => cricketKey(plan.storey, c.junction)));
+    expect(keys.length).toBeGreaterThan(0);
+    for (const plan of b.union.plans) {
+      for (const c of cricketsOfPlan(plan)) {
+        const key = cricketKey(plan.storey, c.junction);
+        const alone = withCrickets(b.cricketFree, decided(f), new Set(keys.filter(k => k !== key)));
+        expect(alone.flatMap(cricketsOfPlan)).toHaveLength(1);
+        const ctx = makePartContext(wasm, makeShellTags());
+        const made = alone.flatMap(p => buildCrickets(ctx, p)), held = partsOfPiece(b, c.piece);
+        expect(made).toHaveLength(1);
+        expect(held).toHaveLength(1);
+        expect(Array.from(made[0].soup.positions)).toEqual(Array.from(held[0].soup.positions));
+        expect(Array.from(made[0].soup.tris)).toEqual(Array.from(held[0].soup.tris));
+      }
+    }
+  });
 
-  it.each(['FrontBlock', 'ColumnBesideTallGable', 'FrameOnPlate'])('%s: each cricket made alone, all of them in the other order, and all of them on the plan that holds every cricket, are the crickets the build holds', async name => {
+  it.each(['FrontBlock', 'ColumnBesideTallGable', 'FrameOnPlate'])('%s: the junctions in the other order make the crickets the build holds, in that order', async name => {
     const f = covered(name);
     const b = await build(f);
     const plans = decided(f);
     for (const plan of b.union.plans) {
       const before = found(plans.find(p => p.storey === plan.storey), `storey ${plan.storey} decided`);
-      const junctions = junctionsOf(b, f, plan.storey), built = cricketsOfPlan(plan).map(shapeOf);
-      const alone = junctions.flatMap(j => cricketPieces(withOwnBuilding(before), [j], b.cricketFree).map(shapeOf));
-      const reversed = cricketPieces(withOwnBuilding(before), [...junctions].reverse(), b.cricketFree).map(shapeOf).reverse();
-      const crowded = cricketPieces(withOwnBuilding(plan), junctions, b.cricketFree).map(shapeOf);
-      expect(alone).toEqual(built);
-      expect(reversed).toEqual(built);
-      expect(crowded).toEqual(built);
+      const junctions = junctionsOf(b, f, plan.storey);
+      const reversed = cricketPieces(withOwnBuilding(before), [...junctions].reverse(), b.cricketFree).reverse();
+      expect(reversed.map(c => [c.ridge, c.deg, c.piece.farDist])).toEqual(cricketsOfPlan(plan).map(c => [c.ridge, c.deg, c.piece.farDist]));
     }
   });
 });
@@ -387,7 +433,7 @@ describe('decision 35 (BSA.D431): crickets have an off switch, a build option on
 
   it('off, the first union reads no junction: `read` is never called and no cricket-free shell is returned', async () => {
     let reads = 0;
-    const staged = await unionShellStaged(covered('FrontBlock'), first => { reads++; return buildShellFromUnion(covered('FrontBlock'), first).shell; }, CRICKETS_OFF);
+    const staged = await unionShellStaged(covered('FrontBlock'), first => { reads++; return buildShellFromUnion(covered('FrontBlock'), first, undefined).shell; }, CRICKETS_OFF);
     expect(reads).toBe(0);
     expect(staged.cricketFree).toBeUndefined();
     expect(cricketsOf(staged.union.plans)).toEqual([]);
@@ -449,22 +495,22 @@ describe('tests 39 and 40: the roof beside a tower is the roof alone, but where 
   const SAMPLES: Pt[] = along(13.7).flatMap(x => along(11.3).map(y => ({x, y})));
   const ring0Alone = (g: ShellFixture): ShellFixture => ({...g, name: `${g.name}Ring0Alone`, rings: [g.rings[0]]});
 
-  /** Where the top surface over Ring 0 differs from Ring 0 built alone, outside `rings`' plans and every cricket's plan rectangle. */
-  async function differences(g: ShellFixture, plans: BBox[]): Promise<string[]> {
+  /** Where the top surface over Ring 0 differs from Ring 0 built alone, outside the plans of `rings` and the plan rectangle of every cricket whose trough those Rings cause (BSA.D461, F20). */
+  async function differences(g: ShellFixture, plans: BBox[], rings: readonly number[]): Promise<string[]> {
     const [full, alone] = await Promise.all([build(g), build(ring0Alone(g))]);
-    const boxes = [...plans, ...cricketBoxes(full)];
+    const boxes = [...plans, ...cricketCauses(g, full).filter(c => c.causes.some(r => rings.includes(r))).map(c => c.box)];
     return topSurfaceDifferences(full.union.mesh, alone.union.mesh, SAMPLES.filter(p => !boxes.some(box => inBox(p, box))));
   }
 
   const tower: BBox = {x0: 1599, y0: 1599, x1: 2201, y1: 2201};
 
   it.each([1, 2, 4, 5, 6])('TowerThroughPlate at k = %i: outside Ring 2\'s plan and its crickets\' plan rectangles, the top surface over Ring 0 is Ring 0 alone, to 0.1 cm', async k => {
-    expect(await differences(towerThroughPlate(k), [tower])).toEqual([]);
+    expect(await differences(towerThroughPlate(k), [tower], [2])).toEqual([]);
   });
 
   it('TowerThroughPlateShallow (test 40): outside Ring 1\'s and Ring 2\'s plans and their crickets\' plan rectangles, the same, so the 15.5 degree plane that spread to y = 706 is gone', async () => {
     const f = covered('TowerThroughPlateShallow');
-    expect(await differences(f, [tower, {x0: 1499, y0: 1499, x1: 3501, y1: 3501}])).toEqual([]);
+    expect(await differences(f, [tower, {x0: 1499, y0: 1499, x1: 3501, y1: 3501}], [1, 2])).toEqual([]);
     const full = await build(f);
     expect(topHeight(full.union.mesh, {x: 1900, y: 800})).toBeCloseTo(await topHeight((await build(ring0Alone(f))).union.mesh, {x: 1900, y: 800}) ?? NaN, 1);
   });

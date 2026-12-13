@@ -36,7 +36,7 @@ const RISE_MIN = 1e-4;
 const UP_EPS = 1e-6;
 
 /** Where `face`'s loops cross the vertical plane `along = s`, as `across` coordinates, ascending. */
-function crossingsOf(face: ShellFace, along: number, across: number, s: number): number[] {
+export function crossingsOf(face: ShellFace, along: number, across: number, s: number): number[] {
   const crossings = face.loops.flatMap(loop => loop.flatMap((p, i) => {
     const q = loop[(i + 1) % loop.length];
     if ((p[along] > s) === (q[along] > s)) return [];
@@ -154,10 +154,14 @@ export function walkReach(walk: SurfaceWalk, h: number): number | undefined {
   return run && (run.za >= h ? run.a : run.a + ((h - run.za) * (run.b - run.a)) / (run.zb - run.za));
 }
 
-/** The surface's height at distance `u` along the plane `along = s`, followed from the trough (height `z0`) past every peak; minus infinity where it falls away. */
+/**
+ * The surface's height at distance `u` along the plane `along = s`, followed from the trough (height `z0`) past every peak, and ending where the walk
+ * ends: minus infinity where the shell falls away, and where it steps up past the line, since a roof overhead past an eave is no surface the walk
+ * stands on (BSA.D461, F2). A step up at the line is the vertical face behind the trough, whose top the surface goes on over.
+ */
 export function surfaceHeightAt(shell: TroughShell, line: LineId, s: number, z0: number, side: WalkSide, u: number): number {
   for (const {a, over} of followSurface(chordsOn(shell, line, s, side), z0)) {
-    if (!over) return -Infinity;
+    if (!over || (over.step === 'up' && a > COORD_EPS)) return -Infinity;
     if (u <= over.end) return valueAt(over.chord, Math.max(u, a));
   }
   return -Infinity;
