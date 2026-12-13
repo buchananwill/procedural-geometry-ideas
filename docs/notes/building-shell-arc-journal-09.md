@@ -496,6 +496,29 @@ session 3's own.
     `cleanMesh` error at both.
   - **The reviser's targeted runs, a lead:** the cricket sweep has 1,772 passed and 56 red of 1,828, the same set as at
     `380c81d`; the slowest test is 0.74 s.
+- **447. U3's residual reds are ruled by class at `d578351` (BSA.F147), and U3 closes out in one unit: the typecheck
+  fixed, `pointSinks` made required, and the goldens re-exported with every change attributed.**
+  - **The reds, by class, each red under a note and asserting the correct result:**
+    - the cricket sweep's 56 and `GapAligned1`'s golden: the cricket-residuals note's classes 1 to 11 (the margin and
+      end-check refusals, the two islands, `Fuzz5`'s `cleanMesh` throw, the Unclassified Edges, the tuck, the coplanar
+      conflicts, the legacy `BridgeOverBlock` and `SplitCourt` Cheek classes);
+    - the robustness file's 51: BSA.F139's cutter-rim 23 and baseline tucks, the legacy `BridgeOverBlock` pins, and
+      `GapAligned1` and `GapAligned3` crickets-off;
+    - the golden 196 and the stale viewer and export reds: drift from goldens exported at `fde018d`, which the re-export
+      answers.
+  - **The 5 s budget is met** (BSA.D440): no test over one fixture runs 5 s; the four over it are aggregates predating
+    U3.
+  - **The close-out unit, to a Sonnet implementer:**
+    - fix the 8 typecheck errors;
+    - make `pointSinks` required in `golden.ts`'s reader (BSA.D444);
+    - re-export the golden set (`pnpm golden`) after warning MCF;
+    - write an attribution table, by fixture, naming the cause of every byte that moves: a cricket placed on a named
+      trough, `pointSinks` added, or else a finding for the lead;
+    - regenerate `catalogue-facts.ts` only if the user allows it (BSA.D385).
+- **448. The user, 2026-12-13: The user allows the U3 close-out implementer to regenerate
+  `src/viewer/catalogue-facts.ts` by running `viewer-facts.test.ts` with `CATALOGUE_FACTS_WRITE=1`, once, after the
+  golden re-export (answering BSA.D385's hold).** The implementer lists every fact that changes. If the permission
+  classifier refuses again, it stops and reports rather than working around it.
 
 ## Findings
 
@@ -585,3 +608,22 @@ session 3's own.
     at 29 s, which the rebuild's placement is expected to bring under 5 s.
   - `pnpm --filter ... exec vitest run` prints `ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL Command "vitest" not found` after a
     failing run. It is noise: the JSON reporter's file is complete and agrees with the log.
+- **F147. U3 at `d578351` runs 11,363 passed and 315 failed of 11,678, every test file collecting, with no timeout.
+  Every red is classed, and the 5 s budget holds. But the typecheck fails: 8 errors, all in test files, which no reviser
+  had type-checked.** (a Haiku verifier at 8b9201c (code d578351), 2026-12-13; Saved/session-9/rebuild/verify/record.txt
+  and analysis.txt, totals checked by the lead against vitest.log and typecheck.log)
+  - **The typecheck errors:** `cricket-sweep.test.ts:19` (implicit any); `robustness-fixtures.ts:1046`, `1047` and
+    `1049` (`DrawnCase` against `NamedFixture`, and an undefined); `robustness.test.ts:274` and `280` (a `string` where
+    the name unions `GapAligned${number}` and `CourtyardJutName` are wanted), and `305` (`readonly number[]` to
+    `number[]`).
+  - **Against BSA.F146's `c7648c4`:** 258 still red (golden 196, robustness 51, roof-parts-agreement 3, viewer-facts 2,
+    and one each in covered-storey, export, holed-grid-fuzz, rise, viewer-catalogue and viewer-readout). 57 newly red:
+    the cricket sweep's 56, all new tests and all under the cricket-residuals note's classes 1 to 11 (`s2h300/Fuzz5`'s
+    `cleanMesh` throw and the two `SplitCourt8` twins among them), and `GapAligned1`'s golden "refused by nothing",
+    class 3. 3 newly green: `clean.test.ts`'s float32 move bound for `Seed4Fuzz134` at 250, 263 and 300 cm.
+  - **New tests:** 1,929, of which 1,873 pass; the 56 reds are all the cricket sweep's.
+  - **Time:** 916 s. Only four tests run 5 s or more, each an aggregate with its own timeout that predates U3: three
+    `holed-grid-fuzz` tests (689 s, 114 s, 94 s) and `viewer-draft`'s fuzz (21 s). The next slowest is 4.09 s. Per file:
+    `holed-grid-fuzz` 896 s, `robustness` 359 s, `cricket-sweep` 219 s, `courtyard` 68 s, `wire-round-trip` 38 s (366 s
+    at BSA.F146).
+  - **The 196 golden reds still read goldens exported at `fde018d`** (BSA.F145); the re-export resets them.
