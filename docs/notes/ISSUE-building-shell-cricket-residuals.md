@@ -35,6 +35,10 @@ The golden set holds three of these (BSA.D450). `GapAligned1` (class 3) and `See
 `goldenBuilt` refuses them and each stays one red test of `golden.test.ts` ("is written, and refused by nothing"), enrolled by no pin. `pnpm golden` writes every other golden, leaves these three's
 committed files and manifest entries as they stand, and exits non-zero naming each (`REFUSED_GOLDEN_CLASSES`). They turn green when their troughs take a cricket.
 
+The same three are red in `covered-predictions.test.ts` under prediction 57, for the same troughs. `GapAligned1` is also red in
+`covered-locality.test.ts` under decision 64 (BSA.D458): four of its Roof faces span its two Rings, which stand 0.001 cm apart and
+fuse in the union. That is the fixture's near-touching-islands defect (class 9's root), not a tolerance the test should widen.
+
 ## What the placement measures
 
 Over the 1,735 layouts of the cricket sweep (`Saved/session-9/rebuild/sweep-measure.jsonl`; BSA.F144's figures are over its own 5,376 builds):

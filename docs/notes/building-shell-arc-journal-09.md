@@ -639,6 +639,22 @@ session 3's own.
     roofs spec is `completed` (its `verified_by`). It is test-only.
   - **The Opus audit over `fde018d..`** the head runs after U4. The hand-off is corrected in place for anything the
     audit changes.
+- **458. U4's revision (`fbfa816`) closes U4's review and goes to verification; the four spec amendments of BSA.D453 are
+  made by the lead.**
+  - **Every finding is answered:** 57 fixed, T-F43 rebutted and upheld (an exact string key cannot carry a 1 cm²
+    tolerance across a change of pipeline). The unconfirmed S-F13, S-F15 and T-F38 were confirmed and fixed.
+  - **`GapAligned1`'s decision 64 red is classed, not new:** four of its Roof faces span its two Rings, which stand
+    0.001 cm apart and fuse in the union. That is its near-touching-islands defect, named now in the cricket-residuals
+    note beside its class 3 and 9 entries. No tolerance is widened to turn it green.
+  - **The reviser's runs, a lead:** `covered-predictions.test.ts` has 1,289 passed and 3 red (prediction 57:
+    `GapAligned1`, `Seed4Fuzz134h250`, `Seed4Fuzz134h300`); `covered-locality.test.ts` has 547 passed and 1 red
+    (`GapAligned1`, decision 64). `FrameOnPlate` and decision 66's Ring 1 variants are green under BSA.D453. No test
+    takes 1 s.
+  - **Accepted interpretations:** the baseline is the base pipeline's build of the head's golden fixtures, since the
+    base's `golden@1` files carry retired fields the head's schemas refuse; it reproduces the old baseline on all 107. A
+    cricket's plan is its piece rectangle.
+  - **No second review cycle:** U4 is test-only, and the Opus audit over `fde018d..` reviews it again.
+  - **Spec decisions 53, 58, 65 and 66 are amended in place, marked BSA.D453,** as BSA.D453 states them.
 
 ## Findings
 

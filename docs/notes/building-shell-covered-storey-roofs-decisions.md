@@ -740,7 +740,10 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
 52. **A visible change from a wedge ending early is a finding, not a prediction.** No fixture is known to have one; a
     rise using the `whole` or `split` facing strategy, or facing a partial far gable, is where one would show.
 53. **Stable: a rise on a storey with no storey above keeps its band, pitch, limit plane and caps** (its `RisePiece`
-    is equal field by field).
+    is equal field by field). AMENDED 2026-12-13 (BSA.D453): **its `farDist` may shorten where decision 17 ends the
+    rise in its own storey's hip roof;** every other field is equal. The parenthesis is false of `farDist` on nine
+    top-storey rises (`ThreeRingConflict` and its file-reversed twin, `MidWallRise`, `RiseBeforeTStem`, `FlushTSwapped`,
+    `AdjacentRises`, `CourtyardRiseFacingWing`, `FlatTopRise`, `RiseFacingRiseWall`, `RiseBeforeTStemBarRisen`).
 54. **Changed: no output Gable face of storey n lies on a stretch of wall top that storey n + 1 covers.** So no end
     wall of a stacked gabled Ring carries more than one Gable identity.
 55. **Changed: no output face from storey n's roof parts lies inside an island that cuts storey n**, deeper than
@@ -761,6 +764,9 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
       off the wall top the upper storey covers, and the lower roof there is a hip slope.
     - `TallerUpper`, at 30°, keeps its whole gable below the upper storey's walls (AMENDED 2026-12-12, BSA.D375).
     - `swallowed` is empty on the golden set; test 46 is its case.
+    - AMENDED 2026-12-13 (BSA.D453): "swallowed today" is false of `PortPokeOut250` and `PortPokeOut300` at the branch's
+      base, `afe94a6`: each built a storey-1 roof there, split by the lower gable. The prediction holds as the head's
+      property: the family emerges, its covered gable clipped.
 59. **`ShellReport.stranded` is empty on every fixture.** Any piece it names is a case the all-or-nothing cut misses,
     recorded as a finding.
 67. **Stable: a multi-storey fixture whose visible shell keeps every face identity, plane and area within 1 cm²,
@@ -788,7 +794,10 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
     slope of storey n's roof.
 65. **Every output face of storey n's roof parts is connected to that storey's eaves or to a Wall face of that
     storey** through faces of the same storey's roof parts. So nothing reappears detached beyond an upper storey, or
-    beyond its own storey's ridge.
+    beyond its own storey's ridge. AMENDED 2026-12-13 (BSA.D453): **or to a Roof face of a storey above it, at a
+    valley, over its own plate island.** `FrameOnPlate`, test 45's fixture, contradicted the text above: storey 0's roof
+    rises through the frame's well and meets storey 1's roof only at valleys and crickets. A piece reappearing detached
+    beyond an upper storey touches only that storey's walls, so the decision still catches it.
 66. **The perturbation test on `TowerThroughPlate` at k = 4.** One Ring is varied at a time, in each of:
     - the tower's storey count over 4, 5 and 6;
     - the tower's pitch over 15.5°, 22.5° and 45°;
@@ -797,7 +806,10 @@ the trough's tips (BSA.D430). The measurement behind this amendment is `Saved/se
     - Ring 1's pitch over 22.5° and 45°.
 
     In every variant, the top surface over Ring 0, outside the varied Ring's plan and its crickets' plan rectangles,
-    equals Ring 0 built alone, to 0.1 cm.
+    equals Ring 0 built alone, to 0.1 cm. AMENDED 2026-12-13 (BSA.D453): **outside the varied Ring's plan and every
+    cricket's plan rectangle in the build.** A cricket is a local feature of the Rings that cause its trough (decision
+    61). The unvaried tower's own W-wall cricket stands west of Ring 1's plan in every Ring 1 variant, so the text
+    above made those variants red for a feature Ring 1 does not cause.
 
 ## 3. Deferred
 
