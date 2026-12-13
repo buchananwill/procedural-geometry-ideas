@@ -544,3 +544,16 @@ session 3's own.
     asks for holds it by construction or names each face where it cannot.
   - MCF answers the removal's questions (vertex face order, `golden@2`, `face.sources` against the Cell conventions)
     from its code when they are sent, before the removal changes the document.
+- **F134. U2's code is verified at `92e7a25`: building-shell 8,941 passed and 38 failed of 8,979, `golden.test.ts`
+  failing to collect, no timeout, and a clean typecheck; every failure is in an expected class.** (the Haiku verifier's
+  record at 80d71d1 (code 92e7a25), 2026-12-13, Saved/u2/verify-r4/; totals and every failing name checked by the lead
+  in its test.log)
+  - **The cutter-rim issue note, 23:** `P45.258u` at 250 and 300; `RidgeEdge5`; `G5h250u` to `G5h300u`; `G6.015h250u`,
+    `G6.015h300u`, `G6.57h250u` and `G6.9h250u`; `BridgeOverBlock@22.5` with its five `/xr` twins; and
+    `BridgeOverBlock@44`, `@49`, `@63` and `@64`.
+  - **Baseline, 8:** `SplitCourt8` s2 h250's twin, six split-band tuck tests (s6 at three heights, s12 at two, s13
+    h300), and `uniform-1-129`. That is seven of BSA.D384's eight tuck tests; the eighth now passes.
+  - **The generated tables, 7:** six `viewer-facts` tests and `wire-seeds`' `ValleyWings` (one ulp of perimeter).
+    `golden.test.ts` fails to collect because the goldens lack `report.stranded`. All of these wait on the re-export.
+  - The suite holds 834 fewer tests than BSA.F130's 9,813. `golden.test.ts`'s are uncounted while it fails to collect,
+    and the rest are the pins U2 removed as cures (BSA.D403); the Opus audit accounts for them with BSA.F130's 74.
