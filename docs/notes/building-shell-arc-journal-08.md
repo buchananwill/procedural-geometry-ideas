@@ -448,6 +448,20 @@ session 3's own.
   - **Recorded as coverage lost, for the Opus audit:** `imprint.test.ts` no longer holds a case that needs the imprint,
     and three robustness anchors (`Seed12Fuzz17`, `Seed8Fuzz73`, `Seed5Fuzz89`) lost the counter assertions that showed
     their path exercised. `clean.test.ts` feeds cleaning from uncut builds; the review checks how "uncut" is reached.
+- **404. Revision 3's scoped review is ruled: 9 findings, every confirmed one accepted, both unconfirmed upheld;
+  revision 4 answers them and goes straight to verification.**
+  - **F1 upheld: the re-tag rule judges a whole Internal triangle, never its centroid.** An Internal output triangle
+    takes a real face's tag only where that face holds all of the triangle; otherwise it stays Internal and
+    `survivingInternal` counts it. Internal triangles are never imprinted, so a triangle can straddle a real face's
+    edge, and reading its centroid would relabel the unheld part and hide a true survivor. Erring toward a counted
+    survivor keeps the defect visible; the region invariant is extended to the relabelled triangles (F2).
+  - **F4 upheld: an island whose inset cutter outline is empty is not a cut island.** It is left out of `plan.cuts`, and
+    drives neither the cut nor the rim tagging, so the record and the geometry agree.
+  - **F3 accepted:** the step margin is decided within a tolerance of the step's depth, not by float equality.
+  - **F6 to F8, the coverage the revision lost:** the reviser searches the roster for a production build that exercises
+    the imprint's regions, cleaning's merged path and the dropped-and-stitched sheet. It anchors each one it finds; each
+    it cannot find becomes an open item, and the test title then says only what the test asserts. `clean.test.ts`'s
+    uncut build says in its name and doc that it drops the ends as well as the cut.
 
 ## Findings
 
