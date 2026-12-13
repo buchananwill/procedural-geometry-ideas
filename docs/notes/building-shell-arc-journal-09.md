@@ -435,6 +435,9 @@ session 3's own.
     (troughs of 0.01 cm or less dropped by `isTroughEdge`), F13, F14, F16 (throws in `readRidge` and `islandOf` where
     decision 32 wants a refusal), F20; shape F17 and F36.
   - **The reviser also owes BSA.D442's list,** once runs are released.
+  - **AMENDED by decision BSA.D445:** Its ruling on safety F21 (an apex lies strictly inside the band only if more than
+    SHELL_TOLERANCE_CM from each tip) is replaced: that tolerance still accepted an 89.98-degree rake. An apex is inside
+    only if neither rake it gives is upright by CRICKET_UPRIGHT.
 - **444. U3's revision 1 (`380c81d`) answers all 60 findings, and its rebuttals are upheld. Because the revision is
   large (21 source files, 4 new test files), a second review cycle runs on `6ae0f29..380c81d` before verification.**
   - **Upheld rebuttals:**
@@ -458,6 +461,27 @@ session 3's own.
     band's low line before the ridge's front end.
   - **The reviser's targeted runs, a lead:** the cricket sweep has 1,772 passed and 56 failed of 1,828, the draft's red
     set exactly, each under the cricket-residuals note's classes 1 to 11; the slowest sweep test is 0.74 s.
+- **445. U3's second review (`u3-shape-2.md`: 32 findings, 1 unconfirmed; `u3-safety-2.md`: 9, 4 unconfirmed) is ruled,
+  and the revision goes to a fresh Sonnet reviser.**
+  - **BSA.D443's apex rule is replaced: an apex lies inside the band only if neither rake it would give is upright,** by
+    one named production constant (`CRICKET_UPRIGHT`, the 1e-3 normal-z threshold `tests/cricket-ends.ts` holds as
+    `UPRIGHT`). Decision 78's vertical-face reading reads the same constant. Safety F5 showed `SHELL_TOLERANCE_CM` from
+    each tip accepting an apex 0.02 cm inside, which gives an 89.98° rake that decision 78 would itself call a vertical
+    face. No corpus layout moves: the nearest apex to a tip is 19.80 cm (BSA.D444).
+  - **Decisions 29 and 78 of the spec are amended in place to the code, marked BSA.D445:** the apex rule above, and
+    decision 78's "the back target set it" read as the apex within `APEX_SET_BELOW_CM` (1.97 cm) over the ridge (safety
+    F9).
+  - **The crickets-off boundary admits one attributed change:** `drainsFrom`'s fix (first cycle's safety F13) may change
+    `ShellReport.pointSinks` on a crickets-off build, since it corrects the reading, not the shell. The reviser measures
+    `pointSinks` crickets-off before and after over the robustness layouts and lists every layout that moves (safety
+    F3). Shells, faces and Edges stay byte-identical.
+  - **Declined, shape F7:** `cricket-ends.ts`'s `troughLine` keeps its own reading of a trough's line. The test's
+    independence from the placement's code is the point of decision 78, which the first cycle's safety F1 asked for.
+  - **The unconfirmed safety F4 (the end check's depth against the reduced back end) and F8 (exact equality on plane
+    arithmetic)** go to the reviser to confirm, then fix or rebut.
+  - Every other finding is accepted as reported. Among them: the sweep's missing assertion of one trough per cricket,
+    `drainsFrom`'s straight-boundary test at the 0.01 cm `reduceFaceLoops` tolerance, the untested "sides face no one
+    way" refusal, the regress layouts still built twice, and the independence test that cannot fail.
 
 ## Findings
 
