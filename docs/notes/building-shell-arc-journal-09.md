@@ -769,6 +769,9 @@ session 3's own.
     deleted. Then a full verification.
   - **The journal ids that collide** (the tail's BSA.D369 to D378 and BSA.F125 to F126) are the lead's bookkeeping; the
     user is not to be asked about them.
+- **466. The user, 2026-12-13: The user, 2026-12-13, accepts merging this branch into `main` with its classed reds:**
+  about 122 of about 13,600 tests (the final verifier gives the exact figure), each asserting the correct result under a
+  named class in an issue note (BSA.D266). The merge gate's "suite green" reads as "no red outside a named class".
 
 ## Findings
 
