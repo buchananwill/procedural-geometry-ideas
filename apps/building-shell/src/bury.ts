@@ -13,7 +13,7 @@ import {pieceFar} from './rise.ts';
 import type {Piece} from './roof/algoB.ts';
 import type {StoreyPlan} from './storey.ts';
 import {eventDepths} from './wedge-events.ts';
-import {OwnRoof, WedgeHost, endGaps, hostOf} from './wedge-host.ts';
+import {WedgeHost, endGaps, hostOf} from './wedge-host.ts';
 
 /** A range of depths no wider than this is read once, at its middle: below any distance the shell resolves. */
 const MIN_SPAN_CM = 1e-6;
@@ -107,10 +107,10 @@ const standsOutBetween = (events: readonly number[], runs: readonly Interval[]):
  * the end is `SHELL_TOLERANCE_CM` past where the run begins, if the section stays inside by the clearance that far, so the end
  * face lies inside the host and never coplanar with the step's wall.
  */
-export function buryDepth(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[], ownRoof: OwnRoof = 'hip'): number | undefined {
+export function buryDepth(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[]): number | undefined {
   const reach = pieceFar(plan.building, piece);
   if (!(reach > MIN_SPAN_CM)) return undefined;
-  const host = hostOf(plan, piece, above, ownRoof);
+  const host = hostOf(plan, piece, above);
   const events = eventDepths(host, reach);
   const runs = insideRuns(host, events);
   const burial = runs.find((run, k) => k > 0 || run.lo - events[0] > MIN_RUN_CM);

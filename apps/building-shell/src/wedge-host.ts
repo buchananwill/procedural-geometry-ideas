@@ -54,17 +54,14 @@ const levelOf = (plan: StoreyPlan, patches: RoofPatch[], region: BBox): HostLeve
 const standsOver = (level: HostLevel, region: BBox): boolean =>
   level.patches.length > 0 || level.plan.wallBuilding.comps.some(comp => compLoops(comp).some(loop => polyMeetsBox(loop, region)));
 
-/** What of a wedge's own storey it is buried in: `'hip'`, the hip faces alone (decision 18: a wedge is never buried in another wedge of its own storey), or `'roof'`, the kept roof as solved. */
-export type OwnRoof = 'hip' | 'roof';
-
 /**
- * The host of `piece`, a wedge of storey `plan`, over the storeys `above` it, lowest first and each as cut and ended. No host holds a
- * cricket (decision 73): a cricket never waits on a wedge or on another cricket. A cricket's own storey is its roof as cut, wedges and
- * all (`ownRoof` `'roof'`).
+ * The host of `piece`, a wedge of storey `plan`, over the storeys `above` it, lowest first and each as cut and ended. A wedge is never buried
+ * in another wedge of its own storey (decision 18), so its own storey is its hip faces alone. No host holds a cricket (decision 73): a cricket
+ * is no wedge's host, and reads no host itself.
  */
-export function hostOf(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[], ownRoof: OwnRoof = 'hip'): WedgeHost {
+export function hostOf(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[]): WedgeHost {
   const region = bboxOf(pieceRect(plan.building, piece));
-  const own = levelOf(plan, ownRoof === 'hip' ? hipPatches(plan) : roofPatches(plan), region);
+  const own = levelOf(plan, hipPatches(plan), region);
   const over = above.map(up => levelOf(up, roofPatches(up), region)).filter(level => standsOver(level, region));
   const outlines = [
     ...own.plan.building.comps.flatMap(compLoops),

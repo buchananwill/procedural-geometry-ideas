@@ -402,6 +402,7 @@ describe('decisions 9 to 12: islands that build no roof', () => {
       .toBe('island 0 of storey 1, island 1 of storey 2 and island 0 of storey 3 lie under a lower storey\'s roof: they build no roof');
   });
 
+  // An aggregate over the whole covered-storey roster: it builds every fixture of it, so it keeps its own timeout past Vitest's 5 s (BSA.D440).
   it('no stacked, split or beside fixture swallows an island', async () => {
     const [names, builds] = await rosterBuilds(['SwallowedTower']);
     builds.forEach((b, i) => expect(b.shell.report.swallowed, names[i]).toEqual([]));

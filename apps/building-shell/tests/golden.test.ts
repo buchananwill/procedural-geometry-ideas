@@ -46,7 +46,8 @@ type ReplayableEntry = Extract<GoldenEntry, {cppReplayable: true}>;
 const isReplayableEntry = (e: GoldenEntry): e is ReplayableEntry => e.cppReplayable;
 
 describe('the golden set (journal decisions 129 and 131): a fresh export is the committed bytes', () => {
-  // The export is built in this block only, so no other test of the file waits on it. A fixture it refuses (`goldenBuilt` throws) is one
+  // The export is built in this block only, so no other test of the file waits on it. Its `beforeAll` builds every golden fixture, an aggregate over many
+  // builds, so it keeps its own timeout past Vitest's 5 s (BSA.D440). A fixture it refuses (`goldenBuilt` throws) is one
   // red test of its own, and every other fixture is still compared.
   describe('a fresh export', () => {
     const refusals = new Map<string, string>();

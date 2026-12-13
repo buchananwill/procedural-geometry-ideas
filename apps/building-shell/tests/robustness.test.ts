@@ -666,7 +666,7 @@ const naturalOrder = (a: string, b: string): number => a.localeCompare(b, 'en', 
 if (CRICKET_TABLE_PATH) {
   // Builds every layout above crickets off and writes `CRICKET_SWEEP_NAMES`'s listed groups to the path, for `robustness-fixtures.ts`: each
   // group's layouts whose cricket-free shell holds an inverse ridge, then the layouts whose build threw, which no list can assert. Run it alone,
-  // with `-t "writes the table"`.
+  // with `-t "writes the table"`. An aggregate over every layout above, so it keeps its own timeout past Vitest's 5 s (BSA.D440).
   it('writes the table of layouts whose cricket-free shell holds an inverse ridge', async () => {
     const holding = new Set<CricketKey>();
     const threw: string[] = [];

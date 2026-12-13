@@ -86,7 +86,7 @@ describe('F5: a vertex inside a ShellEdge that no fan at it reaches lists that S
     expect(fanFacesAt(b, [...p])).not.toContain(3);
     expect(fanFacesAt(b, [...p])).not.toContain(10);
     expect(vertexNear(b, [...p]).faces).toEqual(faces);
-  }, 60_000);
+  });
 });
 
 describe('C1: an upper wall flush over a lower reflex corner pinches one vertex into two sheets (journal decision 110)', () => {

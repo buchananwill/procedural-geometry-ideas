@@ -2,7 +2,7 @@
 // (spec decisions 2 to 11). Parts are never pre-unioned: the one union is `union.ts`'s.
 import type {Mesh} from 'manifold-3d';
 import {NEGLIGIBLE_AREA_CM2, SHELL_TOLERANCE_CM} from './constants.ts';
-import {CricketPiece, embedOf} from './cricket.ts';
+import type {CricketPiece} from './cricket.ts';
 import {PlanIsland, RoofDrop, coverClip, heldRings, keptDrops, planOutline, plateRings} from './cover.ts';
 import {PlanCut, cutHipSolid, cutPlanes, pendingFaces, planCut, subtractCutters} from './cut.ts';
 import {ShellFixture, StoreyRing, storeyRings} from './fixture.ts';
@@ -463,7 +463,7 @@ const cricketOf = (plan: StoreyPlan, piece: Piece): CricketPiece | undefined => 
 /** A cricket's embed strip in plan: from its back face to the protected wall's line, over its band (decision 33). */
 const embedStrip = (cricket: CricketPiece): Pt[] => {
   const {piece, piece: {wall}} = cricket;
-  return ccwLoop([atAlong(wall, piece.bandLo, 0), atAlong(wall, piece.bandHi, 0), atAlong(wall, piece.bandHi, embedOf(cricket)), atAlong(wall, piece.bandLo, embedOf(cricket))]);
+  return ccwLoop([atAlong(wall, piece.bandLo, 0), atAlong(wall, piece.bandHi, 0), atAlong(wall, piece.bandHi, cricket.ridge.backEnd), atAlong(wall, piece.bandLo, cricket.ridge.backEnd)]);
 };
 
 /**
@@ -499,7 +499,7 @@ function gablePiece(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, k: number,
     // whole, so its back face lies inside the wall it protects even where that wall stands on the island's edge (decision 33).
     const island = regionOf(wasm, keep, compLoops(comp), 'EvenOdd');
     const cricket = cricketOf(plan, piece);
-    const embed = cricket && embedOf(cricket) > 0 ? regionOf(wasm, keep, [embedStrip(cricket)], 'Positive') : undefined;
+    const embed = cricket && cricket.ridge.backEnd > 0 ? regionOf(wasm, keep, [embedStrip(cricket)], 'Positive') : undefined;
     const footing = embed ? keep(island.add(embed)) : island;
     const foot = keep(keep(footing.extrude(H + 30)).translate([0, 0, plan.plate - 10]));
     m = keep(m.intersect(foot));
