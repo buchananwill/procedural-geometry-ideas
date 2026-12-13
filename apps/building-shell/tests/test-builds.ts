@@ -1,4 +1,5 @@
 // Journal decision 145, N5: the tests' one fixture constructor and one memoised build helper, and two readers of a build.
+import {BuildOptions, DEFAULT_BUILD_OPTIONS} from '../src/build-options.ts';
 import type {ShellFace} from '../src/faces.ts';
 import {STOREY_HEIGHT_CM, FixtureRing, ShellFixture} from '../src/fixture.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
@@ -16,11 +17,12 @@ export const shellFixture = <N extends string>(name: N, rings: FixtureRing[], st
 /** Builds a fixture once per name, on the first test that asks for it, so a crash fails that test alone. */
 export type MemoBuild = (f: ShellFixture) => Promise<ShellBuild>;
 
-export function memoBuilds(): MemoBuild {
+/** A memoised build entry with `options` (crickets on by default), so one file may hold the same fixture built both ways. */
+export function memoBuilds(options: BuildOptions = DEFAULT_BUILD_OPTIONS): MemoBuild {
   const builds = new Map<string, Promise<ShellBuild>>();
   return f => {
     let b = builds.get(f.name);
-    if (!b) { b = buildShellDetailed(f); builds.set(f.name, b); }
+    if (!b) { b = buildShellDetailed(f, options); builds.set(f.name, b); }
     return b;
   };
 }
