@@ -287,6 +287,42 @@ session 3's own.
     build.
   - **The spec writer lists the extreme gable cases it finds, where the apex rule strains.** The lead puts them to the
     user before approving, as the user asked (§4).
+- **434. The user, 2026-12-13: The user rules the extreme gable cases and the placement spec's interpretations as the
+  spec writer recommended (BSA.F144).**
+  - **An apex above the front roof's ridge yields:** the ridge stays no higher than the front roof's ridge and meets the
+    gable face under the apex (`ColumnBesideTallGable` case #3, `s2h250/SplitCourt37`). BSA.D430's "no higher than the
+    roof's ridge" outranks its "probably always" for the apex.
+  - **An apex outside the trough leaves the ridge over the band's middle, meeting the gable's rake** (13 crickets,
+    `GableUnderTowerCorner` among them). **An apex inside the trough but off-centre moves the ridge under it,** with
+    unequal rakes (`Court13`, `U13`: 38.02° and 30.92°).
+  - **A ridge end that descends into a roof short of its ridge is an acceptable end under BSA.D429,** as BSA.D430 says.
+    On draft 12 the ridge stays level 0.45 cm under the apex and descends into the column's roof 9.4 cm short of its
+    ridge, since a level ridge cannot meet both.
+  - **No pitch cap:** the ridge meets its target however steep the cricket, up to 82° on a 10 cm trough. Capping at the
+    roof's pitch costs 3 reds and 3 cures.
+- **435. The BSA.D433 amendment to the covered-storey roofs spec is approved by the lead under BSA.D401, with the user's
+  rulings BSA.D434 folded in as written.**
+  - **What it is:** each ridge end is a target read by walking the cricket-free shell square to the trough; the ridge
+    stands `CRICKET_TOP_MARGIN_CM` under the lower target, over an inside apex or the band's middle; pitches and ends
+    follow in closed form; an end check refuses a cricket whose section would stand out. `CRICKET_BOUNDS`, `buryDepth`
+    for crickets and the bisection are retired. Decision 78 states the BSA.D429 and BSA.D430 reading the tests use.
+    Decision 35 takes the off switch (`BuildOptions.crickets`, the viewer toggle) and the test split: robustness sweeps
+    run crickets off, without decision 76; `cricket-sweep.test.ts` runs crickets on over `CRICKET_SWEEP_CASES`;
+    everything else, the goldens included, runs crickets on.
+  - **Why approved:** it was measured before it was written (BSA.F144). It meets BSA.D429 and BSA.D430 by construction,
+    cures the cost (0.34 ms a cricket), creates no trough, and leaves fewer reds than BSA.F142 (40 against 53). Each
+    residual is a refusal the invariant names, never a silent defect.
+  - **Held to `low-entropy-design`:** one target rule replaces four bounds and a search. `CRICKET_SWEEP_CASES` writes
+    down a derived fact (which layouts hold a trough), which LE.R1 counts against it. It stays, because building every
+    layout twice would double the sweep's cost, and the crickets-off sweep asserts the list exactly, so it cannot drift.
+  - **Deferred in its §3:** a front roof that peaks at a hip crossing the band (8 builds, red by the end check) and a
+    cricket spanning two islands (`GapAligned1`, `GapAligned3`).
+  - **The order of the next two units:**
+    - **The off switch first, as its own unit** (§4 item 2), on `767c1b2`'s placement. It also makes the four
+      uncollected test files collect again (BSA.F143).
+    - **The 120 s `testTimeout` comes back to 5 s in the rebuild, not the switch.** Crickets-on tests still cost up to
+      14 s a build until placement is by construction.
+    - **The rebuild then lands the prototype** (`Saved/session-9/measure/prototype/`) to the amended spec.
 
 ## Findings
 
@@ -309,3 +345,35 @@ session 3's own.
     `holed-grid-fuzz.test.ts` 911 s. No per-test durations were recorded (`vitest.json` was not written).
   - These reds belong to the tree the rebuild replaces. They are ruled by class after the rebuild (§4 item 3), with this
     as the starting list beside BSA.F142's.
+- **F144. Placement by construction, as the BSA.D433 amendment specifies it, costs 0.34 ms a cricket against about 508
+  ms (the slowest build 0.79 s against 14.3 s). No placed cricket leaves a vertical face or creates a trough, and every
+  ridge end meets a face, a ridge or hip within 0.5 cm, or descends into a roof. 24 troughs are left, every one a
+  junction the new rules refuse.** (the Opus placement spec writer, 2026-12-13, a copy of 767c1b2 plus its prototype
+  over the rebuild's 5,376-build harness (run e); Saved/session-9/placement-measure.md, table checked by the lead
+  against the report)
+  - **Against BSA.F142, over the same 5,376 builds:** 2,243 troughs in the cricket-free shells (21 more, from builds
+    that threw before), 2,219 crickets, 0 troughs created (4 before), 74 point sinks (78), 0 cricket parts with a
+    vertical face (2), 32 crickets with a tip stub over 10 cm (35; the longest 96.4 cm at 0.59°), and 40 red builds
+    (53).
+  - **The ridge stands `CRICKET_TOP_MARGIN_CM` under the lower of two targets, read by walking the cricket-free shell
+    square to the trough:** a vertical back face's target is the lowest the surface stands over the 0.5 cm embed strip;
+    a roof's is its own peak on the walk, never the top of a wall it runs into. The ridge stands over a Gable face's
+    apex where the apex lies inside the band, and over the band's middle otherwise. The pitches follow, unequal under an
+    off-centre apex. Of decision 30's bounds only `wallTop` survives, as the face target.
+  - **The 24 refused troughs:** 10 nudge troughs whose roof does not rise (`RidgeEdge8` among them); 8 builds where the
+    front roof peaks at a hip crossing the band, so the end face would show (`Fuzz4`, `Fuzz124`, `Fuzz129`, `Fuzz22`,
+    both heights; `buryDepth` buries these nowhere either); `Seed4Fuzz134` (4); and `GapAligned1` and `GapAligned3`,
+    whose back roof lies on another island.
+  - **Reds:** BSA.F142's class 1 is cured but for `RidgeEdge8`; class 2 is cured but for `Seed4Fuzz134`, which no longer
+    throws but keeps its trough; classes 3 to 5 are unchanged. New: `GapAligned1` and `GapAligned3` left, `Court33`
+    gains an Unclassified Edge at both heights, and `s2h300/Fuzz5` throws in `cleanMesh`.
+  - **Steep crickets:** 199 of 2,219 stand at 60° or more, the steepest 82° on a 10 cm trough under a ridge 34.6 cm up.
+    Capping the pitch at the roof's own (run f) leaves 111 at 60° or more but makes 43 reds against 40, losing the cures
+    of `Fuzz68`, `G74h250u` and `Overhang@40`.
+  - **Gable crickets:** of 22, 9 have their apex inside the band. 7 attach within 0.45 cm. 2 yield to a lower front
+    ridge: `ColumnBesideTallGable` case #3, 146.5 cm under the apex, and `s2h250/SplitCourt37`, 38.2 cm. 13 have no apex
+    inside the band and meet the gable's rake over the band's middle. No trough spans two apexes.
+  - **Draft 12** (`ColumnBesideGable35`): the ridge is at 599.654, 0.45 cm under the apex (the wing's hip falls 0.35 cm
+    over the embed strip). It runs to x = 259.39, descending into the column's roof 9.4 cm short of that roof's ridge
+    (603.554), and both rakes are 35.15°. A level ridge cannot meet both the apex and the column's ridge, which differ
+    by 3.45 cm.
