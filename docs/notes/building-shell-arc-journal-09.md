@@ -348,6 +348,20 @@ session 3's own.
     conflict): 3 viewer reds, re-recorded at U3's re-export (§4 item 3), not in this unit.
   - **The verifier reports each `BridgeOverBlock` robustness test by name,** so that any legacy pin green by matching a
     crickets-off defect is found (BSA.D266).
+- **438. The off switch's first review is ruled (shape: 19 findings; safety: 8, 2 unconfirmed; reports
+  `switch-shape-1.md` and `switch-safety-1.md` under `Saved/Reviews/feature-covered-storey-roofs/`), and the revision
+  goes to a fresh Sonnet reviser.**
+  - **Every cited finding is accepted as reported,** for the reviser to fix or rebut. Among them: the golden test's
+    file-level `beforeAll`, which lets one fixture's throw skip all 810 tests, the drift test included; `GapAligned1`
+    and `GapAligned3` red crickets-off with no issue note; `FlushOverReflex`'s two listed keys, which no crickets-off
+    test checks; a default-options test that compares a call with itself; and the list's untyped, text-sorted names.
+  - **Declined, safety's unconfirmed finding on the `BridgeOverBlock@45` to `@51` pins,** which the golden test asserts
+    crickets-on and the robustness test crickets-off. The legacy pins are not re-pinned either way (BSA.D266). Whichever
+    reading goes red is diagnosed, and the verifier reports each by name.
+  - **Declined for this unit, safety's unconfirmed finding that no generated layout is built crickets-on.** True, and
+    closed by the rebuild's cricket sweep (BSA.D435), the next unit.
+  - **Declined, shape's finding that the measured list belongs beside the residue pins.** Decision 35 puts
+    `CRICKET_SWEEP_CASES` in `robustness-fixtures.ts`. It names layouts to build, not a defect pinned.
 
 ## Findings
 
