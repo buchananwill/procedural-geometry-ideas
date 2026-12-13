@@ -778,6 +778,16 @@ session 3's own.
     out of the wall or gable it is embedded in. A back face embedded in an existing vertical face creates nothing.
   - The drainage principle (BSA.D422, BSA.D423) and the stub (BSA.D425) stand beside it. Draft 12 is its named case,
     adopted as a fixture.
+- **430. The user, 2026-12-13: The cricket's production rules, which the user ranks above the earlier pitch heuristics
+  (`wallTop`, `sinkPitch` and the other bounds):** (the user, 2026-12-13, refining BSA.D429)
+  - **Against a gable, the cricket's ridge attaches to the gable's apex,** probably always. The user will hunt the
+    corpus for extreme cases where it should not, once the current build finishes.
+  - **Against a roof, the cricket's ridge stands no higher than that roof's ridge:** it descends into the roof, or meets
+    the roof's ridge exactly. A new vertical face above the proper ridge is not allowed.
+  - **The cricket's outer tips reach the tips of the horizontal edge (the gully) it protects,** as BSA.D422 and BSA.D423
+    already say.
+  - With BSA.D429 (no vertical face; ridge ends on an apex, ridge or vertical face) and the drainage principle, these
+    are the design session 9 specifies. The pitch bounds survive only where they serve them.
 
 ## Findings
 
