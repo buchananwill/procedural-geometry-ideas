@@ -519,6 +519,25 @@ session 3's own.
   `src/viewer/catalogue-facts.ts` by running `viewer-facts.test.ts` with `CATALOGUE_FACTS_WRITE=1`, once, after the
   golden re-export (answering BSA.D385's hold).** The implementer lists every fact that changes. If the permission
   classifier refuses again, it stops and reports rather than working around it.
+- **449. The user, 2026-12-13: The user asks for 10 screenshots of different crickets, found by a Sonnet delegate
+  sampling the corpus at random in the viewer.** It works from its own copy of `d578351` under `D:\Coding\`, so the
+  close-out's edits to the working tree are untouched. The cricket code is the same at `d578351` and after the
+  close-out. MCF is warned before the dev server runs.
+- **450. The golden writer's three refusals are ruled: it writes every golden it can, leaves a refused fixture's
+  committed files and manifest entry as they stand, and exits non-zero naming each refusal. Nothing is pinned and
+  nothing is dropped.**
+  - **The refusals:** `GapAligned1` (class 3, its trough refused across two islands) and `Seed4Fuzz134h250` and `h300`
+    (class 4, decision 33's end check). Each keeps a trough that decision 32 refuses, so `goldenBuilt` throws: a clean
+    golden measures a defect no pin enrols.
+  - **Why this form:** enrolling a pin adds to the legacy defect pins, which the project CLAUDE.md forbids (BSA.D266).
+    Dropping the three deletes their goldens, and with them the record that the defect exists. Left as committed, their
+    golden tests stay red, asserting the correct result under the cricket-residuals note, until the troughs are cured.
+  - **The close-out's attribution over the other 105 fixtures** (`Saved/session-9/closeout/golden-attribution.md`): 83
+    files gain only `pointSinks: []` (no golden holds a point sink); 22 fixtures (44 files) gain crickets, each on a
+    named trough and none left; the manifest gains the five coplanar conflicts of class 8 (`Seed2Fuzz109` and
+    `Seed3Fuzz3` at both heights, `SplitBandAllGable75`); 138 files are unchanged. **Nothing is unattributed:** for all
+    108 fixtures the crickets-off build equals the committed golden once `pointSinks` is set aside.
+  - The typecheck is clean and `pointSinks` is required at `05bd524`.
 
 ## Findings
 
