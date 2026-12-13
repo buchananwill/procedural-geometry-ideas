@@ -262,6 +262,9 @@ session 3's own.
     done". Any run it had in progress is not a result.
 13. **MCF's hold ended ("MCF bench done", 2026-12-13);** the U3 reviser's runs were released. The implementer of
     `6ae0f29` ran no test it committed during the hold, which is why BSA.D442 owes those runs to the reviser.
+14. **Deferred by the user (BSA.D456): the selective wall-top cap.** U4 measured the cap's flat top visible where the
+    wedge ending alone sinks the rise cleanly on `s1 Fuzz9` and `s1 Fuzz57` at 250 and 300 cm; `Fuzz54` breaks through
+    with the cap (70.4 and 20.4 cm). BSA.D454's brief is `Saved/session-9/cap/brief-spec.md`.
 
 ## Decisions
 
@@ -614,6 +617,28 @@ session 3's own.
     decision 65's amended rule and decision 66's every-cricket exemption; remove the literal-reading tests.
   - **AMENDED:** The spec amendments to decisions 53, 58, 65 and 66 are the lead's, made after the selective-cap spec
     writer finishes its edits to the same file; the U4 reviser builds to BSA.D453 as written and does not edit the spec.
+- **456. The user, 2026-12-13: The user defers the selective wall-top cap (BSA.D454) and sets the arc's last priorities:
+  wrap up the work finished through cricket placement, and write a new hand-off document for the C++ port covering the
+  shell and massing fixes and the cricket code.** (the user, 2026-12-13)
+  - **Why the cap waits:** it matters little to the C++ work, which has not yet ported arbitrary gable rises, let alone
+    arbitrary rise pitches.
+  - **BSA.D400 stands as built, the cap everywhere.** The flat tops U4 measured on `s1 Fuzz9` and `s1 Fuzz57` at 250 and
+    300 cm are carried as an open item. The spec writer was stopped before editing the spec, and its copy
+    `D:\Coding\cap-proto` is removed, its junctions first.
+  - **The hand-off's lead subject is the bug that started the arc:** coplanar gables clashing where there should be one
+    gable. The better rules for how wall plates produce roofs resolve it, so getting them into the C++ codebase is the
+    priority.
+- **457. The arc's wrap-up under BSA.D456: the C++ hand-off is written now, and U4 finishes, then the Opus audit, then
+  the merge.**
+  - **The hand-off** is `docs/notes/building-shell-cpp-handoff.md`, a `technical-reference` modelled on
+    `cpp-port-handoff.md`, written by an Opus delegate from the landed code. It leads with the coplanar-gable fix
+    (covered-storey roofs decisions 1 to 16 and 54), portable on its own; then the other shell and massing fixes, the
+    Cell removal as far as it bears on the port, the crickets as built, the wire and golden changes, the invariant kit,
+    the residual register, and what waits on rises. It finds and states the C++ side's fork point.
+  - **U4 stays in the wrap-up:** its reviser is mid-revision, and its tests are the evidence that the covered-storey
+    roofs spec is `completed` (its `verified_by`). It is test-only.
+  - **The Opus audit over `fde018d..`** the head runs after U4. The hand-off is corrected in place for anything the
+    audit changes.
 
 ## Findings
 
