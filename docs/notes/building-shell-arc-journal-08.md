@@ -526,6 +526,21 @@ session 3's own.
     14 is still held to BSA.D405.
   - **This repo's goldens are not vendored into the C++ repo by this arc;** a re-vendor before MCF's U4 breaks MCF's
     ShellNet loader, so it is MCF's to sequence (open item).
+- **410. The Cell removal spec is approved by the lead, under the user's explicit delegation of this approval
+  (2026-12-13: "I will leave this to your judgement to approve"; BSA.D401), with one amendment: `invariantViolations`
+  gains the roof-coverage property.**
+  - **Why approved:** the revision answers all 21 review findings and folds in MCF's answers (BSA.F135, BSA.D409). It
+    was re-measured on `3a1f058` over 3,862 builds: 38,001 Wall and Gable faces with 0 source differences and 0 pieces
+    no span holds, and 80,716 endpoint vertices with 0 id or position changes. 24 builds throw only in Cell laying; 13
+    build clean without Cells, and ten read one Unclassified Edge under the cutter-rim note.
+  - **Why the amendment:** the Cell checks were the first signal for 52 of 53 folded roofs, and with them gone no
+    robustness sweep would see a folded roof. Adding `roofViolations` to the invariants keeps that detection. Its cost
+    is measured by the unit's verifier against the 5 s budget; a test that breaks the budget is reported to the lead,
+    not tuned away. An unlabelled tuck needs no sweep check, since `buildShellEdges` refuses it on every build.
+  - `_schema.md` reserves approving a spec to the user, save for a roadmap node; this approval rests on the user's own
+    delegation, stated here.
+  - The spec is 537 lines, over the schema's 500-line review warning; accepted, since its decisions are atomic as the
+    review asked.
 
 ## Findings
 
