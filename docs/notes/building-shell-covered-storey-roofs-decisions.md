@@ -226,11 +226,14 @@ export interface ShellReport {
     hold the point.
 22. **The cut condition.** An island of storey n + 1's plan cuts storey n's roof parts only if, at every point of its
     outline inside storey n's roof footprint, storey n's roof as solved stands no higher than `stackTopAt` there.
-    Otherwise it cuts nothing, all or nothing per island (`cutIslands`).
+    Otherwise it cuts nothing, all or nothing per island (`cutIslands`). The same holds at every point of the cutter's
+    outline, inset `CUTTER_INSET_CM`, where the cut faces stand (AMENDED 2026-12-13, BSA.D403).
 23. **A cut subtracts the island's prism from every roof part of storey n**: hip solids, gable pieces, rises and
     crickets. The prism is inset `CUTTER_INSET_CM` and runs without limit upward from plate n + `CUTTER_INSET_CM`.
     Every cut face lies inside the stack and is tagged Internal, so one that survives is counted by
-    `survivingInternal`.
+    `survivingInternal`. A gable piece's face on the plane a cut island's wall stands on, over that wall's span, is
+    tagged Internal too; and the re-tag pass gives an Internal output triangle that a real raw face holds that face's
+    tag (AMENDED 2026-12-13, BSA.D403).
 24. **An island that does not reach down to plate n cuts nothing.** An overhang above a gap is the floor cap's.
 25. **The stranded check.** After the union, each connected piece of storey n's roof parts minus the parts of the
     storeys above is examined. A piece that touches none of storey n's plate is named in `ShellReport.stranded` as a

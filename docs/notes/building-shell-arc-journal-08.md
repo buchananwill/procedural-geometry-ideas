@@ -412,6 +412,42 @@ session 3's own.
     Opus audit.
   - It does not cover merging into `main` or pushing, which stay the user's (`arc-lead`: the merge needs the full suite
     green and the user's agreement).
+- **402. The Cell removal spec's open questions are ruled by the lead under BSA.D401, before its review.**
+  - **Its decision 12 stands:** striking `ApexEdge5`'s and `OverhangApexOnEave5`'s NetEdge lines, which only the deleted
+    NetEdge check produced, neither re-pins nor adds to a defect pin; the Unclassified Edge line they keep is the legacy
+    pin, untouched. Red-and-noted would drop that residue golden's pin for no gain.
+  - **Its decision 33 stands:** `G5.86h250` builds clean without Cells, so it joins the golden set clean, and
+    `low-pitch pocket` leaves the golden set. Its 16 `u` members are tests of the correct result, red under their new
+    issue note (its decision 11).
+  - **Its decision 18 is amended: a click selects the face's source under the cursor (`sourceAt` at the hit point), and
+    `sources[0]` only where the hit reads none.** The spec's own `sourceAt` makes this one call, so the viewer loses no
+    behaviour.
+  - **Its questions for MCF (vertex face order, `golden@2`, whether MCF reads `sources` or either dropped convention) go
+    into the MCF message of its decision 45,** sent before the code lands. A "yes, MCF reads it" returns the spec to
+    `iterating`.
+  - The spec's status `proposed` is correct under `_schema.md`, which has no `draft`; BSA.D399's word "draft" meant the
+    same.
+- **403. Revision 3's two mechanisms beyond the spec are accepted and written into it, subject to a review scoped to
+  them before verification.** (`7d9862f`, the reviser's report; targeted runs only.)
+  - **The cut condition reads the cutter's outline as well as the island's** (spec decision 22 amended). Decision 23
+    puts every cut face inside the stack, and the cut faces stand on the cutter's outline, 1 cm in, not on the island's.
+    `Seed11Fuzz10` showed the gap: a 52.5° roof at 599.74 on the outline, under the 600 plate, stands at 601.045 1 cm
+    in, so its rim face showed above the storey over it.
+  - **A gable piece's face on the plane that a cut island's wall stands on, over that wall's span, is tagged Internal;
+    and the re-tag pass gives an Internal output triangle that a real raw face holds the tag of that face** (spec
+    decision 23 amended). This is prediction 54 built: the flush upper wall is the outer surface there, not the gable
+    kept under it (BSA.D375). Re-tagging is this arc's own under BSA.D379, so MCF is not asked. The review checks above
+    all that the second rule cannot hide a truly surviving Internal face, which `survivingInternal` must still count.
+  - **The cutter-rim reds stay red under `ISSUE-building-shell-cutter-rim-features.md`:** `P45.258u` at 250 and 300;
+    `BridgeOverBlock@22.5` and its five `/xr` twins; `G5h250u` to `G5h300u`; and the nine converted pins (`G6.015h250u`,
+    `G6.015h300u`, `G6.57h250u`, `G6.9h250u`, `BridgeOverBlock@44`, `@49`, `@63`, `@64`, nudge `RidgeEdge5`). No inset
+    or start from 0.5 to 4 cm clears all of them. The `G5` and `G6` members throw in Cell laying, so the Cell removal
+    (BSA.D398) re-measures them first; whatever is left is ruled there.
+  - **The 22 removed pins are cures** (13 pitch-end pins and 9 conflict pins, both conflict tables now empty), asserted
+    as correct results under the project rule.
+  - **Recorded as coverage lost, for the Opus audit:** `imprint.test.ts` no longer holds a case that needs the imprint,
+    and three robustness anchors (`Seed12Fuzz17`, `Seed8Fuzz73`, `Seed5Fuzz89`) lost the counter assertions that showed
+    their path exercised. `clean.test.ts` feeds cleaning from uncut builds; the review checks how "uncut" is reached.
 
 ## Findings
 
