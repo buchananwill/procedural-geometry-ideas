@@ -699,6 +699,24 @@ session 3's own.
   - **Accepted as reported:** F11 to F16, F18, F20 and F23. **Unconfirmed, for the fixer to confirm, then fix or
     rebut:** F4, F9, F21 and F22.
   - **The hand-off is corrected in place for every production change** (BSA.D457).
+- **462. The audit's fixes (`a7686ce`, `4f77484`) are accepted with their interpretations, and two follow-ups go back to
+  the fixer.**
+  - **Measured by the fixer, a lead:**
+    - the backstop guard refused no cricket over 1,842 corpus builds;
+    - no golden moved;
+    - crickets-off builds hash identically for all 108 goldens;
+    - the cricket sweep's red set is identical by name to the baseline's (56);
+    - the golden, covered and robustness red sets are unchanged.
+  - **Unconfirmed findings confirmed and fixed:** F4, unequal face tops behind one trough; F9, two face-loop readers,
+    merged into one; F21, the end clearance; F22, a zero-area sliver read the thin way. None moves a corpus build.
+  - **`BridgeOverBlock@45`, the last pin `80d4909` re-pinned, is converted:** `BridgeOverBlockAt45` becomes a fourth
+    refused golden in BSA.D450's form, under class 10.
+  - **The `SplitCourt8` twins' two cricket-sweep reds join the cricket-residuals note's table** under the baseline tuck
+    class (BSA.F139).
+  - **F14 is accepted as partial:** cases 2d, 4j and 8a are held to decision 76, the upright reading and runB outside
+    their crickets. `cricketEnds`' other readings need a `ShellBuild`, which a Ring-less case cannot give.
+  - **Next:** a review scoped to the fixes, `2931849..` the follow-ups, with the shape and safety reviewers; then full
+    verification, which the merge cites with this audit.
 
 ## Findings
 
