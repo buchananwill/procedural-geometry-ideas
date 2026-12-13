@@ -23,7 +23,8 @@ This spec replaces the premise with rules the user ruled on 2026-12-12, in one d
 - a wedge starts only on an exposed wall top, and ends where it is first buried;
 - an upper storey cuts the roofs below it;
 - a plate nothing exposes builds no roof;
-- crickets keep every roof-to-wall junction draining.
+- crickets keep every roof-to-wall junction draining (AMENDED 2026-12-13, BSA.D424: every level trough where two
+  falling surfaces meet, a roof against a roof included).
 
 It fixes declarations (§1, in code blocks) and behaviour (§2, numbered requirements), and carries no function bodies.
 
@@ -73,34 +74,71 @@ import type {StoreyPlan} from './storey.ts';
 export function buryDepth(plan: StoreyPlan, piece: Piece, above: readonly StoreyPlan[]): number | undefined;
 ```
 
-**`apps/building-shell/src/cricket.ts`** (new): crickets.
+**`apps/building-shell/src/trough.ts`** (new, AMENDED 2026-12-13, BSA.D424): the inverse ridges of a built shell, the one
+definition the junctions (decision 26) and the standard invariant (decision 76) read. Its code is in
+`Saved/u3/respec-measure.md`, measured as a test-side check.
+
+```ts
+import type {BuildingShell} from './shell.ts';
+import type {ShellKind, Vec3} from './tags.ts';
+
+export const LEVEL_TOL_CM: number;  // an edge is level where its ends' heights differ by no more: SHELL_TOLERANCE_CM
+export const FALL_TOL: number;      // a face falls toward an edge where it rises more than this per cm into the face: 1e-6
+
+/** One face of an inverse ridge: its id in the shell, its kind and storey. */
+export interface TroughSide { face: number; kind: ShellKind; storey: number }
+
+/** A maximal straight level run of ShellEdges, each with both its faces falling toward it, from `a` to `b`. */
+export interface InverseRidge { a: Vec3; b: Vec3; length: number; edges: number[]; sides: TroughSide[] }
+
+/** A cricket's stub: the level stretch it leaves at one tip, from the tip along its junction for sink / tan(pitch) (BSA.D425). */
+export interface Stub { a: Vec3; b: Vec3 }
+
+/** Every inverse ridge of `shell` that lies within none of `stubs`.  was: longer than `minLength` (CRICKET_STUB_CM) */
+export function inverseRidges(shell: Pick<BuildingShell, 'faces' | 'edges'>, stubs: readonly Stub[]): InverseRidge[];
+```
+
+**`apps/building-shell/src/cricket.ts`** (new; AMENDED 2026-12-13, BSA.D424): crickets.
 
 ```ts
 import type {Piece} from './roof/algoB.ts';
+import type {HeightPlane} from './roof/model.ts';
 import type {LineId} from './ring-forms.ts';
-import type {ShellFixture} from './fixture.ts';
+import type {BuildingShell} from './shell.ts';
 import type {StoreyPlan} from './storey.ts';
+import type {Stub} from './trough.ts';
 
-/** A straight stretch where a storey's roof meets a wall standing out of it and falls toward that wall. */
+/** A junction's back side: a roof falling toward the trough, or a vertical face standing over it, its top along the line the lowest of `top`. */
+export type JunctionBack = {kind: 'roof'} | {kind: 'face'; top: HeightPlane[]};  // a Wall's top: one level plane; a Gable's: its two rakes
+
+/** An inverse ridge of the cricket-free shell, read onto the plan of its owner storey (decisions 26 and 33). */
 export interface Junction {
-  line: LineId;              // the protected wall's line, facing out of the wall into the roof
-  lo: number; hi: number;    // the anchors, along the line
-  loZ: number; hiZ: number;  // the roof's height above the plate at each anchor
-  wallTop: number;           // the protected wall's lowest top over [lo, hi], above the plate
+  line: LineId;            // the trough's line, facing from its back side into its front side, which is a roof
+  lo: number; hi: number;  // the tips, along the line                     was: the anchors
+  z: number;               // the trough's height above the owner's plate   was: loZ, hiZ
+  back: JunctionBack;      //                                               was: wallTop, the protected wall's lowest top
 }
 
-/** One upper bound on a cricket's pitch, in degrees; undefined where it does not bind. */
-export type CricketBound = (plan: StoreyPlan, j: Junction) => number | undefined;
-export const CRICKET_BOUND_NAMES = ['wallTop', 'sinkPitch', 'sinkRidge'] as const;
+/** One upper bound on a cricket's pitch, in degrees; 90 where it does not apply. */
+export type CricketBound = (plan: StoreyPlan, j: Junction, above: readonly StoreyPlan[]) => number;  // was: (plan, j) => number | undefined
+export const CRICKET_BOUND_NAMES = ['wallTop', 'sinkPitch', 'buried', 'noInverseRidge'] as const;     // was: [..., 'sinkRidge']
 export type CricketBoundName = typeof CRICKET_BOUND_NAMES[number];
 export const CRICKET_BOUNDS: Readonly<Record<CricketBoundName, CricketBound>>;
 
-export const CRICKET_TOP_MARGIN_CM: number;  // the ridge's clearance below the wall top; measured
-export const CRICKET_EMBED_CM: number;       // the back face's depth inside the protected wall
+export const CRICKET_TOP_MARGIN_CM: number;  // the ridge's clearance under a face's top, and the burial bound's raise: 0.1
+export const CRICKET_EMBED_CM: number;       // the back face's depth inside a face it stands against: 0.5
+export const CRICKET_SINK_CM: number;        // how far under a tip the rakes start: 1
+// CRICKET_STUB_CM is struck (BSA.D425): the exempt length is each cricket's own stub, `cricketStubs`
 
-export interface CricketPiece { junction: Junction; deg: number; bound: CricketBoundName; piece: Piece }
-export function storeyJunctions(f: ShellFixture, plan: StoreyPlan): Junction[];
-export function cricketPieces(f: ShellFixture, plan: StoreyPlan, above: readonly StoreyPlan[]): CricketPiece[];
+/** Both stubs of every cricket of `plans` (BSA.D425): what `inverseRidges` exempts on a built shell. */
+export function cricketStubs(plans: readonly StoreyPlan[]): Stub[];
+
+export interface CricketPiece { junction: Junction; deg: number; bound: CricketBoundName; piece: Piece }  // bound: no longer optional
+
+/** The junctions storey `n` owns (decision 33): the inverse ridges of the cricket-free shell, read onto `plans`, every storey's as cut and ended. */
+export function storeyJunctions(shell: Pick<BuildingShell, 'faces' | 'edges'>, plans: readonly StoreyPlan[], n: number): Junction[];
+/** One cricket per junction, ended at its `buryDepth`; `above` is the storeys over `plan`, lowest first, each as cut and ended. */
+export function cricketPieces(plan: StoreyPlan, junctions: readonly Junction[], above: readonly StoreyPlan[]): CricketPiece[];
 ```
 
 **`apps/building-shell/src/storey.ts`** (changed).
@@ -136,6 +174,12 @@ export interface ShellReport {
   // ...every existing field...
   swallowed: PlateIslandRef[];      // new: warning, plate islands under a lower storey's roof
   stranded: {storey: number}[];     // new: warning, roof pieces cut off above an upper storey
+  pointSinks: Vec3[];               // new (BSA.D425): warning, points of the roof nothing drains from, snapped, x then y then z
+}
+export interface ShellBuild {
+  // ...every existing field...
+  /** Decision 36: the first union's shell, every cricket left out; `shell` itself where the build has no junction. */
+  cricketFree: BuildingShell;       // new (AMENDED 2026-12-13, BSA.D424)
 }
 ```
 
@@ -165,7 +209,10 @@ export interface ShellReport {
     `[0,0,500,400]`, all walls at 45°, against the same plan drawn as R1 `[0,0,500,400]` and R2 `[500,0,1000,400]`
     under C, and as a two-storey X `[0,0,500,400]` beside R2. Once crickets are built, all three top surfaces agree to
     0.1 cm, because the cricket on R2's wall against the column is the gable the slab's continuing ridge makes (added
-    2026-12-12, BSA.D377).
+    2026-12-12, BSA.D377). AMENDED 2026-12-13 (BSA.D424): they agree to 0.1 cm outside that cricket's plan rectangle,
+    and within it the cricket's rakes stand `CRICKET_SINK_CM` under the slab's slopes. The cricket is on the junction
+    x = 500, y 0 to 400, at R2's plate, at 45° (`sinkPitch`), so its rakes are the slab's S and N slopes lowered by the
+    1 cm sink BSA.D420 adopted.
 
 **Plate islands that build no roof**
 
@@ -211,7 +258,8 @@ export interface ShellReport {
 18. **A wedge's host** is its storey's own hip roof and every part of every storey above, as finally built. A wedge
     is never buried in another wedge of its own storey. AMENDED 2026-12-13 (BSA.D420): a cricket's host is its
     storey's roof as cut, with its wedges ended, plus every part of every storey above; the rule above holds for gable
-    pieces and rises.
+    pieces and rises. AMENDED 2026-12-13 (BSA.D424): a cricket's storey is its owner (decision 33), and no host, a
+    wedge's or a cricket's, holds a cricket (decision 73).
 19. **A section is inside the host where every point lies at least `SHELL_TOLERANCE_CM` inside it** (AMENDED
     2026-12-13, BSA.D396; it read "inside it or within `SHELL_TOLERANCE_CM` of its surface", which BSA.F132 measured
     ending almost every wedge a hair short of a coplanar run). A grazing or coplanar run is no burial, so such a wedge
@@ -243,50 +291,118 @@ export interface ShellReport {
 
 **Crickets**
 
-26. **A junction** (`storeyJunctions`) is a maximal straight stretch of an outline wall of an island of storey
-    n + 1's plan, facing out of the island. Along it, storey n's roof as cut meets the wall below `stackTopAt`, and a
-    roof face falls toward the wall: its downhill direction points into the wall.
-27. **One cricket stands on each junction**, wherever the junction lies: inside storey n's roof or along an abutment
-    at its plate.
-28. **A cricket's anchors are the junction's ends**, at the roof's height there. That is the wall's vertical edge,
-    the end of the roof surface, or where the roof stops falling toward the wall, whichever comes first. So no
-    horizontal stretch of junction is left outside the cricket. AMENDED 2026-12-13 (BSA.D420): the rakes start
-    `CRICKET_SINK_CM` (1 cm) under each anchor, since exact anchors graze the face beside them at every depth
-    (BSA.F141); a horizontal stub of `CRICKET_SINK_CM` / tan(pitch) stays at each anchor.
-29. **A cricket's two rakes take one pitch.** Its ridge stands where they meet, off-centre when the anchors' heights
-    differ.
+AMENDED 2026-12-13 (BSA.D424): the crickets are re-specified around the user's drainage principle (BSA.D422,
+BSA.D423): **no horizontal edge may sit at the minimum meeting of two falling surfaces.** A ridge is level and drains;
+an inverse ridge pools water, and a cricket is wrong if it leaves or creates one. The pitch rules serve that principle
+and yield to it. The measurement behind this amendment is `Saved/u3/respec-measure.md`.
+
+26. **A junction is an inverse ridge of the cricket-free shell** (`storeyJunctions`, reading `trough.ts`'s
+    `inverseRidges`). An inverse ridge is a maximal straight run of output ShellEdges, each level to `LEVEL_TOL_CM`,
+    whose two faces both fall toward it, and which lies within no cricket's stub (decision 28). The cricket-free shell
+    is the build's shell with every cricket left out (decision 36), so it has no stub, and every such run on it is a
+    junction, however short. AMENDED 2026-12-13 (BSA.D425): it read "longer than `CRICKET_STUB_CM`", a corpus-wide
+    11.44 cm.
+    - A face falls toward a level edge where it rises, moving from the edge into the face square to it, by more than
+      `FALL_TOL` per cm. A vertical face standing above the edge rises; a face that faces down falls toward nothing.
+    - So a junction is a roof against a Wall, Gable or Cheek face standing above it, a roof against a roof of a storey
+      above, or a roof against a roof of its own storey (two islands' eaves, or a gable piece or rise against the hip
+      roof or another wedge).
+    - A trough that drains off one end is a junction: it is the hazard crickets eliminate (BSA.D423).
+    - REPLACED 2026-12-13 (BSA.D424): it read "a maximal straight stretch of an outline wall of an island of storey
+      n + 1's plan, facing out of the island, along which storey n's roof as cut meets the wall below `stackTopAt` and
+      a roof face falls toward the wall". That plan stretch finds no trough of a roof against a roof (BSA.D422).
+27. **One cricket stands on each junction**, wherever it lies, and every cricket is built, to stress-test the
+    algorithm (BSA.D423). AMENDED 2026-12-13 (BSA.D424): it read "inside storey n's roof or along an abutment at its
+    plate"; a junction now lies wherever the shell has a trough.
+28. **A cricket's tips are its junction's ends, at the trough's height.** Its rakes start `CRICKET_SINK_CM` (1 cm)
+    under each tip (BSA.D420), so the band ends lie under the faces beside the tips (BSA.F141), and a level stub of
+    `CRICKET_SINK_CM` / tan(pitch) stays at each tip.
+    - **The exempt length is each cricket's own stub** (BSA.D423, BSA.D425): about 1.7 cm at 30°. A level run on the
+      built shell is no trough only where it lies within the stubs of the cricket on its junction (`cricketStubs`): it
+      is no longer than that cricket's stub, or is that stub. Every longer level run is a trough.
+    - A junction no longer than twice its cricket's stub leaves the cricket wholly under the roof, since its ridge
+      stands no higher than the trough. That cricket builds no part, as a wedge ended at depth 0 builds none, but its
+      stubs are recorded, so its run is exempt as its two stubs.
+    - So the short troughs of the corpus take crickets too, to stress-test the algorithm on them: at `58e4125` there
+      are 62 level troughs of 11.44 cm or less, 37 of them the random Rings' 10 cm junctions.
+    - AMENDED 2026-12-13 (BSA.D424): it named the anchors at the roof's height where the roof meets the wall; a
+      junction is now level, so both tips stand at one height.
+    - AMENDED 2026-12-13 (BSA.D425): it exempted a corpus-wide `CRICKET_STUB_CM`, the 1 cm sink's stub at 5° (11.44
+      cm), and shrank the sink under 5° to keep every stub within it. Both are struck: the sink is 1 cm at every
+      pitch.
+29. **A cricket is a horizontal ridgeline pulled up from the centre of its trough, square to it, its two rakes falling
+    at one pitch to the trough's two tips** (BSA.D423).
+    - Each rake is the plane z = trough height − `CRICKET_SINK_CM` + tan(pitch) × distance along the line from its
+      tip. A trough is level, so the ridge stands over its centre. AMENDED 2026-12-13 (BSA.D425): the sink is 1 cm at
+      every pitch.
+    - Square to the trough, the cricket reaches into both its sides: `CRICKET_EMBED_CM` into a face, and to its burial
+      in a roof.
+    - So against a Wall, Gable or Cheek face the cricket stands on the roof side alone, and between two roofs it
+      stands on both, buried in each.
+    - REPLACED 2026-12-13 (BSA.D424): it read "two rakes take one pitch; the ridge stands where they meet,
+      off-centre when the anchors' heights differ"; a level junction's anchors never differ.
 30. **A cricket's pitch is the least of its `CRICKET_BOUNDS`:**
-    - `wallTop`: the whole back face, ridge included, stays `CRICKET_TOP_MARGIN_CM` below `stackTopAt`;
-    - `sinkPitch`: no steeper than the lowest pitch among the roof faces it sinks into (AMENDED 2026-12-13, BSA.D420:
-      the faces along the junction and the face beside each anchor);
-    - ~~`sinkRidge`: the ridge no higher than the highest point of the roof surface it sinks into.~~ REPLACED
-      2026-12-13 (BSA.D420) by `buried`: the steepest pitch at which `buryDepth` still buries the cricket with its
-      ridge raised `CRICKET_TOP_MARGIN_CM`. `sinkRidge` set the pitch at the burial threshold, the zero-width burial
-      decision 19 refuses (BSA.F141).
+    - `wallTop`: where the back side is a face, no point of the cricket's back face stands higher than that face's
+      top less `CRICKET_TOP_MARGIN_CM`. A Wall's top is the stack's lowest top over the band (`stackTopAt`); a Gable's
+      is its two rakes. It is 90° where the back side is a roof. It keeps the back face inside the face it stands
+      against, so no Cheek shows above it.
+    - `sinkPitch`: no steeper than the shallowest roof face the cricket sinks into: the faces falling toward the trough
+      along it, on each roof side, and the face beside each tip (BSA.D420). A rake no steeper than a face beside its tip
+      that rises into the band stays under it, so the stub is the only level edge the cricket leaves there; a face that
+      falls into the band is `noInverseRidge`'s. Every roof face has a positive pitch, so it never forbids a cricket.
+    - `buried` (BSA.D420): the steepest pitch at which `buryDepth` still buries the cricket, its ridge raised
+      `CRICKET_TOP_MARGIN_CM`, in every roof it stands on: one roof against a face, both against a roof.
+    - `noInverseRidge`: the steepest pitch at which neither rake meets a face of the host in an inverse ridge. A rake
+      falls along the line toward its tip. A host face that falls along the line the other way, toward the cricket's
+      centre, meets the rake in a level valley wherever the rake rises above it. So over the cricket's footprint, as
+      `buried` ends it, each rake stays under every such face. The draft at `80d4909` created this trough 6 times: in
+      `Court31`, `SplitCourt31` and `U31`, where a rake rose over a rise's face, and in `Fuzz117`, over the hip face
+      beside a band end.
+    - AMENDED 2026-12-13 (BSA.D424): `wallTop` is read on any face, a gable's rakes included, and `buried` on both
+      roofs of a roof against a roof. `noInverseRidge` is new, the one bound the principle itself sets. `sinkRidge`
+      stays replaced by `buried` (BSA.D420).
 31. **A cricket's ridge may stand above storey n + 1's plate** where the stack stands higher.
-32. **A junction whose bounds allow no positive pitch builds no cricket.** That roof meets its wall above the wall's
-    top, which the covered-storeys ruling 3 governs. AMENDED 2026-12-13 (BSA.D420): so does a junction where no
-    positive pitch is buried; a bound never reads as absent.
-33. **A cricket is built by `gablePiece` as a `Piece`** on a made wall (`NO_WALL`, as a covered rise's is), on the
-    junction's line moved `CRICKET_EMBED_CM` into the stack. Its rakes are the planes z = anchor height +
-    tan(pitch) × distance along the line from that anchor, keyed into the storey's Building as gable rise decision 9
-    keys a rise's.
-34. **A cricket's sloped faces are tagged Roof, and its back face and band ends Cheek.** A cricket is not among
-    `storeyPieces`, so it promotes no line and makes no Gable zone.
+32. **A junction whose bounds allow no positive pitch builds no cricket, and keeps its trough.** The standard
+    invariant (decision 76) then names it, and every test whose fixture holds one is red under an issue note.
+    `wallTop` always allows a positive pitch, since the rakes start `CRICKET_SINK_CM` under a face whose top stands at
+    or above the trough. No junction where no positive pitch is buried was found in BSA.F141's set, where every one of
+    1,615 crickets was placed. AMENDED 2026-12-13 (BSA.D424): it exempted such a junction from prediction 57; under the
+    principle no trough is exempt.
+33. **A cricket belongs to the storey of the roof it stands on: against a face, that roof's storey; between two roofs,
+    the lower of their storeys** (its owner). Its host (decision 18) then holds every roof it is buried in, since a
+    host holds the owner's roof and every storey above.
+    - It is built by `gablePiece` as a `Piece` of its owner, on a made wall (`NO_WALL`, as a covered rise's is), its
+      rakes keyed into the owner's Building as gable rise decision 9 keys a rise's.
+    - The junction's line faces away from a back face; between two roofs it faces +x or +y, and the roof behind it is
+      the back side.
+    - The made wall is the junction's line moved into the back side: `CRICKET_EMBED_CM` into a face, or to the depth
+      at which the cricket's section, read from the line into the back roof, is first buried (decision 17).
+    - Its `farDist` is its `buryDepth` from that wall. From a back roof its section starts buried, stands out over the
+      trough and is buried again in the front roof, so that depth is the front end.
+    - It is trimmed, as every wedge is, to the owner's roof island its trough lies on, its embed strip kept whole.
+    - AMENDED 2026-12-13 (BSA.D424): it read "on the junction's line moved `CRICKET_EMBED_CM` into the stack".
+34. **A cricket's sloped faces are tagged Roof of its owner storey, and its back face, end face and band ends Cheek.**
+    A cricket is not among `storeyPieces`, so it promotes no line and makes no Gable zone. AMENDED 2026-12-13
+    (BSA.D424): the end face, and the owner storey.
 35. **Crickets are not editable in this app.** Each bound is a named entry of `CRICKET_BOUNDS`, as the rise limits
-    are of `RISE_LIMIT_POLICIES`, so each maps to one grammar entry in the C++ port.
-71. **A junction is also where a storey's roof meets a lower storey's Gable face standing above it, the roof falling
-    toward the face** (added 2026-12-12, BSA.D380). The cricket that stands there protects a gable, not a wall.
-72. **A cricket against a gable follows that gable.**
-    - Its rakes are the gable's two rake planes.
-    - It has an end plane at the rakes' pitch, the shallower where they differ, rising from the far wall of the roof it
-      stands on (the wall facing back across its band, as `farWall` finds it).
-    - It ends at its `buryDepth`.
-    - `CRICKET_BOUNDS`' `sinkPitch` and `sinkRidge` do not bound it, since its end plane buries it.
-    - The anchors are where the gable face emerges from the roof below it.
-73. **A cricket against a gable reads that gable as claimed, from its storey's plan.** A wedge's host leaves out the
-    crickets that protect it, so neither waits on the other in the build's order.
-74. **A cricket against a wall standing out of a roof keeps the rules of the crickets above unchanged.**
+    are of `RISE_LIMIT_POLICIES`, so each maps to one grammar entry in the C++ port. AMENDED 2026-12-13 (BSA.D424):
+    the names are `wallTop`, `sinkPitch`, `buried` and `noInverseRidge`.
+71. **A roof against a Gable face standing above it is a junction like any other** (decision 26), its back side the
+    Gable face, whichever storey the gable belongs to. REPLACED 2026-12-13 (BSA.D424): it read "a junction is also
+    where a storey's roof meets a lower storey's Gable face standing above it ... the cricket there protects a gable,
+    not a wall" (BSA.D380); decision 26 now finds it with every other trough.
+72. **A cricket against a gable takes every cricket's shape** (decision 29): its own two rakes from the trough's tips
+    to a ridge over its centre, under `wallTop` read on the gable's rakes. REPLACED 2026-12-13 (BSA.D424): it read
+    "a cricket against a gable follows that gable", taking the gable's two rakes and an end plane rising from the far
+    wall, with no `sinkPitch` or `sinkRidge` bound. On case #3 of `ColumnBesideTallGable` that copied case #1's level
+    trough between the column's roof and the cricket (BSA.D422).
+73. **No host holds a cricket.** The host of a wedge and the host of a cricket are both read without any cricket, of
+    any storey, so a cricket never waits on a wedge or on another cricket, and every cricket of a build is made from
+    its plans as cut and ended and its cricket-free shell alone. REPLACED 2026-12-13 (BSA.D424): it read "a cricket
+    against a gable reads that gable as claimed, and a wedge's host leaves out the crickets that protect it".
+74. **Every cricket keeps one set of rules, whatever its trough's two sides:** a roof against a Wall, a Gable, a Cheek
+    or another roof. REPLACED 2026-12-13 (BSA.D424): it read "a cricket against a wall standing out of a roof keeps the
+    rules of the crickets above unchanged".
 75. **Test: `ColumnBesideTallGable`**, adopted from `examples/NarrowUpperStorey-draft.input (11).json`. It holds three
     layouts of one plan at y offsets of 0, 2000 and 4000.
     - **Case #1:** a 45° slab `[0,0,1000,1000]` with a 22.5° box on its left half.
@@ -294,14 +410,51 @@ export interface ShellReport {
     - **Case #3:** the slab split, its covered half stacked with the box into a column, beside a 45° wing gabled
       against it.
 
-    Case #3's top surface, moved by −4000 in y, equals case #1's to 0.1 cm everywhere over `[0,0,1000,1000]`.
+    **No layout holds an inverse ridge.** Its cricket-free shell has two junctions, and each carries one cricket:
+    - Case #1: x = 323.223, y 323.223 to 676.777, z 573.223, where the slab's 45° W face rises through the box's 22.5°
+      E face. A roof against a roof: its owner is storey 0, and it is buried in both faces.
+    - Case #3: x = 500, y 4250 to 4750, z 500, where the column's 22.5° roof falls to its eave against the wing's W
+      Gable face. Against a face: its owner is storey 1, and its back face lies `CRICKET_EMBED_CM` inside the gable.
+    - Case #2 has no junction.
+
+    REPLACED 2026-12-13 (BSA.D424): it read "case #3's top surface, moved by −4000 in y, equals case #1's to 0.1 cm".
+    The user withdrew that objective (BSA.D422): case #1 itself holds a level trough.
+76. **The standard invariants hold no inverse ridge** (added 2026-12-13, BSA.D424). `invariantViolations` reports every
+    `inverseRidges` of a build's shell as one violation line, naming its ends, its length and its faces' kinds and
+    storeys, in every sweep and fixture test. It reads the output faces and edges, so it finds a trough whatever made
+    it: a roof, a wedge or a cricket. It exempts only the build's own crickets' stubs (`cricketStubs` of its plans,
+    decision 28). AMENDED 2026-12-13 (BSA.D425): it exempted every run no longer than `CRICKET_STUB_CM`, 11.44 cm.
+    - Its positive control is the cricket-free shell (`ShellBuild.cricketFree`) of case #1 of `ColumnBesideTallGable`
+      built alone: one inverse ridge at x = 323.223, 353.553 cm long, between Roof of storey 0 and Roof of storey 1.
+    - Its negative control is a hipped box `[0,0,1000,600]` at 30°: its ridge is level, both faces fall away from it,
+      and it has no inverse ridge.
+77. **A point nothing drains from is named in `ShellReport.pointSinks` as a warning, and no geometry changes** (added
+    2026-12-13, BSA.D425). The principle reads edges, so crickets can leave a point where water still collects.
+    - A point sink is a level set of the built shell: one vertex, or a connected run of level edges at one height,
+      a cricket's stubs included. From none of its vertices does any face run downhill: every face at them is a
+      vertical face standing above it, or rises away from it, or runs level along the set. At least one face at it is
+      a Roof.
+    - A face that faces down, a vertical face hanging below the set, or a face falling away from it drains the set,
+      so an eave, a ridge, a trough that drains off one end and a stub at a tip that drains are no point sink.
+    - `pointSinks` lists one point per sink, its least vertex (x, then y, then z), snapped to the 1/1024 cm grid, in
+      that order. It is a warning, as `swallowed` and `stranded` are; no test is red for it.
+    - Its named case is `FrameOnPlate`: once the four troughs round its well take crickets, each corner of the well,
+      where two crickets' stubs meet, is a point sink, so `pointSinks` names four points.
+    - Its cure (a drain or a scupper) is deferred (§3).
 
 **Order**
 
 36. **The order of the build.** Each storey's plan (plate Rings, roof Building, clipped claims, solve) is made on its
-    own. Drops are then decided from the bottom up. Then, from the top storey down, each storey takes its cuts, its
-    wedges' ends and its crickets, so every host and stack a storey reads is final. The parts then go through the one
-    union, and the stranded check runs after it.
+    own. Drops are then decided from the bottom up. Then, from the top storey down, each storey takes its cuts and its
+    wedges' ends, so every host and stack a storey reads is final. The parts then go through the union, which gives
+    the cricket-free shell. Its inverse ridges are the junctions (decision 26); each storey takes the crickets it owns,
+    and every part goes through the union again. The stranded check runs after the last union.
+    - A build whose cricket-free shell has no inverse ridge is that shell, unioned once.
+    - The second union adds the crickets' parts alone: every other part, and every plan, is the first union's.
+    - A throw in the first union is the build's throw.
+    - AMENDED 2026-12-13 (BSA.D424): it read "each storey takes its cuts, its wedges' ends and its crickets ... the
+      parts then go through the one union". A junction is read off a built shell, so the crickets wait on a first
+      union.
 
 **Tests**, each a fixture in `apps/building-shell/src/fixture.ts`:
 
@@ -379,10 +532,12 @@ export interface ShellReport {
 56. ~~**Changed: no horizontal Roof face of storey n stands at storey n + 1's plate.** That flat top was the wall-top
     cap's signature; each rise it capped now sinks into storey n + 1 or rides over its roof.~~ STRUCK 2026-12-13
     (BSA.D400), with decision 20: the cap stays, so its flat top may stand where it binds.
-57. **Changed: no horizontal output edge joins a Roof face of storey n, falling toward the wall, to a Wall face of a
-    storey above n.** The exception is a junction whose bounds allow no positive cricket pitch, each named per
-    fixture. AMENDED 2026-12-13 (BSA.D420): also a junction where no positive pitch is buried, and the stub of
-    decision 28 at each anchor.
+57. **Changed: no fixture's shell holds an inverse ridge** (decision 76): no level output edge has both its faces
+    falling toward it, whatever its faces' kinds and storeys, but within a cricket's own stub. REPLACED 2026-12-13
+    (BSA.D424): it read "no horizontal output edge joins a Roof face of storey n, falling toward the wall, to a Wall
+    face of a storey above n", with junctions whose bounds allowed no positive pitch, and the stub at each anchor, as
+    exceptions (BSA.D420). It missed every trough of a roof against a roof, and under the principle no trough is
+    exempt. AMENDED 2026-12-13 (BSA.D425): the stub is each cricket's own, not `CRICKET_STUB_CM`.
 58. **`ShellReport.swallowed` names an upper storey only where its plate lies wholly under a lower roof that builds no
     gable on a wall top the upper storey covers** (AMENDED 2026-12-12, BSA.D372).
     - The `NarrowUpperStorey` family at 60° (`NarrowUpperStorey`, `NarrowUpperStoreyGabled` and the four `Port`
@@ -404,7 +559,8 @@ export interface ShellReport {
     that appears discontiguous with the Ring that causes it.
 61. **A feature's cause** is:
     - for a face, the Ring whose side generates the face's plane;
-    - for a cricket, the Ring whose wall it protects;
+    - for a cricket, the Ring whose wall it protects (AMENDED 2026-12-13, BSA.D424: the Rings whose sides generate
+      its trough's two faces, since a cricket between two roofs protects no wall);
     - for a covered rise, the Ring whose side claims its band.
 62. **A feature is local when it stands over the plate island of its cause, or touches its cause's wall in plan.**
     Contiguity alone does not decide it: a face from one Ring's wall can stand over another Ring's plate and touch its
@@ -434,6 +590,10 @@ export interface ShellReport {
 - **A cut for an island its roof meets partly above and partly below the stack's top.** The connectivity rule is
   exact there. The stranded warning reports what all-or-nothing misses.
 - **Unequal cricket pitches.** The piece machinery already builds unequal rakes; the input carries one pitch.
+- **Curing a point sink** (added 2026-12-13, BSA.D424; AMENDED 2026-12-13, BSA.D425). Where a roof's troughs close on
+  themselves, as round `FrameOnPlate`'s well, each side takes a cricket, so no level edge is left, but each corner
+  where two crickets' tips meet is a point no surface drains from. Decision 77 names each in `ShellReport.pointSinks`;
+  a drain or scupper that cures one is deferred out of this arc (BSA.D425).
 - **In the C++ port:**
   - every rule of this spec is grammar data;
   - a cricket is mandatory, placed after the roof solve, and its pitch is editable through a UI affordance;

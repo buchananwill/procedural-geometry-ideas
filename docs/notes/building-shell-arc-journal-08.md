@@ -726,6 +726,31 @@ session 3's own.
   - It keeps what U2 and U3's diagnosis settled where they still serve: the ends, the clearance rule, the cut, the 1 cm
     sink (BSA.D420), the burial bound, and the drainage-free cases.
   - The lead approves the amendment under BSA.D401; the U3 revision builds it.
+- **425. The user, 2026-12-13: The crickets amendment's three open questions are ruled by the user as the lead
+  recommended (2026-12-13).**
+  - **Point minima:** a point that nothing drains from, such as a corner of `FrameOnPlate`'s closed well once its edges
+    are cricketed, is detected and named in the shell report as a warning of its own. Curing it (a drain or scupper) is
+    deferred out of this arc.
+  - **The exempt length is each cricket's own stub:** `CRICKET_SINK_CM` / tan(pitch), about 1.7 cm at 30°, not a
+    corpus-wide 11.44 cm. Every longer level trough, the 10 cm random-Ring ones included, gets a cricket, to stress-test
+    the algorithm on short troughs.
+  - **`sinkPitch` is kept as a secondary rule:** a cricket is no steeper than the roof faces it sinks into, which lets
+    it blend into those slopes.
+  - The point-minimum warning reaches no production C++, which never reads the shell document (BSA.F135), so it needs no
+    MCF message under BSA.D379.
+- **426. The crickets amendment to the covered-storey roofs spec (decisions 18, 26 to 36, 57, 61, 70 to 77 and §1,
+  marked BSA.D424 and BSA.D425) is approved by the lead under BSA.D401, with the user's rulings BSA.D422, BSA.D423 and
+  BSA.D425 folded in.**
+  - **What it is:** one rule for every kind of trough. A junction is any inverse ridge of the shell built without
+    crickets. Each gets a horizontal ridgeline pulled up square from the trough's centre, falling to its ends, under
+    `wallTop`, `sinkPitch`, `buried` and `noInverseRidge`. The build unions twice. "No inverse ridge outside a cricket's
+    own stub" is a standard invariant, and point sinks are a report warning.
+  - **Why approved:** it was measured before it was written. Over 5,375 builds at `58e4125` it found 1,558
+    roof-against-wall, 560 lower-into-upper roof, 42 same-storey roof and 21 gable or Cheek troughs. The draft's
+    crickets cure 1,531, leave 617 and create 8, two of those being the gable-following shape BSA.D380 set and the user
+    withdrew.
+  - **Unmeasured, and the rebuild's to find:** the effect of about 600 new roof-into-roof crickets and the short-trough
+    crickets on the reds, whether `noInverseRidge` binds once `buried` is exact, and the second union's cost.
 
 ## Findings
 
