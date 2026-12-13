@@ -100,27 +100,25 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 **As at 2026-12-13, branch `feature/covered-storey-roofs`, nothing pushed or merged.** The lead has the steer for the
 rest of the arc (BSA.D401); merging into `main` and pushing stay the user's.
 
-**Done this session:** U2 closed at `3a1f058` (BSA.D407): its code verified at `92e7a25` (BSA.F134), with the goldens,
-catalogue table and seed re-exported and attributed (BSA.D406). Expected reds from here: the 23 cutter-rim cases under
-`ISSUE-building-shell-cutter-rim-features.md`, and the 8 baseline reds of BSA.F134.
+**Done this session:** U2 closed at `3a1f058` (BSA.D407). The Cell removal closed at `fde018d` (BSA.D415). The Opus
+audit over `513b6c5..fde018d` (BSA.F138) was fixed, reviewed and verified at `58e4125` (BSA.D416 to BSA.D418, BSA.F139).
+**Suite figure: 9,584 passed of 9,615 at `58e4125`**, the reds being the 23 cutter-rim cases
+(`ISSUE-building-shell-cutter-rim-features.md`) and the 8 baseline reds of BSA.F134.
 
 **The work, in order:**
-1. **The Cell removal (BSA.D398),** its spec `building-shell-cell-removal-decisions.md` approved by the lead under the
-   user's delegation (BSA.D410). It is with a Sonnet implementer under `Saved/cell-removal/brief-implementer.md`
-   (BSA.D411). Then: review (the TypeScript shape and safety reviewers), revision, verification after warning MCF, and
-   the golden re-export and catalogue table in their own commit. MCF was consulted (BSA.F135, BSA.D409): no message is
-   owed before landing, and goldens are never vendored into the C++ repo before MCF's U4.
-2. **The Opus audit** over `513b6c5..` when the Cell removal closes: it is the third unit since the last audit
-   (BSA.D407). It also accounts for BSA.F130's 74-test drop and BSA.F134's 834, and rules on the open imprint coverage
-   item.
-3. **U3, crickets.** Covered-storey spec decisions 26 to 35 and 71 to 75, tests 40, 41 and 75, and the cricket clauses
-   of 39 and 42; it measures `CRICKET_TOP_MARGIN_CM`. Decision 19's tolerance is already fixed (BSA.D396). U3 builds no
-   Cells.
-4. **U4, the predictions and locality.** It may re-open BSA.D400 (the wall-top cap) on its stated conditions.
-5. **The merge**, the user's, after the full suite and an audit covering the head.
+1. **U3, crickets,** with a Sonnet implementer under `Saved/u3/brief-implementer.md` (BSA.D418). Then: review (shape and
+   safety reviewers), revision, verification after warning MCF, and the golden re-export and catalogue table in their
+   own commit, every golden change attributed. Rule `CRICKET_TOP_MARGIN_CM` from the implementer's measured proposal.
+2. **U4, the predictions and locality:** covered-storey spec predictions 48 to 59, 67 and 68 over the goldens and
+   roster; locality decisions 60 to 66 with the perturbation test; and the spec's §4 amendments. It also re-instates the
+   six deleted `NarrowUpperStorey` and `Port` replay inputs, or rules them gone (BSA.D416), and may re-open BSA.D400
+   (the wall-top cap) on its stated conditions.
+3. **The Opus audit over `fde018d..`** the head to be merged (BSA.D418).
+4. **The merge**, the user's: full suite, the audit cited, and both specs set `completed` with `verified_by` in the
+   merge commit (notes protocol).
 
-**Briefs, working notes, reviews and diagnoses** live untracked in `Saved/u2/`, `Saved/cell-removal/` and
-`Saved/Reviews/feature-covered-storey-roofs/`.
+**Briefs, working notes, reviews and diagnoses** live untracked in `Saved/u2/`, `Saved/u3/`, `Saved/cell-removal/`,
+`Saved/audit-1/` and `Saved/Reviews/feature-covered-storey-roofs/`.
 
 ## 5. Open items
 
@@ -638,6 +636,13 @@ session 3's own.
     byte at `imprint.test.ts:118` is removed.
   - The review confirms that the gable clip bounds a kept gable to the flush upper wall's top within tolerance, so
     BSA.D416's height-unlimited covered zones hide no visible Gable face.
+- **418. The Opus audit over `513b6c5..fde018d` is closed: its 9 findings fixed in `f797bd0` and `58e4125`, the fixes
+  reviewed (BSA.D417) and verified (BSA.F139).** The audit the merge gate cites must cover the merged head, so the next
+  Opus audit runs over `fde018d..` the head to be merged, at the merge or after three more units (U3, U4), whichever
+  comes first.
+  - **U3, crickets, is dispatched now** to a Sonnet implementer from `58e4125` or later, under
+    `Saved/u3/brief-implementer.md`. It measures `CRICKET_TOP_MARGIN_CM` and proposes a value for the lead to rule;
+    decision 19's tolerance is already fixed (BSA.D396).
 
 ## Findings
 
@@ -775,3 +780,9 @@ session 3's own.
     tests only.
   - **On the open items:** the imprint's region cut is not dead, since towers that cut nothing still make 4 or 5 winner
     boundaries each, but nothing anchors it. The lost robustness counters need no restoring.
+- **F139. The audit's fixes are verified at `58e4125`: building-shell 9,584 passed and 31 failed of 9,615, every file
+  collecting (`golden.test.ts` included), no test at 5 s or more, a clean typecheck.** (the Haiku verifier's record at
+  58e4125, 2026-12-13, Saved/audit-1/verify/; totals checked by the lead in its test.log) The 31 are the expected 23
+  cutter-rim cases and 8 baseline reds; no golden changed.
+  - This is the arc's suite figure from here: 9,584 passed, plus the named reds of the cutter-rim note and BSA.F134's
+    baseline.
