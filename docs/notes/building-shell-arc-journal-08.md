@@ -670,3 +670,12 @@ session 3's own.
   `invariantViolations` as written, it would turn the clean `BridgeOverBlock` golden red. `invariantViolations(b, want)`
   carries no fixture or rects, though `b.union.plans` holds each storey's roof Building. Its cost over the robustness
   sweeps is unmeasured.
+- **F137. The Cell removal's code is verified at `e54aa87`: building-shell 8,749 passed and 36 failed of 8,785, with
+  `golden.test.ts` failing to collect, no timeout and a clean typecheck; every failure is in an expected class.** (the
+  Haiku verifier's record at e54aa87, 2026-12-13, Saved/cell-removal/verify-r1/; totals and FAIL count checked by the
+  lead in its test.log)
+  - **Waiting on the re-export: 5 tests and 1 file.** `golden.test.ts` (the goldens are `golden@1` and carry
+    `partialCells`), `viewer-catalogue`'s count, `viewer-defects`' no-throwing-case test, and 3 `viewer-facts` tests.
+  - **The cutter-rim note, 23,** and **the baseline of BSA.F134, 8,** exactly as at U2's close. The ten `G5` and `G6`
+    `u` members now read one Unclassified Edge, as the spec's decision 17 says.
+  - The per-storey fold check (BSA.D412) adds no red over the full suite.
