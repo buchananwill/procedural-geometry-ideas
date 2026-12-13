@@ -33,7 +33,7 @@ import {
 import {rosterGenus} from './roster-genus.ts';
 import {PinOutcome, PinRecord, ResiduePin, pinClass, throwsOutcome} from './pin-table.ts';
 import {
-  GAP_DEFECTS, NUDGE_DEFECTS, ROSTER_PITCH_DEFECTS, SPLIT_COURTYARD_DEFECTS, SeededKey,
+  GAP_DEFECTS, NUDGE_DEFECTS, SPLIT_COURTYARD_DEFECTS, SeededKey,
   seededKey,
 } from './residue-pins.ts';
 import {componentGenera, invariantViolations, roofUndersideLines} from './shell-invariants.ts';
@@ -109,16 +109,12 @@ function seededResidue<N extends string>(gen: SeededGenerator<N>, table: PinReco
   return residueGolden(named(f, seededName(name, seed, h)), expectedGenus, table, key);
 }
 
-/**
- * One case of the widened pitch sweep (`rosterPitchCases`), stated once (journal decision 160, N1): its roster fixture
- * and genus read from its name, renamed `as` without its `@` and `/` for a file name, and its pin, located, as the sweep
- * measures it.
- */
-function rosterPitchResidue(name: RosterPitchName, as: string): ResidueGolden {
+/** One case of the widened pitch sweep as a clean golden, which asserts the correct result with no pin: it is refused while it measures a defect (BSA.D462). */
+function rosterPitchClean(name: RosterPitchName, as: string): CleanGolden {
   const roster = name.slice(0, name.indexOf('@'));
   const c = rosterPitchCases([fixtureByName(roster)]).find(x => x.name === name);
   if (!c) throw new Error(`no roster pitch case ${name}`);
-  return residueGolden(named(c.fixture, as), rosterGenus(roster), ROSTER_PITCH_DEFECTS, name, true);
+  return cleanGolden(named(c.fixture, as), rosterGenus(roster));
 }
 
 /** One case of a named generator by its name. */
@@ -269,7 +265,6 @@ export const RING_DROP_ORACLES: readonly CleanGolden[] = [cleanGolden(namedCase(
 export const RESIDUE_CLASSES: readonly ResidueGolden[] = [
   seededResidue(randomSplitCourtyardFixtures, SPLIT_COURTYARD_DEFECTS, 1, 'SplitCourt1', 250, [1]),
   residueGolden(namedCase(nudgeFixtures(), 'ApexEdge5'), [0], NUDGE_DEFECTS, 'ApexEdge5'),
-  rosterPitchResidue('BridgeOverBlock@45', 'BridgeOverBlockAt45'),
 ];
 
 /**
@@ -352,6 +347,8 @@ export const GOLDEN_FIXTURES: readonly GoldenFixture[] = [
   ...HOLED_ROOF_PROMOTIONS,
   ...CELL_REMOVAL_PROMOTIONS,
   ...RESIDUE_CLASSES,
+  // BridgeOverBlockAt45 asserts the correct result with no pin (BSA.D266, BSA.D462): it is red while its roof meets the floor above (`ISSUE-building-shell-cricket-residuals.md`, class 10).
+  rosterPitchClean('BridgeOverBlock@45', 'BridgeOverBlockAt45'),
   ...RING_DROP_ORACLES,
   ...TUCK_ORACLES,
   ...RISE_GOLDENS,
@@ -439,6 +436,7 @@ export const REFUSED_GOLDEN_CLASSES: Readonly<Record<string, string>> = {
   GapAligned1: 'class 3, a cricket across two islands',
   Seed4Fuzz134h250: "class 4, decision 33's end check at the front end",
   Seed4Fuzz134h300: "class 4, decision 33's end check at the front end",
+  BridgeOverBlockAt45: 'class 10, a pre-cricket defect, a roof meeting the floor above',
 };
 
 /** The files a fixture writes, by name: its shell, its union stages and its input. */

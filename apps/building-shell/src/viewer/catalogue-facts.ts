@@ -175,7 +175,6 @@ export const CATALOGUE_VALUES = [
   "pinned/OverhangApexOnEave12",
   "pinned/RidgeEdge8",
   "pinned/RidgeEdge12",
-  "pinned/BridgeOverBlock@45",
   "pinned/BridgeOverBlock@45/30s",
   "pinned/BridgeOverBlock@45/60s",
   "pinned/BridgeOverBlock@45/75s",

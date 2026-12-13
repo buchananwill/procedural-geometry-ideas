@@ -696,12 +696,18 @@ Each unit re-exported the golden set in its own commit and attributed every chan
 (`apps/building-shell/scripts/export-golden.ts` at `89d6ead`; `REFUSED_GOLDEN_CLASSES` in
 [golden-fixtures.ts](../../apps/building-shell/tests/golden-fixtures.ts)) **writes every other golden, leaves each refused
 fixture's committed files and manifest entry as they stand, and exits non-zero naming each**. Nothing is pinned or dropped.
-Consequence for you: those three fixtures' committed files are **`fde018d`'s bytes, built before crickets**, and their shell
+Consequence for you: those three fixtures' (and `BridgeOverBlockAt45`'s) committed files are **`fde018d`'s bytes, built before crickets**, and their shell
 files carry no `report.pointSinks` (their manifest entries gained `"pointSinks": []`). A port that builds crickets will
 not match them; hold them by name until their troughs are cured. Each stays one red test of `golden.test.ts` under the
 cricket-residuals note, and **their files are held to no byte-identity test** (BSA.D461, F7 and F17): a refused golden keeps
 its committed files, so a fresh export of them is the committed bytes whatever the code does. A committed manifest that is no
 JSON no longer takes the refusals with it: each is reported, with the manifest's named error beside its own (F24).
+
+**`BridgeOverBlockAt45` is a fourth refused golden** (BSA.D462, class 10). It was a residue golden enrolled by a robustness pin
+that `80d4909` had re-pinned to crickets-on values; the pin is removed, so it is a clean golden whose build measures a
+pre-cricket defect (the block's roof meets the bridge's floor: genus 2 against 1, four Roof-Underside Edges), and the writer
+refuses it as it refuses the three above. Its committed files and manifest entry stand as committed, and it turns green when the
+roof no longer meets the floor above.
 
 ### 5.5 This arc does not vendor goldens (BSA.D409)
 
@@ -731,7 +737,7 @@ reader (`BuildingShellManifestEntry.h`) reads `report.cheeks`, `unclassifiedEdge
    (part, kind, storey, wall, plane, oriented plane) against the goldens. A golden that encodes the clip, the ends, the cut
    or crickets fails a port that lacks them. Vendor in step with the port: the coplanar fix's oracle is `0206358`'s set
    (§2.7), but it too is `input@1`, so it needs the same wire fix before you can replay it.
-4. **Three goldens are stale** (§5.4): hold `GapAligned1`, `Seed4Fuzz134h250` and `Seed4Fuzz134h300` by name.
+4. **Four goldens are stale** (§5.4): hold `GapAligned1`, `Seed4Fuzz134h250`, `Seed4Fuzz134h300` and `BridgeOverBlockAt45` by name.
 5. Your vendored README still describes shells with "NetEdges ... and Cells"; that text is yours to update.
 
 ## 6. The invariant kit
@@ -789,7 +795,7 @@ The suite at U3's close: **11,559 passed and 119 failed of 11,678, every red cla
 asserts the correct result under an open note; none pins its defect. A port that builds these rules will meet them.
 
 **[ISSUE-building-shell-cricket-residuals.md](./ISSUE-building-shell-cricket-residuals.md)** (the cricket sweep's 56 and
-the three refused goldens):
+the four refused goldens):
 
 | Class | Cases | What |
 |---|---|---|
@@ -840,7 +846,7 @@ tests out rather than porting them red, and never inverts one.
 
 Nothing is pushed or merged (session 9's next work). **Send-ready now:** the design and its oracle for §2 (the tree
 `0206358`) and for §3; the crickets' design and code as §4 describes them, with their residual reds. **Waits:** U4, the
-audit, the merge, the three refused goldens' cures, the selective cap (deferred), and the `input@2`/`riseReplayable` merge
+audit, the merge, the four refused goldens' cures, the selective cap (deferred), and the `input@2`/`riseReplayable` merge
 before any re-vendor (§5.6).
 
 ### 8.2 What depends on rises
