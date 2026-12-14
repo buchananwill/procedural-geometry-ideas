@@ -5,10 +5,10 @@
 // mouse-up loses its click: a field commits on its `change`, which a click elsewhere fires on the way in (decision 10).
 // Only the Ring list grows and shrinks, at its tail, so each row's buttons keep their element and their index.
 import {errorMessage} from '../errors.ts';
-import {RING_FORMS, RING_SIDES, RISE_FACINGS} from '../fixture.ts';
+import {RING_FORMS, RING_SIDES, RISE_FACINGS, topStorey} from '../fixture.ts';
 import type {FixtureRing, RingForm, RingSide, RiseFacing} from '../fixture.ts';
 import {DEFAULT_RISE_FACING} from '../ring-forms.ts';
-import {droppedRingsWarning} from '../shell.ts';
+import {ShellReport, byCount, droppedRingsWarning, strandedWarning, swallowedWarning} from '../shell.ts';
 import type {Draft, DraftAction, FieldName, Refusal} from './draft.ts';
 import {canRedo, canUndo, resolveSides} from './draft.ts';
 import {CAP_TOO_LOW_NOTE, PITCH_STEP_DEG, canHalveStretch, canSplitStretch, capTooLowToBuild, sideLengthCm} from './edit.ts';
@@ -27,10 +27,11 @@ export interface PanelView {
   /** Decision 8: the message of a valid draft the pipeline refused. */
   pipelineMessage: string | null;
   /**
-   * Journal decisions 261 and 262: the Rings the draft's own build dropped from the solve as fully internal, by index, as
-   * its report names them; null when the build on show is not the draft's.
+   * The report of the draft's own build, whose warnings are shown: the Rings dropped from the solve as fully internal
+   * (journal decisions 261 and 262), the plate islands swallowed under a lower roof (covered-storey roofs decision 11) and the
+   * pieces of roof stranded above an upper storey (decision 25). Null when the build on show is not the draft's.
    */
-  dropped: readonly number[] | null;
+  report: Pick<ShellReport, 'droppedRings' | 'swallowed' | 'stranded'> | null;
   /** Journal decision 198, M2: why a valid draft is not being built (a build that did not finish, a very tall draft), offered with Build; null when it is. */
   held: string | null;
   notice: Notice | null;
@@ -71,6 +72,19 @@ function button(label: string, title: string, onClick: () => void, id?: string):
   if (id) b.id = id;
   b.addEventListener('click', onClick);
   return b;
+}
+
+/** A line of the build's warnings, under the Ring list, hidden until it has text. */
+function warningNote(id: string): HTMLElement {
+  const note = el('div', undefined, 'refusals warn');
+  note.id = id;
+  return note;
+}
+
+/** Shows `text` in `note`, or hides it where there is none. */
+function showWarning(note: HTMLElement, text: string | null): void {
+  note.textContent = text ?? '';
+  note.hidden = text === null;
 }
 
 /** A number field that commits on `change` only (decision 10). An entry that is not a number is dropped and the field shows the draft's value again. */
@@ -258,15 +272,18 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
   const pipeline = el('div', undefined, 'refusals');
   pipeline.id = 'edit-pipeline';
   // Journal decisions 261 and 262: the build's warning that fully internal Rings were dropped, under the Ring list.
-  const droppedNote = el('div', undefined, 'refusals warn');
-  droppedNote.id = 'edit-dropped';
+  const droppedNote = warningNote('edit-dropped');
+  // Covered-storey roofs decision 11: the build's warning that plate islands were swallowed, beside it.
+  const swallowedNote = warningNote('edit-swallowed');
+  // Covered-storey roofs decision 25: the build's warning that pieces of a roof are stranded, beside it.
+  const strandedNote = warningNote('edit-stranded');
   const notice = el('div', undefined, 'notice');
   notice.id = 'edit-notice';
   const link = el('input', undefined, 'link');
   link.id = 'edit-link-text';
   link.readOnly = true;
   link.addEventListener('focus', () => link.select());
-  body.append(title, list, droppedNote, listActions, fields, actions, held, refusals, pipeline);
+  body.append(title, list, droppedNote, swallowedNote, strandedNote, listActions, fields, actions, held, refusals, pipeline);
 
   for (const input of [loadInput, startLoad]) {
     input.addEventListener('change', async () => {
@@ -325,7 +342,7 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
     }
     rings.forEach((r, i) => {
       const {row, pick, up, down} = ringRows[i];
-      const top = r.baseStorey + r.storeys - 1;
+      const top = topStorey(r);
       pick.textContent = `${i}: [${r.rect.map(num).join(', ')}] storey ${r.baseStorey}${top > r.baseStorey ? `-${top}` : ''}`;
       row.classList.toggle('sel', d.selected === i);
       mark(row, v.refusals.find(x => x.ring === i));
@@ -487,14 +504,15 @@ export function mountEditPanel(host: HTMLElement, handlers: PanelHandlers): Edit
     pipeline.replaceChildren();
     if (v.pipelineMessage !== null) pipeline.append(el('div', `The pipeline refuses this draft; the last good build is shown dimmed: ${v.pipelineMessage}`, 'bad'));
     // Patched on every render, since the build that names the dropped Rings ends after the draft is shown.
-    const dropped = v.draft ? v.dropped ?? [] : [];
+    const dropped = v.report?.droppedRings ?? [];
     ringRows.forEach((rr, i) => {
       rr.flag.hidden = !dropped.includes(i);
       rr.row.classList.toggle('dropped', dropped.includes(i));
     });
     const warning = droppedRingsWarning(dropped);
-    droppedNote.textContent = warning === null ? '' : `${warning}. Move, resize or remove ${dropped.length === 1 ? 'it' : 'them'} to change the building.`;
-    droppedNote.hidden = warning === null;
+    showWarning(droppedNote, warning === null ? null : `${warning}. Move, resize or remove ${byCount(dropped.length, 'it', 'them')} to change the building.`);
+    showWarning(swallowedNote, swallowedWarning(v.report?.swallowed ?? []));
+    showWarning(strandedNote, strandedWarning(v.report?.stranded ?? []));
     notice.textContent = v.notice?.text ?? '';
     notice.className = v.notice?.bad ? 'notice bad' : 'notice';
     link.hidden = v.link === null;

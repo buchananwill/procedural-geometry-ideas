@@ -13,7 +13,7 @@
 // - no `TOptional`, and vectors are explicit `double` fields, never `FVector`.
 //
 // The keys follow the C++ input@1 spec, MB.D507 (decision 139), and input@2 adds a solved run's three gable settings
-// (journal decision 371). The generated module stays authoritative: the port lead reports any difference once it is
+// (journal decision 470). The generated module stays authoritative: the port lead reports any difference once it is
 // built. This file exports schemas only, as the generator does.
 import {z} from 'zod';
 

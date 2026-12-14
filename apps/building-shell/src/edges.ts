@@ -1,7 +1,7 @@
-// Step 4, second part: the shell's Edges read off the manifold's edges (spec decisions 19 to 21), the net's vertex
-// records (journal decision 58) and the NetEdge record (journal decision 59).
+// Step 4, second part: the shell's Edges read off the manifold's edges (spec decisions 19 to 21) and the registry of
+// their endpoints (journal decision 58); and `facesAndEdgesOf`, which runs the first part (the faces) and this one on a union.
 import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {FaceAssembly, FaceSource, destOf, meshPoint, originOf, prevHalf, triOf} from './faces.ts';
+import {FaceAssembly, FaceSource, assembleFaces, destOf, meshPoint, originOf, prevHalf, reduceFaceLoops, triOf} from './faces.ts';
 import {FaceTag, ShellKind, Vec3, samePlane} from './tags.ts';
 import {dist3, dot3, lineDistance, lineParam, sub3} from './vec3.ts';
 import {snapCm} from './weld.ts';
@@ -34,29 +34,8 @@ export interface ShellEdge {
   faces: [number, number];
 }
 
-/** Journal decision 59: the segment between two consecutive vertices along any Cell side. */
-export interface NetEdge {
-  id: number;
-  kind: EdgeKind;
-  v: [number, number];
-  /** The one or two Cells it borders: one where the far face has no Cells. */
-  cells: number[];
-  /** The ShellEdge it lies on, or -1 for an interior lattice side. */
-  shellEdge: number;
-}
-
-/** Journal decisions 58 to 60: every ShellEdge endpoint and every Cell corner, with its incidences in cyclic order. */
-export interface ShellVertex {
-  id: number;
-  /** On the 1/1024 cm grid (spec decision 11). */
-  p: Vec3;
-  /** NetEdge ids, counter-clockwise seen from outside. */
-  edges: number[];
-  /** Cell ids, counter-clockwise seen from outside. */
-  cells: number[];
-  /** Face ids, counter-clockwise seen from outside. */
-  faces: number[];
-}
+/** The ShellEdges whose endpoint is vertex `vertex` (Cell removal decision 37). */
+export const edgesAtVertex = (edges: readonly ShellEdge[], vertex: number): ShellEdge[] => edges.filter(e => e.v.includes(vertex));
 
 // ---- Vertices ---------------------------------------------------------------------------------------------------
 
@@ -67,44 +46,22 @@ export type NonEmpty<T> = [T, ...T[]];
 export const copyNonEmpty = <T>(xs: NonEmpty<T>): NonEmpty<T> => [xs[0], ...xs.slice(1)];
 
 /**
- * A vertex of the net found at mesh vertices ending ShellEdges. `vertices` is one mesh vertex, or several at one exact
- * position `point` where Manifold writes a non-manifold pinch as coincident vertices with no edge between them
- * (journal decision 110, C1): each is one sheet of the surface through the point.
+ * A vertex found at mesh vertices ending ShellEdges. `vertices` is one mesh vertex, or several at one exact position
+ * `point` where Manifold writes a non-manifold pinch as coincident vertices with no edge between them (journal decision
+ * 110, C1): each is one sheet of the surface through the point.
  */
-export interface MeshOrigin {
-  at: 'mesh';
-  vertices: NonEmpty<number>;
-  point: Vec3;
-  /**
-   * The ShellEdges this vertex lies inside, as a T-point (journal decision 96, F1). Where two storeys' solids touch
-   * along an edge (journal decision 140, F5), the face across can run straight past the vertex without it in its
-   * triangles, so its fans miss that edge's faces.
-   */
-  inside?: number[];
-}
-
-/**
- * A vertex of the net found inside ShellEdges: one, or two coincident ones where a pinch's two sheets share a segment
- * (journal decision 110, C1).
- */
-export interface EdgeOrigin { at: 'edge'; edges: NonEmpty<number> }
-
-/** A vertex of the net found inside a face: an interior lattice corner. */
-export interface FaceOrigin { at: 'face'; face: number }
-
-/** Where a vertex was first found: at mesh vertices ending ShellEdges, inside ShellEdges, or inside a face. */
-export type VertexOrigin = MeshOrigin | EdgeOrigin | FaceOrigin;
+export interface MeshOrigin { vertices: NonEmpty<number>; point: Vec3 }
 
 /** The origin of a vertex first found at mesh vertex `vertex`, at `point`. */
-export const meshOrigin = (vertex: number, point: Vec3): MeshOrigin => ({at: 'mesh', vertices: [vertex], point});
+export const meshOrigin = (vertex: number, point: Vec3): MeshOrigin => ({vertices: [vertex], point});
 
 /**
- * Every vertex of the net, keyed by its snapped position (journal decision 58): two points are one vertex exactly
- * when `snapCm` gives them the same three coordinates.
+ * Every ShellEdge endpoint, keyed by its snapped position (journal decision 58): two points are one vertex exactly when
+ * `snapCm` gives them the same three coordinates.
  */
 export interface VertexRegistry {
   positions: Vec3[];
-  origins: VertexOrigin[];
+  origins: MeshOrigin[];
   byKey: Map<string, number>;
 }
 
@@ -124,37 +81,26 @@ const samePoint = (p: Vec3, q: Vec3): boolean => p[0] === q[0] && p[1] === q[1] 
  * - Two distinct mesh vertices at different positions snapping to one grid point would merge two ShellEdge
  *   endpoints, so that is a hard error.
  */
-export function vertexAt(reg: VertexRegistry, p: Vec3, origin: VertexOrigin): number {
+export function vertexAt(reg: VertexRegistry, p: Vec3, origin: MeshOrigin): number {
   const s = snapPoint(p);
   const k = pointKey(s);
   const got = reg.byKey.get(k);
   if (got !== undefined) {
     const o = reg.origins[got];
-    if (origin.at === 'mesh' && o.at === 'mesh') {
-      for (const v of origin.vertices) {
-        if (o.vertices.includes(v)) continue;
-        if (!samePoint(o.point, origin.point)) {
-          throw new Error(`vertex (${k}): mesh vertices ${o.vertices.join(', ')} and ${v} snap to one grid point`);
-        }
-        o.vertices.push(v);
+    for (const v of origin.vertices) {
+      if (o.vertices.includes(v)) continue;
+      if (!samePoint(o.point, origin.point)) {
+        throw new Error(`vertex (${k}): mesh vertices ${o.vertices.join(', ')} and ${v} snap to one grid point`);
       }
-    } else if (origin.at === 'mesh') {
-      reg.origins[got] = {...origin, vertices: copyNonEmpty(origin.vertices)};
-    } else if (origin.at === 'edge' && o.at === 'edge') {
-      for (const e of origin.edges) if (!o.edges.includes(e)) o.edges.push(e);
+      o.vertices.push(v);
     }
     return got;
   }
-  if (origin.at === 'mesh') origin = {...origin, vertices: copyNonEmpty(origin.vertices)};
-  if (origin.at === 'edge') origin = {at: 'edge', edges: copyNonEmpty(origin.edges)};
   reg.positions.push(s);
-  reg.origins.push(origin);
+  reg.origins.push({...origin, vertices: copyNonEmpty(origin.vertices)});
   reg.byKey.set(k, reg.positions.length - 1);
   return reg.positions.length - 1;
 }
-
-/** The id of the vertex at `p` if one is registered. */
-export const findVertex = (reg: VertexRegistry, p: Vec3): number | undefined => reg.byKey.get(pointKey(snapPoint(p)));
 
 // ---- Classification (spec decisions 20 and 21) ---------------------------------------------------------------------
 
@@ -491,21 +437,19 @@ function makeEdge(asm: FaceAssembly, reg: VertexRegistry, id: number, fa: number
     z: (a[2] + b[2]) / 2,
   };
   const kind = classifyEdge(asm.faces[fa].tag, asm.faces[fb].tag, geometry, storeyHeight);
-  const origin = (vs: NonEmpty<number>, p: Vec3): MeshOrigin => ({at: 'mesh', vertices: vs, point: p});
-  const v: [number, number] = [vertexAt(reg, a, origin(first.at[0], a)), vertexAt(reg, b, origin(last.at[1], b))];
+  const v: [number, number] = [vertexAt(reg, a, {vertices: first.at[0], point: a}), vertexAt(reg, b, {vertices: last.at[1], point: b})];
   return {id, kind, a, b, v, faces: [fa, fb]};
 }
 
 /**
  * The triangles around a mesh vertex, counter-clockwise seen from outside, read from the manifold's triangle fan, and
  * the faces they make. `faces` drops a face's repeat only where its triangles follow each other, so a face meeting
- * the vertex twice is named twice (journal decision 96, F3); `faceAt[i]` is the index in `faces` of `halves[i]`'s face.
+ * the vertex twice is named twice (journal decision 96, F3).
  */
 export interface FaceFan {
   /** Per triangle of the fan: its half-edge leaving the vertex. */
   halves: number[];
   faces: number[];
-  faceAt: number[];
 }
 
 export function faceFan(src: FaceSource, asm: FaceAssembly, vertex: number, start: number = asm.topo.out[vertex]): FaceFan {
@@ -524,12 +468,10 @@ export function faceFan(src: FaceSource, asm: FaceAssembly, vertex: number, star
   const shift = Math.max(0, tf.findIndex((f, i) => f !== tf[(i - 1 + n) % n]));
   const order = Array.from({length: n}, (_, i) => (i + shift) % n);
   const faces: number[] = [];
-  const faceAt = new Array<number>(n);
   for (const i of order) {
     if (!faces.length || faces[faces.length - 1] !== tf[i]) faces.push(tf[i]);
-    faceAt[i] = faces.length - 1;
   }
-  return {halves, faces, faceAt};
+  return {halves, faces};
 }
 
 /**
@@ -548,4 +490,19 @@ export function vertexFans(src: FaceSource, asm: FaceAssembly, vertex: number): 
     fans.push(fan);
   }
   return fans;
+}
+
+/** Step 4's first two parts on one union: its faces, the vertex registry, and its Edges. */
+export interface FacesAndEdges { asm: FaceAssembly; reg: VertexRegistry; ea: EdgeAssembly }
+
+/**
+ * The faces (decision 18) and Edges (decisions 19 to 21) of `src`, the faces' loops reduced to the Edges' endpoints: the one reading of a union's faces,
+ * which the junctions of a first union are read from and `buildShellFromUnion` builds on (BSA.D461, F9).
+ */
+export function facesAndEdgesOf(src: FaceSource, storeyHeight: number): FacesAndEdges {
+  const asm = assembleFaces(src);
+  const reg = makeVertexRegistry();
+  const ea = buildShellEdges(src, asm, reg, storeyHeight);
+  reduceFaceLoops(asm, src.mesh.positions, v => ea.endpoints.has(v));
+  return {asm, reg, ea};
 }

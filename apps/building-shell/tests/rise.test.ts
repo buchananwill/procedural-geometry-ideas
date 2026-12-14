@@ -1,6 +1,6 @@
 // Gable rise decisions 1 to 21 (journal decisions 204 to 206, WP-G2): every rise fixture keeps spec 32's invariants
 // (decision 20) and its height function (decision 19); the gates of decision 21 and of the provisional defaults of
-// journal decision 204, each convicted by mutation; Cell provenance (decision 14); the wire (decisions 15 to 17); and
+// journal decision 204, each convicted by mutation; face provenance (decision 14); the wire (decisions 15 to 17); and
 // F69's conflict, pinned as the re-tag pass reports it today.
 import {describe, expect, it} from 'vitest';
 import {PlanRefusal} from '../src/errors.ts';
@@ -12,14 +12,13 @@ import {
   FLOOR_CAP_GAP_CM, LimitContext, NO_WALL, RisePiece, algorithmBBuildsGable, algorithmBSpan, builtRoofReading, claimedWalls, hipRoofReading, ridgeSlope,
   ridgeSlopeReadings, risePieces, slopeInBuilding, storeyGables, storeyRises,
 } from '../src/rise.ts';
-import {ShellBuild, buildShellDetailed, buildShellFromUnion} from '../src/shell.ts';
-import {StoreyPlan, buildingOf, planChecked, planStorey, storeyForms} from '../src/storey.ts';
-import {unionPlans} from '../src/union.ts';
+import {ShellBuild, buildShellDetailed, buildShellFromPlans} from '../src/shell.ts';
+import {StoreyPlan, buildingOf, planChecked, planStorey, roofForms, storeyForms} from '../src/storey.ts';
 import {WIRE_FORMS, readInput, writeInput} from '../src/wire/input-adapter.ts';
 import type {BuildingShellInputV2} from '../src/wire/input-types.ts';
 import {RISE_ORACLE_TOL_CM, intervalTop, riseBreakthrough, riseOracle} from './rise-oracle.ts';
 import {componentGenera, invariantViolations} from './shell-invariants.ts';
-import {memoBuilds, shellFixture} from './test-builds.ts';
+import {faceSignature, memoBuilds, shellFixture} from './test-builds.ts';
 
 const build = memoBuilds();
 const rise = (name: string): ShellFixture => {
@@ -30,7 +29,7 @@ const rise = (name: string): ShellFixture => {
 
 /** The limit context production gives one of a storey's rises: its wall, island and band, and the storey's gables. */
 function limitContextOf(f: ShellFixture, plan: StoreyPlan, r: RisePiece): LimitContext {
-  const forms = storeyForms(storeyRings(f, plan.storey));
+  const forms = roofForms(f, plan.storey);
   return {plan, wall: r.piece.wall, comp: plan.building.comps[r.piece.wall.comp], rise: r.rise, gables: storeyGables(plan, storeyRises(forms.walls, forms.covered))};
 }
 
@@ -43,21 +42,12 @@ const genusOf = (name: string): number => (name.startsWith('Courtyard') ? 1 : 0)
  * before journal decision 220), RiseFacingRiseWall two (one on each long side), RiseBeforeTStemBarRisen three (one on
  * the bar's S wall, one on each of its N walls), the five OppositeGablesT fixtures two each (one on the crossbar's S
  * side, one on its N side; in OppositeGablesTCovered the N one is a covered rise, journal decision 243, rule 3), every
- * other one.
+ * other one. BuriedRise builds none: the storey above covers its wall top and the rise would stand through it, so decision 14
+ * of covered-storey roofs clips its band away.
  */
 const RISES: Record<string, number> = {
-  FlushT: 0, AdjacentRises: 2, GableBesideHipSouthWing: 2, RiseFacingRiseWall: 2, RiseBeforeTStemBarRisen: 3,
+  FlushT: 0, BuriedRise: 0, AdjacentRises: 2, GableBesideHipSouthWing: 2, RiseFacingRiseWall: 2, RiseBeforeTStemBarRisen: 3,
   OppositeGablesT65: 2, OppositeGablesT75: 2, OppositeGablesTCovered: 2, OppositeGablesTUnequal: 2, OppositeGablesTPartFacing: 2,
-};
-
-/**
- * F69 (journal decision 203, WP-G2's brief): the re-tag pass reports a coplanar Wall over a Gable only where an output
- * triangle's centroid lands in the overlap. A rise's front under a flush upper wall gives one. Pinned as it is today,
- * text for text; it is a property of the re-tag pass, not of rises, and is not fixed here.
- */
-const F69_CONFLICTS: Record<string, string[]> = {
-  BuriedRise: ['BuriedRise: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)'],
-  StoreyRingConflictSwapped: ['StoreyRingConflictSwapped: n=(0.000000, -1.000000, 0.000000) d=0.000: Wall storey 1 wall 0 (part 3) over Gable storey 0 wall 0 (part 2)'],
 };
 
 /**
@@ -68,13 +58,13 @@ const F69_CONFLICTS: Record<string, string[]> = {
  */
 const CHEEKS: Record<string, number> = {OppositeGablesTPartFacing: 1};
 
-/** A shell's structure: faces by kind, plane and area (0.1 cm²), Edge kinds, Cell count. */
+/** A shell's structure: faces by kind, plane and area (0.1 cm²), and Edge kinds. */
 function signature(b: ShellBuild): string {
-  const faces = b.shell.faces.map(f => `${f.tag.kind}|${f.normal.map(v => v.toFixed(5)).join(',')}|${f.offset.toFixed(3)}|${f.area.toFixed(1)}`).sort();
-  return JSON.stringify({faces, edges: b.shell.edges.map(e => e.kind).sort(), cells: b.shell.cells.length});
+  const faces = b.shell.faces.map(faceSignature).sort();
+  return JSON.stringify({faces, edges: b.shell.edges.map(e => e.kind).sort()});
 }
 
-/** The Gable faces standing on `y = 0`, facing -y, with their apex height and their Cells' sources. */
+/** The Gable faces standing on `y = 0`, facing -y, with their apex height and their sources. */
 const southGables = (b: ShellBuild) => b.shell.faces.filter(f => f.tag.kind === 'Gable' && Math.abs(f.normal[1] + 1) < 1e-9)
   .map(f => ({apex: Math.max(...f.loops[0].map(p => p[2])), lo: Math.min(...f.loops[0].map(p => p[0])), hi: Math.max(...f.loops[0].map(p => p[0])), sources: f.sources}));
 
@@ -83,7 +73,7 @@ describe.each(RISE_FIXTURES.map(f => [f.name] as const))('%s', name => {
     const b = await build(rise(name));
     expect(invariantViolations(b, {genus: genusOf(name), cheeks: CHEEKS[name] ?? 0})).toEqual([]);
     expect(b.shell.report.unclassifiedEdges).toBe(0);
-    expect(b.shell.report.conflicts).toEqual(F69_CONFLICTS[name] ?? []);
+    expect(b.shell.report.conflicts).toEqual([]);
   });
 
   it('builds its rises, and every rise stands on decision 19\'s height function', async () => {
@@ -151,7 +141,7 @@ const INDEPENDENT: Record<string, IndependentRow> = {
   OverhangCappedRise: {limit: ['y', 500, -1], at: [500, 20], z: 500 - 1},
   // The wall-top cap at storey 1's plate, 500, outside storey 1's plan (y < 100).
   SetBackCappedRise: {limit: ['y', 500, -1], at: [500, 50], z: 500},
-  // Buried whole: the top is storey 1's own S hip, 50 above its plate at 500.
+  // No rise, its band clipped away under the flush storey above (covered-storey roofs decision 14): the top is storey 1's own S hip, 50 above its plate at 500.
   BuriedRise: {limit: ['y', 500, -1], at: [500, 50], z: 500 + 50},
   // Journal F75's drafts: Ring 1's far slope (y = 800) limits; at x = 900 the two 22.5° rakes, from x = 600 and from
   // the x = 1200 corner, meet 300 cm in from each end, above the S hip's 20 cm and under the limit's 780 cm.
@@ -222,16 +212,18 @@ describe('journal decision 209, M1: each rise fixture against hand-named planes 
     const cap = (name: string) => planStorey(rise(name), 0).rises?.map(r => [r.cap, r.capCm]);
     expect(cap('OverhangCappedRise')).toEqual([['floor', 249]]);
     expect(cap('SetBackCappedRise')).toEqual([['wallTop', 250]]);
-    expect(cap('BuriedRise')).toEqual([['wallTop', 250]]);
+    // The storey above stands flush on BuriedRise's wall top and covers it, and its 75 degree apex would stand through that
+    // storey (covered-storey roofs decision 14): the band is clipped away, so no rise starts.
+    expect(cap('BuriedRise')).toBeUndefined();
     expect(cap('FlatTopRise')).toEqual([['maxHeight', 200]]);
     expect(cap('MidWallRise')).toEqual([[undefined, undefined]]);
   });
 });
 
-describe("F69's conflict, pinned as the re-tag pass reports it (journal decision 206)", () => {
-  it('StoreyRingConflictSwapped: its rise under the flush storey above reports Wall over Gable once', async () => {
+describe("F69's conflict, which covered-storey roofs prediction 54 removes (journal decision 206)", () => {
+  it('StoreyRingConflictSwapped: its rise under the flush storey above is clipped away, so no Wall over Gable is reported (prediction 54)', async () => {
     const b = await build(fixtureByName('StoreyRingConflictSwapped'));
-    expect(b.shell.report.conflicts).toEqual(F69_CONFLICTS.StoreyRingConflictSwapped);
+    expect(b.shell.report.conflicts).toEqual([]);
     expect(invariantViolations(b, {genus: 0, cheeks: 0})).toEqual([]);
   });
 });
@@ -287,7 +279,7 @@ describe('decision 21 and journal decision 204: the gates', () => {
     const walls = unionWallForms(rings, storeyLoops(rings.map(r => r.ring.rect)))
       .map(w => (w.axis === 'y' && w.at === 0 ? {...w, rises: [{lo: 0, hi: 1000, deg, limit: 'ridgeSlope' as const, facing: 'centreLine' as const, apart: false}]} : w));
     plan.rises = risePieces(hipped, plan, walls);
-    const wide = buildShellFromUnion(wasm, gable, unionPlans(wasm, hipped.name, [plan]));
+    const wide = buildShellFromPlans(wasm, gable, [plan]);
     expect(signature(wide)).toBe(signature(await build(gable)));
   });
 
@@ -412,7 +404,7 @@ describe('journal decision 220: a gable belongs to the Ring side that asked for 
     expect(changed).toBe(false);
     walls.forEach((w, k) => expect(w).toBe(derived[k]));
     const wasm = await getManifold();
-    const perExtent = buildShellFromUnion(wasm, f, unionPlans(wasm, f.name, [planChecked(f.name, 0, 0, 250, b0)]));
+    const perExtent = buildShellFromPlans(wasm, f, [planChecked(f.name, 0, 0, 250, b0)]);
     const built = await build(f);
     expect(Array.from(built.union.mesh.positions)).toEqual(Array.from(perExtent.union.mesh.positions));
     expect(Array.from(built.union.mesh.tris)).toEqual(Array.from(perExtent.union.mesh.tris));
@@ -523,7 +515,7 @@ describe('journal decision 222: algorithm B\'s verdict is the line extent\'s, no
   // Decision 222, M1: a gable run whose middle a wing buries is one claimed band, so one rise over the whole run, built
   // once (decision 220's "buried stretches included"; it built two before decision 220). Its middle is buried, so it
   // stands on the longest wall it overlaps, the lower-starting of two equal ones: [0, 300].
-  it('OneBandTwoWalls: one rise over [100, 900], built once, on wall [0, 300], clean, its Cells naming Ring 0\'s S side on both exposed parts', async () => {
+  it('OneBandTwoWalls: one rise over [100, 900], built once, on wall [0, 300], clean, its Gable faces naming Ring 0\'s S side on both exposed parts', async () => {
     const f = shellFixture('OneBandTwoWalls', [ring([0, 0, 1000, 500], 0, 1, 30, {S: {form: 'hip', runs: [{from: 100, to: 900, form: 'gable', deg: 45}]}}), ring([300, -300, 700, 0], 0, 1, 30)]);
     const plan = planStorey(f, 0);
     const wallSpan = (r: NonNullable<typeof plan.rises>[number]): number[] => [Math.min(r.piece.wall.a.x, r.piece.wall.b.x), Math.max(r.piece.wall.a.x, r.piece.wall.b.x)];
@@ -531,12 +523,11 @@ describe('journal decision 222: algorithm B\'s verdict is the line extent\'s, no
     const b = await build(f);
     expect(invariantViolations(b, {genus: 0, cheeks: 0})).toEqual([]);
     expect(b.shell.report.conflicts).toEqual([]);
-    const front = b.shell.faces.filter(x => x.tag.kind === 'Gable' && Math.abs(x.normal[1] + 1) < 1e-9).map(x => x.id);
-    const cells = b.shell.cells.filter(c => front.includes(c.face));
-    const west = cells.filter(c => c.polygon.every(p => p[0] <= 300 + 1e-6)), east = cells.filter(c => c.polygon.every(p => p[0] >= 700 - 1e-6));
+    const front = b.shell.faces.filter(x => x.tag.kind === 'Gable' && Math.abs(x.normal[1] + 1) < 1e-9);
+    const west = front.filter(x => x.loops.flat().some(p => p[0] <= 300 + 1e-6)), east = front.filter(x => x.loops.flat().some(p => p[0] >= 700 - 1e-6));
     expect(west.length).toBeGreaterThan(0);
     expect(east.length).toBeGreaterThan(0);
-    expect([...new Set(cells.map(c => JSON.stringify(c.source)))]).toEqual([JSON.stringify({ringModelIndex: 0, side: 0})]);
+    for (const x of [...west, ...east]) expect(x.sources).toEqual([{ringModelIndex: 0, side: 0}]);
   });
 
   // Decision 222, L2: band ends are compared within the same 1e-9 as the overlap filter and `algorithmBSpan`. Mutation:
@@ -575,7 +566,7 @@ describe('decisions 12, 14 and 17', () => {
     expect(() => planStorey(zero, 0)).toThrow(PlanRefusal);
   });
 
-  it("decision 14: a rise's Gable Cells name the Ring and side that win its extent", async () => {
+  it("decision 14: a rise's Gable faces name the Ring and side that win its extent", async () => {
     expect(southGables(await build(fixtureByName('FlushRingConflict')))[0].sources).toEqual([{ringModelIndex: 1, side: 0}]);
     expect(southGables(await build(fixtureByName('FlushRingConflictSwapped')))[0].sources).toEqual([{ringModelIndex: 0, side: 0}]);
     expect(southGables(await build(rise('FlushTSwapped')))[0].sources).toEqual([{ringModelIndex: 0, side: 0}]);
@@ -590,7 +581,8 @@ describe('decisions 12, 14 and 17', () => {
       const r = cppReplayability(f);
       if (f.name === 'FlushT') { expect(r).toEqual({cppReplayable: true}); continue; }
       expect(r.cppReplayable, f.name).toBe(false);
-      if (!r.cppReplayable) expect(r.reasons, f.name).toContain(BUILDS_A_RISE);
+      // BuriedRise builds no rise now (prediction 54), and is not replayable for its run alone.
+      if (!r.cppReplayable) expect(r.reasons, f.name).toEqual(f.name === 'BuriedRise' ? [NOT_ONE_WHOLE_RUN] : expect.arrayContaining([BUILDS_A_RISE]));
     }
     const runs = cppReplayability(rise('MidWallRise'));
     expect(!runs.cppReplayable && runs.reasons).toEqual([NOT_ONE_WHOLE_RUN, BUILDS_A_RISE]);
@@ -700,7 +692,7 @@ describe('journal decision 231: a slope not in the finished building does not li
 describe('journal decision 243: a gable over the walk line replaces its slope, the rise runs to it, and a covered stretch is built', () => {
   /** The built top at `(x, y)`, read off the mesh just off the lattice, above the plate. */
   const topAt = (b: ShellBuild, x: number, y: number): number | null => intervalTop(b.union, x + 0.013, y + 0.017, 250.5);
-  /** The Gable faces on the line `y = at`, facing `outward` in y: their span in x, apex height and Cells' sources. */
+  /** The Gable faces on the line `y = at`, facing `outward` in y: their span in x, apex height and sources. */
   const gablesOnY = (b: ShellBuild, at: number, outward: -1 | 1) => b.shell.faces
     .filter(f => f.tag.kind === 'Gable' && Math.abs(f.normal[1] - outward) < 1e-9 && f.loops[0].every(p => Math.abs(p[1] - at) < 1e-6))
     .map(f => ({lo: Math.min(...f.loops[0].map(p => p[0])), hi: Math.max(...f.loops[0].map(p => p[0])), apex: Math.max(...f.loops[0].map(p => p[2])), sources: f.sources}));
@@ -734,7 +726,7 @@ describe('journal decision 243: a gable over the walk line replaces its slope, t
     expect(south.apex).toBeCloseTo(250 + t(75) * 100, 2);
     expect(north.apex).toBeCloseTo(250 + t(75) * 100, 2);
     for (const y of [0.5, 200, 399.5]) expect(topAt(b, 500, y), `y = ${y}`).toBeCloseTo(250 + t(75) * 100, 1);
-    // Decision 14: the covered gable's Cells name the Ring and side that claim it, the bar's N side.
+    // Decision 14: the covered gable's face names the Ring and side that claim it, the bar's N side.
     expect(north.sources).toEqual([{ringModelIndex: 0, side: 2}]);
   });
 
@@ -750,9 +742,9 @@ describe('journal decision 243: a gable over the walk line replaces its slope, t
   });
 
   // Journal decision 244: a covered band on a line that holds no union wall. It stands on a wall made for it (`NO_WALL`),
-  // its Gable face on x = 500 facing +x peaks at 150 t(60) over y = 250, and its Cells name Ring 0's E side, the side
+  // its Gable face on x = 500 facing +x peaks at 150 t(60) over y = 250, and its face names Ring 0's E side, the side
   // that claims the band (gable rise decision 14). Mutation (provenance reads union walls only): the build throws, a Gable
-  // Cell lying on no Ring side.
+  // piece lying on no Ring side.
   it('GableOnSharedWall: a gable on the shared wall between two Rings, above both roofs, naming the side that claims it', async () => {
     const plan = planStorey(rise('GableOnSharedWall'), 0);
     expect((plan.rises ?? []).map(r => [r.piece.wall.id, r.piece.wall.plane, r.rise.lo, r.rise.hi])).toEqual([[NO_WALL, NO_WALL, 100, 400]]);

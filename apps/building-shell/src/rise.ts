@@ -22,9 +22,11 @@
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {RiseFacing, RiseLimit, ShellFixture, StoreyRing, storeyRings, storeysOf} from './fixture.ts';
 import {GableRise, LineId, UnionWall, WallLine, claimedBands, ringSideLines, tanDeg} from './ring-forms.ts';
+import {WALK_EPS, pointAlong, stretchesAlong} from './profile.ts';
 import type {Piece} from './roof/algoB.ts';
-import {Building, Comp, Plane, Pt, Wall, compLoops, dot, planeAt, pointInPoly, sub, wallLabel} from './roof/model.ts';
-import {WALL_LINE_EPS, alongX, atAlong, bboxReach, endWall, extentOf, farWall, spanOf} from './roof/wall-line.ts';
+import {inPoly, insideIsland, onBoundary} from './plan-region.ts';
+import {Building, Comp, Plane, Pt, Wall, compLoops, dist, dot, planeAt, sub, wallLabel} from './roof/model.ts';
+import {WALL_LINE_EPS, alongX, atAlong, bboxReach, endWall, extentOf, farWall, holdsSpan, spanOf} from './roof/wall-line.ts';
 import type {StoreyPlan} from './storey.ts';
 
 /**
@@ -33,6 +35,9 @@ import type {StoreyPlan} from './storey.ts';
  * 209, N1).
  */
 export interface RisePiece { rise: GableRise; piece: Piece; limitPlane?: number; capCm?: number; cap?: RiseCapName }
+
+/** Every gable piece a storey builds: its own, then its rises' (gable rise decision 8). */
+export const storeyPieces = (plan: StoreyPlan): Piece[] => [...plan.roof.pieces, ...(plan.rises ?? []).map(r => r.piece)];
 
 /** Decision 12 (journal decision 204): the floor cap stands this far below an overhanging storey's floor. */
 export const FLOOR_CAP_GAP_CM = 1;
@@ -55,9 +60,6 @@ export const FLOOR_CAP_GAP_CM = 1;
  *   reach it only on storeys under 6 cm tall; the rule reads the lowest cap whatever its source all the same.
  */
 export const RISE_MIN_CAP_CM = 5;
-
-/** Coordinates within this are one point, for the walk's exact intersections. */
-const WALK_EPS = 1e-7;
 
 // ---- Which gables algorithm B keeps (decision 5 as amended, journal decision 220) -----------------------------------
 
@@ -136,6 +138,16 @@ export function ringSideLineIds(rings: readonly StoreyRing[]): LineId[] {
 export type BandsOfLine = (line: LineId) => GableRise[];
 
 /**
+ * Covered-storey roofs decision 14: a line's claimed bands cut to the stretches that start a gable, before `claimedWalls`
+ * reads them, given the Building the storey's walls make (whose end walls give a rake its pitch). A band keeps its
+ * settings on each stretch it keeps.
+ */
+export type BandClip = (line: LineId, bands: readonly GableRise[], b: Building) => GableRise[];
+
+/** The clip of a storey with no storey above: every claimed band whole. */
+export const keepWhole: BandClip = (_line, bands) => [...bands];
+
+/**
  * Journal decision 243, rule 3 (the band rule, for covered bands): **a gable stretch is built even where a neighbouring
  * Ring covers all of it at plate level**; the union shows whatever stands above the neighbour's roof. Every claimed band
  * of every Ring side line that algorithm B and the union walls have not taken, and that overlaps no union wall on its
@@ -153,7 +165,7 @@ export interface ClaimedForms { walls: UnionWall[]; changed: boolean; covered: C
 
 /**
  * Gable rise decision 5 as amended (journal decisions 220 and 243), on a storey's union walls as `unionWallForms`
- * derives them and the Building built from them (`b`):
+ * derives them and the Building built from them (`b`), over bands `clip` has cut (covered-storey roofs decision 14):
  * - The all-gable walls are grouped by algorithm B's extent (their line and `algorithmBSpan`). The claimed bands that
  *   count on an extent are those `bandCountsOnExtent` gives: those overlapping its span (journal decision 243, rule 3).
  *   `algorithmBBuildsGable` decides the extent once, and every wall on it takes that verdict.
@@ -165,11 +177,11 @@ export interface ClaimedForms { walls: UnionWall[]; changed: boolean; covered: C
  * Every band is built once: by algorithm B, as one rise carried by the first wall, in order, that overlaps it, or as a
  * covered rise. `changed` says whether any wall changed form, so the caller rebuilds the Building only then.
  */
-export function claimedWalls(rings: StoreyRing[], walls: readonly UnionWall[], b: Building, covered: CoveredBands = coveredBands): ClaimedForms {
+export function claimedWalls(rings: StoreyRing[], walls: readonly UnionWall[], b: Building, clip: BandClip = keepWhole, covered: CoveredBands = coveredBands): ClaimedForms {
   const lines: {line: LineId; bands: GableRise[]}[] = [];
   const bandsOf: BandsOfLine = l => {
     let hit = lines.find(x => sameLineId(x.line, l));
-    if (!hit) lines.push(hit = {line: l, bands: claimedBands(rings, l)});
+    if (!hit) lines.push(hit = {line: l, bands: clip(l, claimedBands(rings, l), b)});
     return hit.bands;
   };
   const extents: LineExtent[] = [];
@@ -212,9 +224,9 @@ export function claimedWalls(rings: StoreyRing[], walls: readonly UnionWall[], b
 const planeKey = (comp: number, gx: number, gy: number, c: number): string => `${comp}|${gx.toFixed(9)}|${gy.toFixed(9)}|${c.toFixed(6)}`;
 
 /** A storey Building's planes by key, so a plane a rise adds takes an existing id where one coincides (decision 9). */
-interface PlaneBook { plane(comp: number, gx: number, gy: number, c: number, label: string): number }
+export interface PlaneBook { plane(comp: number, gx: number, gy: number, c: number, label: string): number }
 
-function planeBook(b: Building): PlaneBook {
+export function planeBook(b: Building): PlaneBook {
   const ids = new Map<string, number>();
   for (const pl of b.planes) if (pl.walls.length) ids.set(planeKey(b.walls[pl.walls[0]].comp, pl.gx, pl.gy, pl.c), pl.id);
   return {
@@ -235,48 +247,12 @@ function planeBook(b: Building): PlaneBook {
 /** One surface the walk reads: at a plan point, the plane of the face standing there, or undefined where none does. */
 type Surface = (p: Pt) => number | undefined;
 
-/** Whether `p` lies within `WALK_EPS` of a polygon's boundary. */
-function onBoundary(p: Pt, poly: readonly Pt[]): boolean {
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i], c = poly[(i + 1) % poly.length];
-    const dx = c.x - a.x, dy = c.y - a.y, L2 = dx * dx + dy * dy;
-    const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2)) : 0;
-    if (Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y) <= WALK_EPS) return true;
-  }
-  return false;
-}
-
-/** Whether `p` lies in a polygon, its boundary included (`closed`) or not. */
-const inPoly = (p: Pt, poly: readonly Pt[], closed: boolean): boolean => (onBoundary(p, poly) ? closed : pointInPoly(p, [...poly]));
-
-/** The parameters `t` at which the line `o + t n` meets a polygon's boundary: every crossing and every vertex on it. */
-function lineCuts(o: Pt, n: Pt, poly: readonly Pt[]): number[] {
-  // The walk runs square to an axis-aligned wall, so `n` is a unit axis: `x` (or `y`) is fixed along the line.
-  const fixedX = Math.abs(n.y) > 0.5;
-  const fixed = fixedX ? o.x : o.y;
-  const param = (q: Pt): number => (fixedX ? (q.y - o.y) * n.y : (q.x - o.x) * n.x);
-  const out: number[] = [];
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i], b = poly[(i + 1) % poly.length];
-    const fa = (fixedX ? a.x : a.y) - fixed, fb = (fixedX ? b.x : b.y) - fixed;
-    if (Math.abs(fa) <= WALK_EPS) out.push(param(a));
-    if (fa * fb < 0 && Math.abs(fb) > WALK_EPS) {
-      const k = fa / (fa - fb);
-      out.push(param({x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k}));
-    }
-  }
-  return out;
-}
-
-/** Whether `p` lies strictly inside an island's true footprint: inside its outer loop and outside every hole, off both. */
-const insideIsland = (comp: Comp, p: Pt): boolean => inPoly(p, comp.outer, false) && !comp.holes.some(h => inPoly(p, h, true));
-
 /**
  * The skeleton's faces of one island: their planes and polygons, the walk's hip roof, whether each face's slope is in
  * the finished building (`built`, `SlopeInBuilding`, journal decision 231), and whether a gable of its wall stands over
  * the walk line in its place (`replaced`, `GableOverWalk`, journal decision 243, rule 1).
  */
-interface FacePoly { plane: number; poly: Pt[]; built: boolean; replaced: boolean }
+export interface FacePoly { plane: number; poly: Pt[]; built: boolean; replaced: boolean }
 
 /** A face whose slope is on the walk: built (journal decision 231), and not replaced over the walk line (decision 243). */
 const onWalk = (f: FacePoly): boolean => f.built && !f.replaced;
@@ -288,13 +264,7 @@ const onWalk = (f: FacePoly): boolean => f.built && !f.replaced;
 export type SlopeInBuilding = (plan: StoreyPlan, wall: Wall) => boolean;
 
 /** Whether one of algorithm B's gable pieces stands on `wall`'s line, facing its way, over the wall's whole span. */
-function pieceCovers(piece: Piece, wall: Wall): boolean {
-  const p = piece.wall;
-  if (p.form !== 'gable' || dot(p.n, wall.n) < 0.5 || alongX(p) !== alongX(wall)) return false;
-  if (Math.abs((alongX(wall) ? p.a.y - wall.a.y : p.a.x - wall.a.x)) > ALONG_EPS) return false;
-  const [lo, hi] = spanOf(wall);
-  return piece.bandLo <= lo + ALONG_EPS && piece.bandHi >= hi - ALONG_EPS;
-}
+const pieceCovers = (piece: Piece, wall: Wall): boolean => piece.wall.form === 'gable' && holdsSpan(piece.wall, [piece.bandLo, piece.bandHi], wall, ALONG_EPS);
 
 /**
  * Journal decision 231, the one predicate: **a wall the roof solve takes as a gable, and one of algorithm B's pieces
@@ -331,9 +301,12 @@ function hipSurface(faces: readonly FacePoly[]): Surface {
   };
 }
 
-/** A piece's region in plan: its band from its wall to its far reach (as `gablePiece` builds it), within its outline. */
-function pieceRect(b: Building, piece: Piece): Pt[] {
-  const far = Math.min(piece.farDist, bboxReach(b, piece.wall));
+/** How far a piece reaches in from its wall's line (as `gablePiece` builds it): its far distance, within the storey's bounding box. */
+export const pieceFar = (b: Building, piece: Piece): number => Math.min(piece.farDist, bboxReach(b, piece.wall));
+
+/** A piece's region in plan: its band from its wall to its far reach, within its outline. */
+export function pieceRect(b: Building, piece: Piece): Pt[] {
+  const far = pieceFar(b, piece);
   const w = piece.wall;
   return [atAlong(w, piece.bandLo, 0), atAlong(w, piece.bandHi, 0), atAlong(w, piece.bandHi, far), atAlong(w, piece.bandLo, far)];
 }
@@ -347,7 +320,7 @@ function pieceRect(b: Building, piece: Piece): Pt[] {
  * decision 243, rule 1: a face a gable replaces over the walk line (`replaced`) gives no plane where no piece wins; the
  * gable over it is a rise, which is no piece of the roof before rises, and its slope is not on the walk.
  */
-function builtSurface(b: Building, comp: Comp, faces: readonly FacePoly[], pieces: readonly Piece[]): Surface {
+export function builtSurface(b: Building, comp: Comp, faces: readonly FacePoly[], pieces: readonly Piece[]): Surface {
   const hip = hipFace(faces);
   return p => {
     const base = hip(p);
@@ -371,27 +344,11 @@ function builtSurface(b: Building, comp: Comp, faces: readonly FacePoly[], piece
  * 243, rule 2: the rise ends at a wall whose gable stands over its walk line); undefined when there is none.
  */
 function walk(b: Building, comp: Comp, o: Pt, n: Pt, polys: readonly (readonly Pt[])[], planes: readonly number[], surface: Surface, end?: number): number | undefined {
-  const cuts = new Set<number>([0]);
-  if (end !== undefined) cuts.add(end);
-  for (const poly of polys) for (const t of lineCuts(o, n, poly)) if (t > 0) cuts.add(t);
+  // Without an `end`, the line runs as far as the footprint's farthest corner: past it, no stretch is inside.
+  const length = end ?? Math.max(...comp.outer.map(v => dist(v, o))) + 1;
   // Where two planes are equal along the line, the surface may change from one to the other.
-  const at = (id: number): [number, number] => {
-    const pl = b.planes[id];
-    return [planeAt(pl, o), pl.gx * n.x + pl.gy * n.y];
-  };
-  const lines = [...new Set(planes)].map(at);
-  for (let i = 0; i < lines.length; i++) {
-    for (let j = i + 1; j < lines.length; j++) {
-      const ds = lines[i][1] - lines[j][1];
-      if (Math.abs(ds) > 1e-12) { const t = (lines[j][0] - lines[i][0]) / ds; if (t > 0) cuts.add(t); }
-    }
-  }
-  const ts = [...cuts].sort((p, q) => p - q);
-  for (let k = 0; k + 1 < ts.length; k++) {
-    if (ts[k + 1] - ts[k] <= WALK_EPS) continue;
-    const m = (ts[k] + ts[k + 1]) / 2;
-    if (end !== undefined && m > end) return undefined;
-    const p = {x: o.x + n.x * m, y: o.y + n.y * m};
+  for (const {lo, hi} of stretchesAlong(o, n, length, polys, [...new Set(planes)].map(id => b.planes[id]))) {
+    const p = pointAlong(o, n, (lo + hi) / 2);
     if (!insideIsland(comp, p)) return undefined;
     const id = surface(p);
     // The faces tile the footprint, so a stretch inside it that no face holds is a sliver of round-off; a stretch whose
@@ -441,19 +398,9 @@ export const gableOverWalk: GableOverWalk = (ctx, wall) => {
   return RISE_FACING_STRATEGIES[ctx.rise.facing].over(ctx, ctx.gables.filter(g => sameLineId(g, line)));
 };
 
-/** The parameters along the walk's line where it crosses the island's outline: its outer loop and its holes. */
-const islandCuts = (comp: Comp, o: Pt, n: Pt): number[] => compLoops(comp).flatMap(poly => lineCuts(o, n, poly));
-
 /** Whether the walk from `o` along `n` stays strictly inside the island over `(0, d)`. */
-function staysInside(comp: Comp, o: Pt, n: Pt, d: number): boolean {
-  const ts = [...new Set([0, d, ...islandCuts(comp, o, n).filter(t => t > 0 && t < d)])].sort((p, q) => p - q);
-  for (let k = 0; k + 1 < ts.length; k++) {
-    if (ts[k + 1] - ts[k] <= WALK_EPS) continue;
-    const m = (ts[k] + ts[k + 1]) / 2;
-    if (!insideIsland(comp, {x: o.x + n.x * m, y: o.y + n.y * m})) return false;
-  }
-  return true;
-}
+const staysInside = (comp: Comp, o: Pt, n: Pt, d: number): boolean =>
+  stretchesAlong(o, n, d, compLoops(comp), []).every(({lo, hi}) => insideIsland(comp, pointAlong(o, n, (lo + hi) / 2)));
 
 /**
  * Journal decision 243, rule 2: where a rise ends. **A rise that meets a wall whose own gable stands over its walk line
@@ -685,7 +632,7 @@ export const floorCap: CapPolicy = ctx => {
   return m === undefined ? undefined : m * ctx.f.storeyHeight - ctx.plan.plate - FLOOR_CAP_GAP_CM;
 };
 
-/** Decision 12 (journal decision 204, F72): the wall top (the plate) of the storey directly above, where it overlaps the reach. */
+/** Decision 12 (journal decision 204, F72; restored by BSA.D400): the wall top (the plate) of the storey directly above, where it overlaps the reach. */
 export const wallTopCap: CapPolicy = ctx => (storeysOf(ctx.f).includes(ctx.plan.storey + 1) && overlaps(ctx, ctx.plan.storey + 1) ? ctx.f.storeyHeight : undefined);
 
 /** Decision 12's caps by name (journal decision 209, N1), in the order a tie between them is read. */
@@ -699,7 +646,28 @@ export const RISE_CAPS: Readonly<Record<RiseCapName, CapPolicy>> = {maxHeight: m
 
 // ---- The piece (decisions 8 to 10) ---------------------------------------------------------------------------------
 
-const inwardOf = (n: WallLine['n']): Pt => ({'+x': {x: 1, y: 0}, '-x': {x: -1, y: 0}, '+y': {x: 0, y: 1}, '-y': {x: 0, y: -1}}[n]);
+export const inwardOf = (n: WallLine['n']): Pt => ({'+x': {x: 1, y: 0}, '-x': {x: -1, y: 0}, '+y': {x: 0, y: 1}, '-y': {x: 0, y: -1}}[n]);
+
+/** `p`'s coordinate along `line`: x on a line at constant y, y on one at constant x. */
+export const alongLine = (line: LineId, p: Pt): number => (line.axis === 'y' ? p.x : p.y);
+
+/** `p`'s coordinate across `line`: y on a line at constant y, x on one at constant x. */
+export const acrossLine = (line: LineId, p: Pt): number => (line.axis === 'y' ? p.y : p.x);
+
+/** The plan point at `s` along `line`, `d` in from it (toward the side the line's walls face). */
+export const onLineAt = (line: LineId, s: number, d: number): Pt => {
+  const n = inwardOf(line.n);
+  return line.axis === 'y' ? {x: s, y: line.at + n.y * d} : {x: line.at + n.x * d, y: s};
+};
+
+/** The two world axes of a line's plane, as indices into a point: `along` the line, `across` it. */
+export interface LineAxes { along: 0 | 1; across: 0 | 1 }
+
+/** The axes of a line on `axis`: it runs along x where it lies at constant y, and along y at constant x. */
+export const axesOfLine = (axis: LineId['axis']): LineAxes => (axis === 'y' ? {along: 0, across: 1} : {along: 1, across: 0});
+
+/** Which way `line` faces along its `across` axis: +1 toward larger coordinates, -1 toward smaller. */
+export const facingOfLine = (line: LineId): 1 | -1 => (acrossLine(line, inwardOf(line.n)) > 0 ? 1 : -1);
 
 /** The storey walls standing on a line, facing its way. */
 function wallsOnLine(b: Building, line: LineId): Wall[] {
@@ -743,17 +711,24 @@ export const NO_WALL = -1;
  * lookup reads: a piece's wall is read for its line, facing, island and label, and its id is carried on its tags.
  */
 function coveredRiseWall(b: Building, line: LineId, rise: GableRise): Wall {
-  const n = inwardOf(line.n), mid = (rise.lo + rise.hi) / 2;
-  const onLine = (s: number, d: number): Pt => (line.axis === 'y' ? {x: s, y: line.at + n.y * d} : {x: line.at + n.x * d, y: s});
-  const comp = b.comps.findIndex(c => insideIsland(c, onLine(mid, WALL_LINE_EPS)));
+  const mid = (rise.lo + rise.hi) / 2;
+  const comp = b.comps.findIndex(c => insideIsland(c, onLineAt(line, mid, WALL_LINE_EPS)));
   if (comp < 0) throw new Error(`no island holds the covered rise [${rise.lo}, ${rise.hi}] on ${line.axis} = ${line.at}`);
   const gap = (w: Wall): number => Math.max(spanOf(w)[0] - rise.hi, rise.lo - spanOf(w)[1], 0);
   const near = wallsOnLine(b, line).filter(w => w.comp === comp).sort((p, q) => gap(p) - gap(q) || spanOf(p)[0] - spanOf(q)[0])[0];
-  if (near) return near;
+  return near ?? madeWall(line, comp, rise, rise.deg);
+}
+
+/**
+ * The wall made for a piece that stands on no wall of the Building: on `line`, facing its way, over `span`, in island `comp`, its ids
+ * and plane `NO_WALL`. It never enters the Building. A covered rise stands on one, and so does a cricket.
+ */
+export function madeWall(line: LineId, comp: number, span: AlongSpan, deg: number): Wall {
+  const n = inwardOf(line.n);
   const dir: Pt = {x: n.y, y: -n.x};
   const forward = dir.x + dir.y > 0;
-  const a = onLine(forward ? rise.lo : rise.hi, 0), c = onLine(forward ? rise.hi : rise.lo, 0);
-  return {id: NO_WALL, comp, loop: NO_WALL, edge: NO_WALL, a, b: c, dir, n, len: rise.hi - rise.lo, tan: tanDeg(rise.deg), form: 'hip', dead: false, plane: NO_WALL};
+  const a = onLineAt(line, forward ? span.lo : span.hi, 0), c = onLineAt(line, forward ? span.hi : span.lo, 0);
+  return {id: NO_WALL, comp, loop: NO_WALL, edge: NO_WALL, a, b: c, dir, n, len: span.hi - span.lo, tan: tanDeg(deg), form: 'hip', dead: false, plane: NO_WALL};
 }
 
 /** A rise and the line it stands on: a union wall's rise, or a covered one (journal decision 243, rule 3). */

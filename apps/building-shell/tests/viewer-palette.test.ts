@@ -1,8 +1,8 @@
 // Spec decision 28 as amended (journal decisions 98 and 105): one fixed colour per ShellKind and per EdgeKind, magenta
 // reserved for the two defects, and measured ΔE76 floors between Edge colours and the fills they lie on (over each
-// fill's whole lit range and its partial tint), each other, and the interaction colours.
+// fill's whole lit range), each other, and the interaction colours.
 import {beforeAll, describe, expect, it} from 'vitest';
-import {EDGE_KINDS, EdgeKind} from '../src/edges.ts';
+import {EDGE_KINDS, EdgeKind, edgesAtVertex} from '../src/edges.ts';
 import {SHELL_FIXTURES} from '../src/fixture.ts';
 import {buildShell} from '../src/shell.ts';
 import type {ShellKind} from '../src/tags.ts';
@@ -10,8 +10,8 @@ import {contrastRatio, deltaE76} from '../src/viewer/colour-metrics.ts';
 import {litShade, litShades} from '../src/viewer/lighting.ts';
 import {
   AXIS_COLOURS, BACKGROUND, CONTRAST_MARGIN, EDGE_KIND_COLOUR, EDGE_KIND_LIES_ON, FLOOR_EDGE_ON_FILL, FLOOR_EDGE_PAIR, FLOOR_INTERACTION,
-  FLOOR_LUMINANCE_CONTRAST, FLOOR_MARGIN, HOVER_COLOUR, MAGENTA, OUTLINE_COLOUR, PIN_COLOUR, SHELL_KIND_COLOUR, SHELL_KINDS, VERTEX_COLOUR,
-  edgeKindsCanMeet, fillShades, lighten, partialColour, readsAsGable, tintShades,
+  FLOOR_LUMINANCE_CONTRAST, FLOOR_MARGIN, HOVER_COLOUR, MAGENTA, PIN_COLOUR, SHELL_KIND_COLOUR, SHELL_KINDS, VERTEX_COLOUR,
+  edgeKindsCanMeet, fillShades, readsAsGable,
 } from '../src/viewer/palette.ts';
 
 /** The spec's decision 10 list, written out so the palette is not checked against a list derived from itself. */
@@ -20,9 +20,6 @@ const DRAWN_KINDS = SPEC_SHELL_KINDS.filter(k => k !== 'Internal');
 
 type EdgeColours = Readonly<Record<EdgeKind, number>>;
 type ShadesOf = (kind: ShellKind) => number[];
-
-/** Every shade a fill and its partial tint can show: what an Edge on that kind must stand out from. */
-const realShades: ShadesOf = kind => [...fillShades(kind), ...tintShades(kind)];
 
 const minDistance = (colour: number, shades: readonly number[]): number => Math.min(...shades.map(s => deltaE76(colour, s)));
 
@@ -47,14 +44,14 @@ function pairViolations(edges: EdgeColours, pairs: readonly (readonly [EdgeKind,
   return pairs.flatMap(([a, b]) => { const d = deltaE76(edges[a], edges[b]); return d < floor ? [`${a} against ${b}: ${d.toFixed(1)} < ${floor}`] : []; });
 }
 
-/** Edge-kind pairs that actually meet at a vertex, across every fixture's shell (journal decision 105, L2). */
+/** Edge-kind pairs that actually meet at a vertex, the kinds of ShellEdges sharing an endpoint, across every fixture's shell (journal decision 105, L2). */
 let meeting: [EdgeKind, EdgeKind][] = [];
 beforeAll(async () => {
   const seen = new Set<string>();
   for (const fixture of SHELL_FIXTURES) {
     const shell = await buildShell(fixture);
     for (const v of shell.vertices) {
-      const kinds = [...new Set(v.edges.map(n => shell.netEdges[n].kind))].sort();
+      const kinds = [...new Set(edgesAtVertex(shell.edges, v.id).map(x => x.kind))].sort();
       for (let i = 0; i < kinds.length; i++) for (let j = i + 1; j < kinds.length; j++) seen.add(`${kinds[i]}|${kinds[j]}`);
     }
   }
@@ -113,20 +110,6 @@ describe('colours are fixed and distinguishable', () => {
     expect(new Set(SHELL_KINDS.map(k => SHELL_KIND_COLOUR[k])).size).toBe(SHELL_KINDS.length);
     expect(new Set(EDGE_KINDS.map(k => EDGE_KIND_COLOUR[k])).size).toBe(EDGE_KINDS.length);
   });
-
-  it('a partial Cell is a lighter shade of its face colour, never equal to it', () => {
-    for (const k of DRAWN_KINDS) {
-      const base = SHELL_KIND_COLOUR[k];
-      const light = partialColour(k);
-      expect(light, k).not.toBe(base);
-      for (const shift of [16, 8, 0]) expect((light >> shift) & 255, `${k} channel ${shift}`).toBeGreaterThanOrEqual((base >> shift) & 255);
-    }
-  });
-
-  it('lighten keeps 0 and reaches white at 1', () => {
-    expect(lighten(0x336699, 0)).toBe(0x336699);
-    expect(lighten(0x336699, 1)).toBe(0xffffff);
-  });
 });
 
 describe(`the ΔE76 floors (journal decisions 98 and 105), each cleared by at least ${FLOOR_MARGIN}`, () => {
@@ -135,8 +118,8 @@ describe(`the ΔE76 floors (journal decisions 98 and 105), each cleared by at le
     expect(deltaE76(0x336699, 0x336699)).toBe(0);
   });
 
-  it(`every Edge colour is at least ${FLOOR_EDGE_ON_FILL} from every shade of every fill it can lie on, its partial tint, and the background`, () => {
-    expect(onFillViolations(EDGE_KIND_COLOUR, realShades, FLOOR_MARGIN)).toEqual([]);
+  it(`every Edge colour is at least ${FLOOR_EDGE_ON_FILL} from every shade of every fill it can lie on, and the background`, () => {
+    expect(onFillViolations(EDGE_KIND_COLOUR, fillShades, FLOOR_MARGIN)).toEqual([]);
   });
 
   it(`Edge kinds that can meet at a vertex are at least ${FLOOR_EDGE_PAIR} apart: by shared face kind, and as actually met across every fixture`, () => {
@@ -147,25 +130,25 @@ describe(`the ΔE76 floors (journal decisions 98 and 105), each cleared by at le
     expect(pairViolations(EDGE_KIND_COLOUR, meeting, FLOOR_MARGIN)).toEqual([]);
   });
 
-  it('the hover and pin colours are distinct from every shade of every fill and tint, every Edge colour and each other', () => {
+  it('the hover and pin colours are distinct from every shade of every fill, every Edge colour and each other', () => {
     for (const [name, c] of [['hover', HOVER_COLOUR], ['pin', PIN_COLOUR]] as const) {
-      for (const k of DRAWN_KINDS) expect(minDistance(c, realShades(k)), `${name} against ${k}`).toBeGreaterThanOrEqual(FLOOR_INTERACTION + FLOOR_MARGIN);
+      for (const k of DRAWN_KINDS) expect(minDistance(c, fillShades(k)), `${name} against ${k}`).toBeGreaterThanOrEqual(FLOOR_INTERACTION + FLOOR_MARGIN);
       for (const k of EDGE_KINDS) expect(deltaE76(c, EDGE_KIND_COLOUR[k]), `${name} against ${k}`).toBeGreaterThanOrEqual(FLOOR_INTERACTION + FLOOR_MARGIN);
     }
     expect(deltaE76(HOVER_COLOUR, PIN_COLOUR)).toBeGreaterThanOrEqual(FLOOR_INTERACTION + FLOOR_MARGIN);
   });
 
-  it('the neutral Cell outline and the vertex dot read on every shade of every fill and tint', () => {
+  it('the vertex dot reads on every shade of every fill', () => {
     for (const k of DRAWN_KINDS) {
-      expect(minDistance(OUTLINE_COLOUR, realShades(k)), `outline on ${k}`).toBeGreaterThanOrEqual(FLOOR_EDGE_ON_FILL);
-      expect(minDistance(VERTEX_COLOUR, realShades(k)), `vertex on ${k}`).toBeGreaterThanOrEqual(FLOOR_INTERACTION);
+      expect(minDistance(VERTEX_COLOUR, fillShades(k)), `vertex on ${k}`).toBeGreaterThanOrEqual(FLOOR_INTERACTION);
     }
   });
 
   it('convicts the colours earlier reviews found failing: the old RingJunction orange and the old ExternalCorner white', () => {
-    const oldRing = onFillViolations({...EDGE_KIND_COLOUR, RingJunction: 0xff9800}, realShades);
+    const oldRing = onFillViolations({...EDGE_KIND_COLOUR, RingJunction: 0xff9800}, fillShades);
     expect(oldRing.some(v => v.startsWith('RingJunction on Gable')), oldRing.join('; ')).toBe(true);
-    const oldCorner = onFillViolations({...EDGE_KIND_COLOUR, ExternalCorner: 0xffffff}, realShades);
+    // With the partial tint gone the white clears the bare floor, by 0.15 of a ΔE: it is convicted by the margin every colour must clear.
+    const oldCorner = onFillViolations({...EDGE_KIND_COLOUR, ExternalCorner: 0xffffff}, fillShades, FLOOR_MARGIN);
     expect(oldCorner.some(v => v.startsWith('ExternalCorner on Wall')), oldCorner.join('; ')).toBe(true);
   });
 
@@ -174,7 +157,7 @@ describe(`the ΔE76 floors (journal decisions 98 and 105), each cleared by at le
     // Against Wall's flat table colour alone the old colour clears the floor...
     const flat: ShadesOf = k => [SHELL_KIND_COLOUR[k]];
     expect(onFillViolations(old, flat).filter(v => v.startsWith('SoffitJunction on Wall'))).toEqual([]);
-    // ...against its real lit range (the fill alone, before any tint) it does not.
+    // ...against its real lit range it does not.
     const lit = onFillViolations(old, fillShades);
     expect(lit.some(v => v.startsWith('SoffitJunction on Wall')), lit.join('; ')).toBe(true);
   });
@@ -187,7 +170,7 @@ describe(`the ΔE76 floors (journal decisions 98 and 105), each cleared by at le
   });
 
   it('convicts the old Verge on Cheek (M2)', () => {
-    const verge = onFillViolations({...EDGE_KIND_COLOUR, Verge: 0x9575cd}, realShades);
+    const verge = onFillViolations({...EDGE_KIND_COLOUR, Verge: 0x9575cd}, fillShades);
     expect(verge.some(v => v.startsWith('Verge on Cheek')), verge.join('; ')).toBe(true);
   });
 

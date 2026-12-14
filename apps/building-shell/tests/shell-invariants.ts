@@ -1,21 +1,22 @@
-// Spec decision 32's invariants and the net's own (journal decisions 58 to 60), as one function returning every
-// violation found, so a sweep of hundreds of builds reports each failing case by name rather than one expect at a time.
+// Spec decision 32's invariants, as one function returning every violation found, so a sweep of hundreds of builds reports each failing case by name rather than one expect at a time.
+import {BuildOptions, DEFAULT_BUILD_OPTIONS} from '../src/build-options.ts';
+import {cricketStubs} from '../src/cricket.ts';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
 import {snapPoint} from '../src/edges.ts';
-import {ShellFace, loopArea, meshPoint} from '../src/faces.ts';
+import {ShellFace, meshPoint} from '../src/faces.ts';
 import type {ShellMesh} from '../src/mesh.ts';
 import type {ShellBuild} from '../src/shell.ts';
 import type {Vec3} from '../src/tags.ts';
 import {CLEAN_TOLERANCE_CM} from '../src/clean.ts';
+import {TroughShell, inverseRidges} from '../src/trough.ts';
 import {UnionFind, makeUnionFind, nextHalf, triOf} from '../src/halfedge.ts';
-import {Segment, add3, dist3, dot3, lineDistance, nearestOnSegments, nearestOnTriangle, scale3, segmentDistance, sub3} from '../src/vec3.ts';
-import {SNAP_STEPS_PER_CM} from '../src/weld.ts';
+import {Segment, add3, cmpPoint, dist3, dot3, lineDistance, nearestOnSegments, nearestOnTriangle, scale3, segmentDistance, sub3} from '../src/vec3.ts';
+import {fanOrderViolations} from './fan-order.ts';
+import {foldViolations} from './roof-coverage.ts';
 import {winningRegionViolations} from './winning-regions.ts';
 
 /** Tagged and summed areas to 0.05 cm², as `union.test.ts` asserts them. */
 export const AREA_TOL = 0.05;
-/** The furthest `snapCm` moves a 3D point: half a 1/1024 cm step on each axis. */
-export const SNAP_MOVE = Math.sqrt(3) / (2 * SNAP_STEPS_PER_CM);
 
 /** Distance between two points: `vec3.ts`'s `dist3`, under the name the test files read it by (N8). */
 export const dist = dist3;
@@ -182,9 +183,6 @@ const triCentroid = (mesh: ShellMesh, t: number): Vec3 => {
   return [x / 3, y / 3, z / 3];
 };
 
-/** Points in order of x, then y, then z. */
-const cmpPoint = (p: Vec3, q: Vec3): number => p[0] - q[0] || p[1] - q[1] || p[2] - q[2];
-
 /** A point as a pin names it: snapped to the 1/1024 cm grid (journal decision 150, F4). */
 export const placeText = (p: Vec3): string => `(${snapPoint(p).join(', ')})`;
 
@@ -293,50 +291,6 @@ export function tagPlaneViolations(b: ShellBuild): string[] {
 }
 
 /**
- * Journal decision 60 (and 110, C3): each vertex lists its NetEdges and Cells in its Cells' counter-clockwise order,
- * each Cell between the side it leaves by and the one it arrives by, and every incidence exactly once. The lists are
- * runs in turn: a run either ends at a gap, or closes on its own first NetEdge, as each sheet's fan does at a pinch
- * (journal decision 110, C1), and a single closed fan is one such run.
- */
-export function cyclicOrderViolations(b: ShellBuild): string[] {
-  const {cells, vertices, netEdges} = b.shell;
-  const out: string[] = [];
-  const edgesAt: number[][] = vertices.map(() => []), cellsAt: number[][] = vertices.map(() => []);
-  for (const n of netEdges) for (const v of n.v) edgesAt[v].push(n.id);
-  for (const c of cells) for (const v of c.corners) cellsAt[v].push(c.id);
-  const sorted = (xs: number[]): string => [...xs].sort((x, y) => x - y).join(',');
-  for (const v of vertices) {
-    let last = -1;
-    let runStart = 0;
-    let arrivedAt = -1;
-    for (const cid of v.cells) {
-      const c = cells[cid];
-      const i = c.corners.indexOf(v.id);
-      const leaving = c.sides[i], arriving = c.sides[(i - 1 + c.corners.length) % c.corners.length];
-      const j = v.edges.indexOf(leaving);
-      if (j !== arrivedAt) runStart = j; // a new run starts after a gap or a closed run
-      const next = v.edges[j + 1] === arriving ? j + 1 : v.edges[runStart] === arriving ? -1 : -2;
-      if (j <= last || next === -2) { out.push(`vertex ${v.id} lists cell ${cid} out of order`); break; }
-      last = j;
-      arrivedAt = next;
-    }
-    if (sorted(v.edges) !== sorted(edgesAt[v.id])) out.push(`vertex ${v.id} does not list each NetEdge once`);
-    if (sorted(v.cells) !== sorted(cellsAt[v.id])) out.push(`vertex ${v.id} does not list each Cell once`);
-  }
-  return out;
-}
-
-/**
- * Every violation of spec decision 32 and of the net's invariants in one build, as text; empty when it passes.
- * - decision 32: Manifold's status OK; closed, with the expected genus; `survivingInternal` 0; `cheeks` as expected;
- *   every Cell's polygon on its face's plane and inside its region; each face's area accounted for (C5); every
- *   output triangle on its tag's plane and wholly in its winning region (WP3.5's `winningRegionViolations`), no
- *   Unclassified Edge, and no ShellEdge joining two faces of one identity (C3);
- * - the net: each face's Cells tile its lattice projection; NetEdges pair Cell sides one to one; every Cell winds
- *   counter-clockwise from outside; vertices are distinct grid points; every vertex names only real faces, and lists
- *   its NetEdges and Cells in decision 60's cyclic order.
- */
-/**
  * Journal decision 156, F8: a roof rising into the floor above names its edges. Every Roof-Underside ShellEdge (F52,
  * `SoffitJunction` by decision 146) as one line with its ends, so a pin on such a shell carries where they are; none
  * when the shell has none.
@@ -347,7 +301,27 @@ export function roofUndersideLines(b: Pick<ShellBuild, 'shell'>): string[] {
   return met.length ? [`${met.length} Roof-Underside Edges: ${places(met.map(e => `${e.kind} ${segmentText(e.a, e.b)}`))}`] : [];
 }
 
-export function invariantViolations(b: ShellBuild, want: ShellExpectation): string[] {
+/**
+ * Covered-storey roofs decision 76 (BSA.D424, BSA.D425): every inverse ridge of a build's shell, as one line naming its ends, its length and its
+ * faces' kinds by storey, so a pin on such a shell carries where it is. No horizontal edge may sit at the minimum meeting of two falling
+ * surfaces, whatever made it, a roof, a wedge or a cricket; the one exemption is a cricket's own stub (`cricketStubs`).
+ */
+export const inverseRidgeViolations = (b: Pick<ShellBuild, 'union'> & {shell: TroughShell}): string[] =>
+  inverseRidges(b.shell, cricketStubs(b.union.plans)).map(r => `inverse ridge ${segmentText(r.a, r.b)}, ${r.length.toFixed(3)} cm, between ${r.sides.map(s => `${s.kind} ${s.storey}`).join(' and ')}`);
+
+/**
+ * Every violation of spec decision 32 in one build, as text; empty when it passes.
+ * - Manifold's status OK; closed, with the expected genus per component; no near contact; `survivingInternal` 0; `cheeks`
+ *   as expected;
+ * - each face's loops and area accounted for (C5); every output triangle on its tag's plane and wholly in its winning
+ *   region (WP3.5's `winningRegionViolations`); no storey's Roof folded (BSA.D412's `foldViolations`); no Unclassified Edge, and no ShellEdge joining two faces of one
+ *   identity (C3);
+ * - no inverse ridge (covered-storey roofs decision 76, `inverseRidgeViolations`), left out for a build whose `options` turn crickets off
+ *   (decision 35, BSA.D431): it holds its troughs;
+ * - vertices are distinct grid points, every vertex names only real faces, and lists them as decisions 38 to 40 order them: sheets by lowest face id, each
+ *   counter-clockwise seen from outside at its least rotation (`fanOrderViolations`).
+ */
+export function invariantViolations(b: ShellBuild, want: ShellExpectation, options: BuildOptions = DEFAULT_BUILD_OPTIONS): string[] {
   const out: string[] = [];
   const {union: u, shell} = b;
   if (u.status !== 'NoError') out.push(`status ${u.status}`);
@@ -367,61 +341,22 @@ export function invariantViolations(b: ShellBuild, want: ShellExpectation): stri
     out.push(`cheeks ${shell.report.cheeks}, expected ${want.cheeks}${at.length ? `, at ${places(at)}` : ''}`);
   }
 
-  const tiled = new Map<number, number>();
-  for (const c of shell.cells) {
-    const f = shell.faces[c.face];
-    const fr = b.frames[c.face];
-    if (!fr) { out.push(`cell ${c.id} on face ${c.face}, which has no lattice`); continue; }
-    for (const p of c.polygon) {
-      const off = Math.abs(dot3(f.normal, p) - f.offset);
-      if (off > SHELL_TOLERANCE_CM) out.push(`cell ${c.id} corner (${p}) lies ${off} off its face's plane`);
-    }
-    const flat = (p: Vec3): Vec3 => [p[fr.s], p[fr.t], 0];
-    const projected: ShellFace = {...f, loops: f.loops.map(l => l.map(flat))};
-    for (const p of c.polygon) if (!planHolds(projected, p[fr.s], p[fr.t])) out.push(`cell ${c.id} corner (${p}) lies outside its face`);
-    const area = loopArea(c.polygon.map(flat), [0, 0, 1]);
-    if (loopArea(c.polygon, f.normal) <= 0) out.push(`cell ${c.id} winds clockwise from outside`);
-    tiled.set(c.face, (tiled.get(c.face) ?? 0) + Math.abs(area));
-  }
-  out.push(...faceLoopViolations(b), ...tagPlaneViolations(b), ...winningRegionViolations(u));
+  out.push(...faceLoopViolations(b), ...tagPlaneViolations(b), ...winningRegionViolations(u), ...foldViolations(u));
   if (shell.report.unclassifiedEdges !== 0) {
     const at = shell.edges.filter(e => e.kind === 'Unclassified').map(e => segmentText(e.a, e.b));
     out.push(`${shell.report.unclassifiedEdges} Unclassified Edges: ${places(at)}`);
   }
+  if (options.crickets) out.push(...inverseRidgeViolations(b));
   for (const e of shell.edges) {
     if (b.faces.identities[e.faces[0]] === b.faces.identities[e.faces[1]]) out.push(`ShellEdge ${e.id} joins two faces of one identity`);
   }
-  b.frames.forEach((fr, f) => {
-    if (!fr) return;
-    const face = shell.faces[f];
-    const r = 3 - fr.s - fr.t;
-    const perimeter = face.loops.reduce((s, l) => s + l.reduce((t, p, i) => t + dist(p, l[(i + 1) % l.length]), 0), 0);
-    const gap = Math.abs((tiled.get(f) ?? 0) - face.area * Math.abs(face.normal[r]));
-    if (gap >= AREA_TOL + SNAP_MOVE * perimeter) out.push(`face ${f}'s Cells miss its projection by ${gap}`);
-  });
-
-  for (const n of shell.netEdges) {
-    if (n.shellEdge < 0) {
-      if (n.cells.length !== 2 || shell.cells[n.cells[0]].face !== shell.cells[n.cells[1]].face) out.push(`interior NetEdge ${n.id} borders cells ${n.cells}`);
-      continue;
-    }
-    const faces = shell.edges[n.shellEdge].faces.filter(f => b.frames[f] !== null).sort();
-    const got = n.cells.map(c => shell.cells[c].face).sort();
-    if (got.join(',') !== faces.join(',')) out.push(`NetEdge ${n.id} on ShellEdge ${n.shellEdge} borders faces ${got}, expected ${faces}`);
-  }
-  for (const c of shell.cells) {
-    c.sides.forEach((s, i) => {
-      const n = shell.netEdges[s];
-      const ends = [c.corners[i], c.corners[(i + 1) % c.corners.length]].sort().join(',');
-      if (!n.cells.includes(c.id) || [...n.v].sort().join(',') !== ends) out.push(`cell ${c.id} side ${i} is not its NetEdge ${s}`);
-    });
-  }
   const keys = new Set(shell.vertices.map(v => v.p.join(',')));
   if (keys.size !== shell.vertices.length) out.push('two vertices share a position');
+  let namesRealFaces = true;
   for (const v of shell.vertices) {
     if (snapPoint(v.p).join(',') !== v.p.join(',')) out.push(`vertex ${v.id} is off the grid`);
-    if (v.faces.some(f => !Number.isInteger(f) || f < 0 || f >= shell.faces.length)) out.push(`vertex ${v.id} names faces ${v.faces}`);
+    if (v.faces.some(f => !Number.isInteger(f) || f < 0 || f >= shell.faces.length)) { namesRealFaces = false; out.push(`vertex ${v.id} names faces ${v.faces}`); }
   }
-  out.push(...cyclicOrderViolations(b));
+  if (namesRealFaces) out.push(...fanOrderViolations(b));
   return out;
 }

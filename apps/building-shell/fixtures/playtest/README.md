@@ -48,7 +48,7 @@ exactly (journal decision 182). A file that is not flagged may still replay in t
 show that it does.
 
 The `riseReplayable` flag means "shown to replay by a port that builds rises, claimed bands and per-stretch settings"
-(BSA.D374). It is the same kind of conservative subset. `riseReplayabilityOf` in [golden.ts](../../src/golden.ts)
+(BSA.D473). It is the same kind of conservative subset. `riseReplayabilityOf` in [golden.ts](../../src/golden.ts)
 holds it true exactly when all of these hold:
 
 - the first six conditions of `cppReplayabilityOf` hold;

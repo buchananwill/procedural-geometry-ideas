@@ -2,12 +2,15 @@
 // before any tag is decided, so every output triangle lies wholly within one winning region. The invariant runs on
 // every fixture and on the robustness sets; the 300 cm cases a corner probe found mislabelled are named regressions.
 import {beforeAll, describe, expect, it} from 'vitest';
-import {SHELL_FIXTURES, STOREY_HEIGHT_CM, ShellFixture, ring} from '../src/fixture.ts';
-import {getManifold} from '../src/manifold.ts';
+import {SHELL_FIXTURES, STOREY_HEIGHT_CM, ShellFixture, named, ring} from '../src/fixture.ts';
+import {imprintRegions} from '../src/imprint.ts';
 import {makeRegionModel} from '../src/regions.ts';
-import {FaceTag} from '../src/tags.ts';
-import {ShellUnion, retagPass, taggedArea, unionParts, unionShell} from '../src/union.ts';
+import {FaceTag, addFace, makeShellTags} from '../src/tags.ts';
+import {triArea} from '../src/mesh.ts';
+import {ShellUnion, retagPass, taggedArea, unionShell} from '../src/union.ts';
+import {FlatPoint, UP, flatMesh, flatPart} from './flat-mesh.ts';
 import {REVIEWER_STOREY_HEIGHT_CM, randomFixtures, sweepFixtures} from './robustness-fixtures.ts';
+import {RISE_FRONTS_CM2, UPPER_WALL_ON_SIDE_CM2, UPPER_WALL_ON_Y0_CM2} from './narrow-upper.ts';
 import {AREA_TOL} from './shell-invariants.ts';
 import {winningRegionViolations} from './winning-regions.ts';
 
@@ -17,27 +20,10 @@ const kindOf = (kind: FaceTag['kind'], storey: number) => (t: FaceTag): boolean 
 const robustnessCases = (h: number): ShellFixture[] => [...sweepFixtures(h), ...randomFixtures(1, 80, h)];
 
 /**
- * The cases the imprint cuts, as measured. At 300 cm: the four a corner probe found mislabelled (P36.089u, P39.376u,
- * P49.583u, P55.984u), and P30.380u and P31.937u, whose straddling triangles the centroid happened to tag right. At
- * 250: P45.085u. Among the fixtures, NarrowUpperStoreyGabled alone (F41). Fuzz47 was cut at both heights until gable
- * rise decision 3 (WP-G2, journal decision 206) made its contested wall a hip with a rise: it needs no cut now, and its
- * test below holds that.
+ * The cases the corner probe found mislabelled: its four that decision 14's clip and the cut cure (journal decision 111), and Fuzz47,
+ * whose contested gable is a hip with a rise (journal decision 206).
  */
-const IMPRINTED: Record<number, string[]> = {
-  300: ['P30.380u', 'P31.937u', 'P36.089u', 'P39.376u', 'P49.583u', 'P55.984u'],
-  250: ['P45.085u'],
-};
-
-/** The 300 cm cases the corner probe found mislabelled (journal decision 111), Fuzz47 apart since WP-G2. */
-const REGRESSIONS = ['P36.089u', 'P39.376u', 'P49.583u', 'P55.984u'];
-
-/** The region invariant's verdict on the same union with the imprint left out: cleaned, then re-tagged as it stands. */
-async function withoutImprint(u: ShellUnion): Promise<string[]> {
-  const wasm = await getManifold();
-  const bare = unionParts(wasm, u.parts, u.tags.planes);
-  const {triTags} = retagPass(u.label, bare.mesh, makeRegionModel(u.parts, u.tags));
-  return winningRegionViolations({...u, mesh: bare.mesh, triTags});
-}
+const CURED_REGRESSIONS = ['P36.089u', 'P39.376u', 'P49.583u', 'P55.984u', 'Fuzz47'];
 
 describe('the imprint on the fixtures (spec decision 15 as amended)', () => {
   const results = new Map<string, ShellUnion>();
@@ -54,21 +40,18 @@ describe('the imprint on the fixtures (spec decision 15 as amended)', () => {
     expect(winningRegionViolations(get(name))).toEqual([]);
   });
 
-  it('cuts NarrowUpperStoreyGabled alone, and leaves it closed', () => {
-    expect(SHELL_FIXTURES.filter(f => get(f.name).imprint.added > 0).map(f => f.name)).toEqual(['NarrowUpperStoreyGabled']);
+  // Covered-storey roofs predictions 54 and 58 (amended): NarrowUpperStoreyGabled, the one fixture the imprint cut (F41), has no
+  // Wall over Gable on y = 0 now, since the lower gable is clipped off the covered stretch.
+  it('finds the winner boundaries of NarrowUpperStoreyGabled and leaves it closed', () => {
+    expect(get('NarrowUpperStoreyGabled').imprint.boundaries).toBeGreaterThan(0);
     const u = get('NarrowUpperStoreyGabled');
-    expect(u.imprint.split).toBeGreaterThan(0);
     expect({status: u.status, closed: u.closed, genus: u.genus}).toEqual({status: 'NoError', closed: true, genus: 0});
   });
 
-  it("gives NarrowUpperStoreyGabled storey 1's Wall 50000 and storey 0's Gable 105884.6 (F41)", () => {
+  it("gives NarrowUpperStoreyGabled storey 1's Wall 50000 on y = 0 and storey 0's Gable 34641 (F41, as prediction 58 changes it)", () => {
     const u = get('NarrowUpperStoreyGabled');
-    expect(Math.abs(taggedArea(u, kindOf('Wall', 1)) - 200 * STOREY_HEIGHT_CM)).toBeLessThan(AREA_TOL);
-    expect(Math.abs(taggedArea(u, kindOf('Gable', 0)) - (90000 * Math.sqrt(3) - 200 * STOREY_HEIGHT_CM))).toBeLessThan(AREA_TOL);
-  });
-
-  it('is what the invariant needs: without it, NarrowUpperStoreyGabled straddles (positive control)', async () => {
-    expect((await withoutImprint(get('NarrowUpperStoreyGabled'))).some(v => v.includes('straddles'))).toBe(true);
+    expect(Math.abs(taggedArea(u, kindOf('Wall', 1)) - (UPPER_WALL_ON_Y0_CM2 + 2 * UPPER_WALL_ON_SIDE_CM2))).toBeLessThan(AREA_TOL);
+    expect(Math.abs(taggedArea(u, kindOf('Gable', 0)) - RISE_FRONTS_CM2)).toBeLessThan(AREA_TOL);
   });
 });
 
@@ -87,38 +70,18 @@ describe.each([REVIEWER_STOREY_HEIGHT_CM, STOREY_HEIGHT_CM])('the imprint on the
     const found = [...results.values()].flatMap(u => winningRegionViolations(u));
     expect(found).toEqual([]);
   });
-
-  it('cuts exactly the measured cases, each left a closed manifold of genus 0', () => {
-    const cut = [...results.values()].filter(u => u.imprint.added > 0);
-    expect(cut.map(u => u.label).sort()).toEqual(IMPRINTED[h]);
-    for (const u of cut) expect({label: u.label, status: u.status, closed: u.closed, genus: u.genus}).toEqual({label: u.label, status: 'NoError', closed: true, genus: 0});
-  });
 });
 
 describe('the corner probe\'s mislabelled cases (journal decision 111): named regressions at 300 cm', () => {
   const all = robustnessCases(REVIEWER_STOREY_HEIGHT_CM);
-  it.each(REGRESSIONS)('%s: straddles without the imprint; with it, is cut and every triangle lies within one region', async name => {
-    const f = all.find(c => c.name === name);
-    if (!f) throw new Error(`no robustness case ${name}`);
-    const u = await unionShell(f);
-    expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(true);
-    expect(u.imprint.split).toBeGreaterThan(0);
+  it.each(CURED_REGRESSIONS)('%s: builds closed, and every triangle lies within one region', async name => {
+    const u = await unionShell(named(all, name, 'the robustness cases'));
     expect(u.closed).toBe(true);
     expect(winningRegionViolations(u)).toEqual([]);
   });
 
-  // WP-G2 (gable rise decision 3, journal decision 206): Fuzz47's contested wall, a whole-wall gable until then, is a hip
-  // with a rise. The straddle the imprint cut was on that gable; the rise leaves none, so nothing is cut, and every
-  // triangle still lies within one region.
-  it('Fuzz47: builds a rise where its contested gable stood, needs no imprint cut, and every triangle lies within one region', async () => {
-    const f = all.find(c => c.name === 'Fuzz47');
-    if (!f) throw new Error('no robustness case Fuzz47');
-    const u = await unionShell(f);
-    expect(u.plans.some(p => p.rises?.length)).toBe(true);
-    expect(u.imprint.added).toBe(0);
-    expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(false);
-    expect(u.closed).toBe(true);
-    expect(winningRegionViolations(u)).toEqual([]);
+  it('Fuzz47 builds a rise where its contested gable stood', async () => {
+    expect((await unionShell(named(all, 'Fuzz47', 'the robustness cases'))).plans.some(p => p.rises?.length)).toBe(true);
   });
 });
 
@@ -135,10 +98,46 @@ const offCentre = (name: string, upper: [number, number, number, number]): Shell
 describe.each([
   ['OffE60', [150, 0, 250, 200]], ['OffF60', [160, 0, 290, 200]], ['OffG60', [350, 0, 450, 200]],
 ] as const)("F-A's reproducer %s", (name, upper) => {
-  it('straddles without the imprint, by the exact test; with it, every triangle lies within one region', async () => {
+  it('has every triangle within one region (prediction 54: no Gable stands on the covered stretch)', async () => {
     const u = await unionShell(offCentre(name, [...upper]));
-    expect((await withoutImprint(u)).some(v => v.includes('straddles'))).toBe(true);
-    expect(u.imprint.split).toBeGreaterThan(0);
     expect(winningRegionViolations(u)).toEqual([]);
+  });
+});
+
+/**
+ * The imprint's cut, anchored on a synthetic mesh (BSA.D416): no production build in the roster needs the cut, since Manifold's triangulation
+ * has not straddled a winner boundary, but decision 15's every triangle within one winning region must hold by construction. A Roof's raw
+ * square and a Wall's, side by side on z = 0, and one output triangle across their shared edge x = 10.
+ */
+describe('the imprint cuts an output triangle that straddles a winner boundary (spec decision 15)', () => {
+  const tags = makeShellTags();
+  const roof = addFace(tags, {kind: 'Roof', storey: 0, wall: -1, plane: 0, part: 0}, UP);
+  const wall = addFace(tags, {kind: 'Wall', storey: 0, wall: 0, plane: -1, part: 1}, UP);
+  const squareOver = (x0: number): FlatPoint[][] => [[[x0, 0], [x0 + 10, 0], [x0 + 10, 10]], [[x0, 0], [x0 + 10, 10], [x0, 10]]];
+  const parts = [flatPart(0, roof, squareOver(0)), flatPart(1, wall, squareOver(10))];
+  const model = makeRegionModel(parts, tags);
+  /** Corners (2, 1), (18, 1), (2, 9): 64 cm^2, of which 16 lie over the Wall's square, right of x = 10. */
+  const straddling: FlatPoint[][] = [[[2, 1], [18, 1], [2, 9]]];
+  const mesh = flatMesh(straddling, roof);
+  const source = (m: typeof mesh, triTags: ReturnType<typeof retagPass>['triTags']) => ({label: 'straddle', mesh: m, tags, parts, triTags});
+
+  it('is straddled without the imprint: the centroid reads Roof for the whole triangle, and the region invariant says so', () => {
+    const bare = retagPass('straddle', mesh, model);
+    expect(bare.triTags.map(t => t.kind)).toEqual(['Roof']);
+    const found = winningRegionViolations(source(mesh, bare.triTags));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain('straddles regions won by');
+  });
+
+  it('cuts the triangle along x = 10, keeps its area, and tags each piece its region\'s winner', () => {
+    const cut = imprintRegions(mesh, model);
+    expect(cut.stats.boundaries).toBeGreaterThan(0);
+    expect(cut.stats.split).toBe(1);
+    expect(cut.stats.added).toBeGreaterThan(0);
+    const {triTags} = retagPass('straddle', cut.mesh, model);
+    expect(winningRegionViolations(source(cut.mesh, triTags))).toEqual([]);
+    const areaOf = (kind: FaceTag['kind']): number => triTags.reduce((s, t, i) => (t.kind === kind ? s + triArea(cut.mesh, i) : s), 0);
+    expect(areaOf('Roof')).toBeCloseTo(48, 6);
+    expect(areaOf('Wall')).toBeCloseTo(16, 6);
   });
 });

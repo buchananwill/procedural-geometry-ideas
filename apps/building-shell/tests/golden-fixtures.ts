@@ -2,7 +2,7 @@
 // every file's text, so the writer (`scripts/export-golden.ts`) and the drift test (golden.test.ts) read the same bytes.
 // - one `<fixture>.json` per named fixture that builds: its BuildingShell;
 // - one `<fixture>.union.json` beside it: its union stages (raw parts, boolean output, final tagged mesh);
-// - one `<fixture>.input.json` for each fixture `cppReplayable` or `riseReplayable` (BSA.D374), `writeInput` of it
+// - one `<fixture>.input.json` for each fixture `cppReplayable` or `riseReplayable` (BSA.D473), `writeInput` of it
 //   (decision 152), or the document it was read from (decision 161, finding 3), whether it builds or throws (decision
 //   161, finding 1);
 // - `manifest.json`: every named fixture with both replay flags and every reason each is false, one string each
@@ -15,28 +15,29 @@
 // `cppReplayable` or `riseReplayable`, and so is read by `readInput` (decision 158, 2), and a fixture read from a document is read from one
 // `readInput` accepts (`fileGolden`). So spec 16's refusals have no golden: their oracle is the unit tests
 // (tests/wire-input.test.ts).
+import {z} from 'zod';
 import {errorMessage} from '../src/errors.ts';
 import {EXPORTED_FIXTURES, HOLED_FIXTURES, RING_SIDES, RISE_FIXTURES, RingSides, ShellFixture, fixtureByName, ring} from '../src/fixture.ts';
 import {
-  GOLDEN_SCHEMA, GenusPerComponent, GoldenEntry, GoldenManifest, GoldenManifestSchema, MANIFEST_FILE, ReplayFields, ResidueClass, cppReplayabilityOf,
-  goldenText, riseReplayabilityOf, unionStages,
+  GOLDEN_SCHEMA, GenusPerComponent, GoldenEntry, GoldenEntrySchema, GoldenManifest, GoldenManifestSchema, MANIFEST_FILE, ReplayFields, ResidueClass,
+  cppReplayabilityOf, goldenText, riseReplayabilityOf, unionStages,
 } from '../src/golden.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
 import {withFileModelIndices} from '../src/wire/dump.ts';
 import {AdaptedInput, readInput, writeInput} from '../src/wire/input-adapter.ts';
 import type {BuildingShellInputV2} from '../src/wire/input-types.ts';
 import {
-  CAP_CHAIN_SEED, OFF_CENTRE_COURTYARD, F2_COURTYARDS, FULL_WINGS_PROBE, PINCH_SEEDS, RosterPitchName, UPPER_U_EDGE_CONTACT,
+  CAP_CHAIN_SEED, DRAWS_PER_SEED, OFF_CENTRE_COURTYARD, F2_COURTYARDS, FULL_WINGS_PROBE, PINCH_SEEDS, RosterPitchName, UPPER_U_EDGE_CONTACT,
   courtyardJutFixtures, flushOverReflexFixture, gapFixture, nudgeFixtures, pitchEndFixtures, randomCourtyardFixtures, randomSplitCourtyardFixtures,
-  randomUFixtures, rosterPitchCases, seededFixture, splitBandFixture,
+  SeededGenerator, rosterPitchCases, seededFixture, splitBandFixture, U8_SEED_6_H300,
 } from './robustness-fixtures.ts';
 import {rosterGenus} from './roster-genus.ts';
 import {PinOutcome, PinRecord, ResiduePin, pinClass, throwsOutcome} from './pin-table.ts';
 import {
-  COURTYARD_DEFECTS, GAP_DEFECTS, NUDGE_DEFECTS, PITCH_END_DEFECTS, ROSTER_PITCH_DEFECTS, SPLIT_COURTYARD_DEFECTS, SeededKey,
+  GAP_DEFECTS, NUDGE_DEFECTS, SPLIT_COURTYARD_DEFECTS, SeededKey,
   seededKey,
 } from './residue-pins.ts';
-import {componentGenera, invariantViolations, roofUndersideLines} from './shell-invariants.ts';
+import {componentGenera, invariantViolations} from './shell-invariants.ts';
 import {NamedFixture, shellFixture} from './test-builds.ts';
 import {ASYMMETRIC_L, rotatedSparse, scrambled} from './wire-round-trip-cases.ts';
 
@@ -57,11 +58,10 @@ export interface GoldenBase { fixture: ShellFixture; expectedGenus: GenusPerComp
 export interface CleanGolden extends GoldenBase { clean: true }
 
 /**
- * A residue (journal decisions 158, 3, 160, B2, and 161, Info): its class by its stable name, its robustness pin,
- * verbatim, its violations or `throwsOutcome` of its error, as the robustness sweeps measure it, and `located` where
- * that measure names its Roof-Underside edges (`roofUndersideLines`, decision 156, F8).
+ * A residue (journal decisions 158, 3, 160, B2, and 161, Info): its class by its stable name, and its robustness pin,
+ * verbatim, its violations or `throwsOutcome` of its error, as the robustness sweeps measure it.
  */
-export interface ResidueGolden extends GoldenBase { clean: false; residueClass: ResidueClass; pin: PinOutcome; located: boolean }
+export interface ResidueGolden extends GoldenBase { clean: false; residueClass: ResidueClass; pin: PinOutcome }
 
 /** One golden fixture: clean, or a residue with its class and pin (journal decision 160, B2). */
 export type GoldenFixture = CleanGolden | ResidueGolden;
@@ -69,14 +69,14 @@ export type GoldenFixture = CleanGolden | ResidueGolden;
 const cleanGolden = (fixture: ShellFixture, expectedGenus: GenusPerComponent): CleanGolden => ({clean: true, fixture, expectedGenus});
 
 /** A residue from its pin: the pin's outcome, and its class, its cause's or its own (`pinClass`, decision 163, N3). */
-const residueOfPin = (fixture: ShellFixture, expectedGenus: GenusPerComponent, pin: ResiduePin, located = false): ResidueGolden =>
-  ({clean: false, fixture, expectedGenus, residueClass: pinClass(pin), pin: pin.outcome, located});
+const residueOfPin = (fixture: ShellFixture, expectedGenus: GenusPerComponent, pin: ResiduePin): ResidueGolden =>
+  ({clean: false, fixture, expectedGenus, residueClass: pinClass(pin), pin: pin.outcome});
 
 /** A residue from its pin table: the pin must be there, since a residue golden with no pin ties to nothing. */
-function residueGolden<K extends string>(fixture: ShellFixture, expectedGenus: GenusPerComponent, table: PinRecord<K, ResiduePin>, key: K, located = false): ResidueGolden {
+function residueGolden<K extends string>(fixture: ShellFixture, expectedGenus: GenusPerComponent, table: PinRecord<K, ResiduePin>, key: K): ResidueGolden {
   const pin = table[key];
   if (!pin) throw new Error(`no pin ${key}`);
-  return residueOfPin(fixture, expectedGenus, pin, located);
+  return residueOfPin(fixture, expectedGenus, pin);
 }
 
 /**
@@ -98,12 +98,6 @@ const named = (f: ShellFixture, name: string): ShellFixture => ({...f, name});
 /** A seeded case's golden name, `<name>Seed<seed>h<height>`: a file name, where its pin key holds `/`. */
 const seededName = (name: string, seed: number | string, h: number | string): string => `${name}Seed${seed}h${h}`;
 
-/** The draws per seed the robustness tests measure the seeded generators' pins over. */
-const DRAWS_PER_SEED = 40;
-
-/** A seeded generator: `count` draws of `seed` at storey height `h`, named by the name type `N`. */
-type SeededGenerator<N extends string> = (seed: number, count: number, h: number) => NamedFixture<N>[];
-
 /**
  * One pinned case of a seeded generator, stated once (journal decision 160, N1): its fixture, renamed by `seededName`,
  * and its pin, keyed by `seededKey`.
@@ -115,16 +109,12 @@ function seededResidue<N extends string>(gen: SeededGenerator<N>, table: PinReco
   return residueGolden(named(f, seededName(name, seed, h)), expectedGenus, table, key);
 }
 
-/**
- * One case of the widened pitch sweep (`rosterPitchCases`), stated once (journal decision 160, N1): its roster fixture
- * and genus read from its name, renamed `as` without its `@` and `/` for a file name, and its pin, located, as the sweep
- * measures it.
- */
-function rosterPitchResidue(name: RosterPitchName, as: string): ResidueGolden {
+/** One case of the widened pitch sweep as a clean golden, which asserts the correct result with no pin: it is refused while it measures a defect (BSA.D462). */
+function rosterPitchClean(name: RosterPitchName, as: string): CleanGolden {
   const roster = name.slice(0, name.indexOf('@'));
   const c = rosterPitchCases([fixtureByName(roster)]).find(x => x.name === name);
   if (!c) throw new Error(`no roster pitch case ${name}`);
-  return residueGolden(named(c.fixture, as), rosterGenus(roster), ROSTER_PITCH_DEFECTS, name, true);
+  return cleanGolden(named(c.fixture, as), rosterGenus(roster));
 }
 
 /** One case of a named generator by its name. */
@@ -214,7 +204,7 @@ export const MODEL_ORDER_ORACLES: readonly CleanGolden[] = MODEL_ORDER_CONFLICTS
  * - The `*FileReversed` goldens (`MODEL_ORDER_ORACLES`).
  *
  * Spec 16's run snap order has no golden: since journal decision 179, finding 1, a document with a multi-run side is
- * never flagged C++-replayable, and the multi-run documents `riseReplayable` admits (BSA.D374) are `writeInput`'s,
+ * never flagged C++-replayable, and the multi-run documents `riseReplayable` admits (BSA.D473) are `writeInput`'s,
  * whose runs meet exactly, with no slack, gap or sliver to snap. Its oracle is the hand-edited playtest seed
  * `fixtures/playtest/prototype-seed.0.MultiRunSide.0.input.json`, the dump `seedStem(MULTI_RUN_SEED)` of subject
  * `MULTI_RUN_SEED`, held to `multiRunDocument` by tests/wire-seeds.test.ts and ingested by tests/playtest-ingest.test.ts.
@@ -253,7 +243,7 @@ export const RING_DROP_ORACLES: readonly CleanGolden[] = [cleanGolden(namedCase(
  * - U8 (edge contact between opposite coplanar faces): s6h300 U8, until journal decision 272 (WP-C3) labelled its tuck,
  *   emptying the class; the case is kept as a clean tuck oracle (`TUCK_ORACLES`);
  * - a δ-nudge (decision 122's G5): ApexEdge5;
- * - a pitch-end throw (decision 143): G5.86h250;
+ * - a pitch-end throw (decision 143): G5.86h250, until the Cell removal (BSA.D398) cured it: it is now `CELL_REMOVAL_PROMOTIONS`;
  * - Courtyard at content's 22.5° and 45°, laid by side axis (decision 148, F3): its cut-piece overshoot;
  * - BridgeOverBlock at 45° (F52): its block's roof meeting the bridge's floor, genus 2 against 1, with its
  *   Roof-Underside edges' ends, as its pin carries them;
@@ -276,8 +266,6 @@ export const RING_DROP_ORACLES: readonly CleanGolden[] = [cleanGolden(namedCase(
 export const RESIDUE_CLASSES: readonly ResidueGolden[] = [
   seededResidue(randomSplitCourtyardFixtures, SPLIT_COURTYARD_DEFECTS, 1, 'SplitCourt1', 250, [1]),
   residueGolden(namedCase(nudgeFixtures(), 'ApexEdge5'), [0], NUDGE_DEFECTS, 'ApexEdge5'),
-  residueGolden(namedCase(pitchEndFixtures(), 'G5.86h250'), [0], PITCH_END_DEFECTS, 'G5.86h250'),
-  rosterPitchResidue('BridgeOverBlock@45', 'BridgeOverBlockAt45'),
 ];
 
 /**
@@ -290,27 +278,25 @@ export const HOLED_ROOF_PROMOTIONS: readonly CleanGolden[] = [
     if (!f) throw new Error('no case s7h250/Court14');
     return cleanGolden(named(f, seededName('Court14', 7, 250)), [1]);
   })(),
-  (() => {
-    const c = rosterPitchCases([fixtureByName('Courtyard')]).find(x => x.name === 'Courtyard@22.5/45s');
-    if (!c) throw new Error('no roster pitch case Courtyard@22.5/45s');
-    return cleanGolden(named(c.fixture, 'CourtyardAt22.5-45s'), rosterGenus('Courtyard'));
-  })(),
+  rosterPitchClean('Courtyard@22.5/45s', 'CourtyardAt22.5-45s'),
 ];
+
+/**
+ * Cell removal decision 52: the residue golden the Cell removal cured, promoted to a clean golden under its name. G5.86h250,
+ * the low-pitch pocket class's one golden, threw only in Cell laying, and builds clean without Cells.
+ */
+export const CELL_REMOVAL_PROMOTIONS: readonly CleanGolden[] = [cleanGolden(namedCase(pitchEndFixtures(), 'G5.86h250'), [0])];
 
 /**
  * Journal decision 272 (WP-C3): the tuck oracle. s6h300 U8, once the U8 class's representative, builds clean with its
  * union's tuck labelled Tuck on both layers, so the port can check its own tuck pass against it.
  */
-export const TUCK_ORACLES: readonly CleanGolden[] = (() => {
-  const f = randomUFixtures(6, DRAWS_PER_SEED, 300).find(x => x.name === 'U8');
-  if (!f) throw new Error('no case s6h300/U8');
-  return [cleanGolden(named(f, seededName('U8', 6, 300)), [0])];
-})();
+export const TUCK_ORACLES: readonly CleanGolden[] = [cleanGolden(named(U8_SEED_6_H300, seededName('U8', 6, 300)), [0])];
 
 /**
  * Journal decisions 237 and 243: the rise fixtures that build a Cheek, left out of the golden set. A Cheek there is a fact,
  * pinned exactly by `tests/rise.test.ts`'s `CHEEKS`; but the writer enrols a violation only as a residue, and a residue
- * golden of a rise shipped no input when this was ruled (decision 17; BSA.D374 now ships one where it is
+ * golden of a rise shipped no input when this was ruled (decision 17; BSA.D473 now ships one where it is
  * `riseReplayable`), which the viewer's defect cases cannot load.
  * `OppositeGablesTPartFacing`'s S rise runs at full height to the N wall's line (rule 1), and over x [400, 450] that line
  * is the stem's S side, under no gable: the rise's end standing above the stem's roof there is a Cheek.
@@ -320,7 +306,7 @@ export const RISE_FIXTURES_WITH_CHEEKS: readonly string[] = ['OppositeGablesTPar
 /**
  * Gable rise decisions 1 to 12: every rise fixture (`RISE_FIXTURES`) but those with a Cheek, each clean, the courtyards'
  * genus 1. Every one that builds a rise is marked not yet `cppReplayable` (decision 17); each that is `riseReplayable`
- * (BSA.D374) ships its input for a port that builds rises.
+ * (BSA.D473) ships its input for a port that builds rises.
  */
 export const RISE_GOLDENS: readonly CleanGolden[] = RISE_FIXTURES.filter(f => !RISE_FIXTURES_WITH_CHEEKS.includes(f.name))
   .map(f => cleanGolden(f, f.name.startsWith('Courtyard') ? [1] : [0]));
@@ -333,6 +319,9 @@ const HOLED_GENUS: Readonly<Record<string, GenusPerComponent>> = {
   TwoCourtyards: [2], CourtyardInCourtyard: [1, 1], TwoHolesProbe: [2], TwoCourtyardsDraft: [2],
 };
 export const HOLED_GOLDENS: readonly CleanGolden[] = HOLED_FIXTURES.map(f => cleanGolden(f, HOLED_GENUS[f.name] ?? [1]));
+
+/** The near-touching pair `GAP_DEFECTS` still pins: its islands 1/1024 cm apart, offset. */
+const GAP_OFFSET_1 = gapFixture('Offset', 1);
 
 /**
  * Journal decision 129: every named fixture, the roster, the Ring-conflict pairs, the four Port fixtures and the
@@ -350,10 +339,13 @@ export const GOLDEN_FIXTURES: readonly GoldenFixture[] = [
   // Holed roof decision 48: promoted, its cut-piece overshoot cured with the cut.
   cleanGolden(OFF_CENTRE_COURTYARD, [1]),
   ...F2_COURTYARDS.map(f => cleanGolden(named(f, f.name.replace(/^s(\d)h(\d+)\/(.*)$/, (_, s: string, h: string, n: string) => seededName(n, s, h))), [1])),
-  ...(['Aligned', 'Offset'] as const).map(kind => gapFixture(kind, 1)).map(f => residueGolden(f, [0, 0], GAP_DEFECTS, f.name)),
+  cleanGolden(gapFixture('Aligned', 1), [0, 0]),
+  residueGolden(GAP_OFFSET_1, [0, 0], GAP_DEFECTS, GAP_OFFSET_1.name),
   ...RULE_ORACLES,
   ...HOLED_ROOF_PROMOTIONS,
+  ...CELL_REMOVAL_PROMOTIONS,
   ...RESIDUE_CLASSES,
+  rosterPitchClean('BridgeOverBlock@45', 'BridgeOverBlockAt45'),
   ...RING_DROP_ORACLES,
   ...TUCK_ORACLES,
   ...RISE_GOLDENS,
@@ -369,15 +361,18 @@ function residueClassOf(g: GoldenFixture, outcome: PinOutcome): ResidueClass {
   return g.residueClass;
 }
 
+/** What one golden fixture writes: its files by name, with their text, and its manifest entry. */
+export interface GoldenBuilt { files: Map<string, string>; entry: GoldenEntry }
+
 /**
- * BSA.D374: a golden document's replay fields, its two flags with their reasons and, where either holds, its input,
+ * BSA.D473: a golden document's replay fields, its two flags with their reasons and, where either holds, its input,
  * `<fixture>.input.json`. The writer asserts that every `cppReplayable` document is `riseReplayable`, and refuses to
  * write the golden set where one is not.
  */
 export function replayFields(fixture: string, document: BuildingShellInputV2): ReplayFields {
   const cpp = cppReplayabilityOf(document), rise = riseReplayabilityOf(document), input = `${fixture}.input.json`;
   if (cpp.cppReplayable) {
-    if (!rise.riseReplayable) throw new Error(`${fixture} is cppReplayable but not riseReplayable (${rise.riseReasons.join('; ')}): BSA.D374 holds every cppReplayable fixture riseReplayable`);
+    if (!rise.riseReplayable) throw new Error(`${fixture} is cppReplayable but not riseReplayable (${rise.riseReasons.join('; ')}): BSA.D473 holds every cppReplayable fixture riseReplayable`);
     return {cppReplayable: true, riseReplayable: true, input};
   }
   return rise.riseReplayable
@@ -386,45 +381,152 @@ export function replayFields(fixture: string, document: BuildingShellInputV2): R
 }
 
 /**
- * Every golden file by name, with its text: what the writer writes and the drift test compares byte for byte. Each
- * manifest entry is built as one member of `GoldenEntry`'s union (journal decision 155, B10), in the manifest's key
- * order: the fixture, its replay fields (`replayFields`: both flags, their reasons, and its input where either holds),
- * its expected and measured genus, whether it is clean and its class, then its files, report and violations, or its
- * error.
+ * One golden fixture built, and written as the set writes it. Each manifest entry is built as one member of `GoldenEntry`'s union
+ * (journal decision 155, B10), in the manifest's key order: the fixture, its replay fields (`replayFields`: both flags, their reasons,
+ * and its input where either holds), its expected and measured genus, whether it is clean and its class, then its files, report and
+ * violations, or its error. Throws where the fixture cannot be written: a clean golden whose build measures a defect no pin enrols
+ * (`residueClassOf`).
  */
-export async function goldenFiles(): Promise<Map<string, string>> {
+export async function goldenBuilt(g: GoldenFixture): Promise<GoldenBuilt> {
   const files = new Map<string, string>();
-  const entries: GoldenEntry[] = [];
-  for (const g of GOLDEN_FIXTURES) {
-    const f = g.fixture, fixture = f.name, expectedGenus = [...g.expectedGenus], located = !g.clean && g.located;
-    const document = goldenInput(g), replay = replayFields(fixture, document);
-    // Decision 161, finding 1, and BSA.D374: a fixture either flag replays ships its input whether it builds or throws.
-    if ('input' in replay) files.set(replay.input, goldenText(document));
-    let b: ShellBuild;
-    try {
-      b = await buildShellDetailed(f);
-    } catch (e) {
-      const error = errorMessage(e), residueClass = residueClassOf(g, [throwsOutcome(error)]);
-      entries.push({fixture, ...replay, expectedGenus, clean: false, residueClass, error});
-      continue;
-    }
-    const shell = `${fixture}.json`, union = `${fixture}.union.json`, measuredGenus = componentGenera(b.union.mesh);
-    // Decision 161, finding 3: a shell read from a document names the document's own Rings and sides, and so does its
-    // report's warning of dropped Rings (journal decisions 261 and 262), in the shell file and the manifest alike.
-    const out = g.file ? withFileModelIndices(b.shell, g.file.read) : b.shell;
-    // Measured as its pin is (decision 158, 3): a located residue names its Roof-Underside edges too.
-    const report = out.report, violations = [...invariantViolations(b, {genus: expectedGenus, cheeks: 0}), ...(located ? roofUndersideLines(b) : [])];
-    files.set(shell, goldenText(out));
-    files.set(union, goldenText(unionStages(fixture, b.union)));
-    entries.push(violations.length
-      ? {fixture, ...replay, expectedGenus, measuredGenus, clean: false, residueClass: residueClassOf(g, violations), shell, union, report, violations}
-      : {fixture, ...replay, expectedGenus, measuredGenus, clean: true, shell, union, report, violations: []});
+  const f = g.fixture, fixture = f.name, expectedGenus = [...g.expectedGenus];
+  const document = goldenInput(g), replay = replayFields(fixture, document);
+  // Decision 161, finding 1, and BSA.D473: a fixture either flag replays ships its input whether it builds or throws.
+  if ('input' in replay) files.set(replay.input, goldenText(document));
+  let b: ShellBuild;
+  try {
+    b = await buildShellDetailed(f);
+  } catch (e) {
+    const error = errorMessage(e), residueClass = residueClassOf(g, [throwsOutcome(error)]);
+    return {files, entry: {fixture, ...replay, expectedGenus, clean: false, residueClass, error}};
   }
-  const manifest: GoldenManifest = {schema: GOLDEN_SCHEMA, fixtures: entries};
+  const shell = `${fixture}.json`, union = `${fixture}.union.json`, measuredGenus = componentGenera(b.union.mesh);
+  // Decision 161, finding 3: a shell read from a document names the document's own Rings and sides, and so does its
+  // report's warning of dropped Rings (journal decisions 261 and 262), in the shell file and the manifest alike.
+  const out = g.file ? withFileModelIndices(b.shell, g.file.read) : b.shell;
+  const report = out.report, violations = invariantViolations(b, {genus: expectedGenus, cheeks: 0});
+  files.set(shell, goldenText(out));
+  files.set(union, goldenText(unionStages(fixture, b.union)));
+  const entry: GoldenEntry = violations.length
+    ? {fixture, ...replay, expectedGenus, measuredGenus, clean: false, residueClass: residueClassOf(g, violations), shell, union, report, violations}
+    : {fixture, ...replay, expectedGenus, measuredGenus, clean: true, shell, union, report, violations: []};
+  return {files, entry};
+}
+
+/** Every golden file by name, with its text, from the fixtures built: their files in order, and the manifest of their entries last. */
+export function goldenFilesOf(built: readonly GoldenBuilt[]): Map<string, string> {
+  const files = new Map(built.flatMap(b => [...b.files]));
+  const manifest: GoldenManifest = {schema: GOLDEN_SCHEMA, fixtures: built.map(b => b.entry)};
   // The type cannot refuse an entry holding both files and an error, since some member of the union holds each key;
   // the schema does (decision 155, B10 and N5), so the writer never writes one. Its output is discarded: the text keeps
   // the entries' own key order.
   GoldenManifestSchema.parse(manifest);
   files.set(MANIFEST_FILE, `${JSON.stringify(manifest, null, 1)}\n`);
   return files;
+}
+
+/** A golden the writer refuses: its fixture, and the error that refuses it. */
+export interface GoldenRefusal { fixture: string; error: string }
+
+/** What the writer writes and the drift test compares byte for byte: every golden file by name with its text, and the goldens refused. */
+export interface GoldenExport { files: Map<string, string>; refusals: GoldenRefusal[] }
+
+/**
+ * The cricket-residuals note's class (`ISSUE-building-shell-cricket-residuals.md`) of each golden the writer refuses, which stays red under
+ * that note and is never enrolled by a pin (BSA.D266, BSA.D450).
+ */
+export const REFUSED_GOLDEN_CLASSES: Readonly<Record<string, string>> = {
+  GapAligned1: 'class 3, a cricket across two islands',
+  Seed4Fuzz134h250: "class 4, decision 33's end check at the front end",
+  Seed4Fuzz134h300: "class 4, decision 33's end check at the front end",
+  BridgeOverBlockAt45: 'class 10, a pre-cricket defect, a roof meeting the floor above',
+};
+
+/** The files a fixture writes, by name: its shell, its union stages and its input. */
+export const filesOfFixture = (fixture: string): string[] => [`${fixture}.json`, `${fixture}.union.json`, `${fixture}.input.json`];
+
+/** A committed manifest as an earlier export wrote it, which may predate `report.pointSinks`: its entries as records, which keep their keys in the order written. */
+const CommittedManifestSchema = z.object({fixtures: z.array(z.record(z.string(), z.unknown()))});
+
+/** A committed entry's report as a record. */
+const CommittedReportSchema = z.record(z.string(), z.unknown());
+
+/** The entries of a committed manifest's text, as records: malformed JSON is raised as a named error (TSAFE.R4), not as the parser's. */
+function committedEntries(manifestText: string): Record<string, unknown>[] {
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(manifestText);
+  } catch (e) {
+    throw new Error(`the committed manifest ${MANIFEST_FILE} is no JSON: ${errorMessage(e)}`, {cause: e});
+  }
+  return CommittedManifestSchema.parse(manifest).fixtures;
+}
+
+/** The committed manifest, read once: its entries, or the error that makes it unreadable, which each refused golden then names. */
+type CommittedManifest = {entries: Record<string, unknown>[]} | {error: unknown};
+
+/** `manifestText` read as a committed manifest; a set with no manifest holds no entry. */
+function readCommittedManifest(manifestText: string | undefined): CommittedManifest {
+  if (manifestText === undefined) return {entries: []};
+  try {
+    return {entries: committedEntries(manifestText)};
+  } catch (error) {
+    return {error};
+  }
+}
+
+/** Whether `x` is a manifest entry, the value itself kept: a parse would write its keys in the schema's order, and a kept entry stands as committed. */
+const isGoldenEntry = (x: unknown): x is GoldenEntry => GoldenEntrySchema.safeParse(x).success;
+
+/**
+ * A refused golden as the committed set holds it (BSA.D450): its committed files, and its committed manifest entry with one addition, `report.pointSinks: []`
+ * where an earlier export wrote none, since the manifest's schema requires the field (BSA.D444) and every golden measures no sink. Undefined where the
+ * committed set holds no entry of the fixture, which has nothing to keep; throws where the committed manifest is unreadable or holds a malformed entry.
+ */
+function keptGolden(fixture: string, committed: (name: string) => string | undefined, manifest: CommittedManifest): GoldenBuilt | undefined {
+  if ('error' in manifest) throw manifest.error;
+  const entry = manifest.entries.find(e => e.fixture === fixture);
+  if (!entry) return undefined;
+  const report = CommittedReportSchema.safeParse(entry.report);
+  const kept = report.success && !('pointSinks' in report.data) ? {...entry, report: {...report.data, pointSinks: []}} : entry;
+  const files = new Map<string, string>();
+  for (const name of filesOfFixture(fixture)) {
+    const text = committed(name);
+    if (text !== undefined) files.set(name, text);
+  }
+  if (!isGoldenEntry(kept)) throw new Error(`${fixture}: its committed manifest entry is no manifest entry`);
+  return {files, entry: kept};
+}
+
+/**
+ * One golden the writer refuses (BSA.D461, F24): its refusal, and the committed golden it keeps (`keptGolden`), none where the committed set holds none.
+ * A committed golden that cannot be kept is a refusal still, which names both errors.
+ */
+function refused(fixture: string, error: unknown, committed: (name: string) => string | undefined, manifest: CommittedManifest): {refusal: GoldenRefusal; kept: GoldenBuilt[]} {
+  const refusal: GoldenRefusal = {fixture, error: errorMessage(error)};
+  try {
+    const kept = keptGolden(fixture, committed, manifest);
+    return {refusal, kept: kept ? [kept] : []};
+  } catch (keptError) {
+    return {refusal: {...refusal, error: `${refusal.error}; its committed golden could not be kept: ${errorMessage(keptError)}`}, kept: []};
+  }
+}
+
+/**
+ * Every golden file by name, with its text, and each golden refused: a refused golden keeps its committed files and manifest entry (`keptGolden`) so
+ * the set loses nothing it already holds, and every other golden is written as built. `committed` reads one committed file's text, or undefined.
+ */
+export async function goldenExport(committed: (name: string) => string | undefined, fixtures: readonly GoldenFixture[] = GOLDEN_FIXTURES): Promise<GoldenExport> {
+  const manifest = readCommittedManifest(committed(MANIFEST_FILE));
+  const built: GoldenBuilt[] = [], refusals: GoldenRefusal[] = [];
+  for (const g of fixtures) {
+    try {
+      built.push(await goldenBuilt(g));
+    } catch (e) {
+      const {refusal, kept} = refused(g.fixture.name, e, committed, manifest);
+      refusals.push(refusal);
+      built.push(...kept);
+    }
+  }
+  return {files: goldenFilesOf(built), refusals};
 }

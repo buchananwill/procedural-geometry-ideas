@@ -1,4 +1,4 @@
-// `building-shell/input@2` (journal decisions 124 to 128, 136 to 140 and 371): the stand-in generated schema, its
+// `building-shell/input@2` (journal decisions 124 to 128, 136 to 140 and 470): the stand-in generated schema, its
 // refinement layer with the USTRUCT defaults and the versions it reads, and the adapter's refusals, snapping, flags and
 // information.
 import {describe, expect, it} from 'vitest';
@@ -128,7 +128,7 @@ describe('the refinement layer', () => {
   });
 });
 
-/** The three keys a solved run gained in version 2 (journal decision 371). */
+/** The three keys a solved run gained in version 2 (journal decision 470). */
 const RUN_KEYS_OF_V2 = ['maxHeightCm', 'facing', 'bStandsApart'] as const;
 
 /** `doc` as JSON at `schemaVersion` `version`, every run's version-2 keys dropped when `dropRunKeys`. */
@@ -139,7 +139,7 @@ function atVersion(doc: BuildingShellInputV2, version: number, dropRunKeys = fal
   return v;
 }
 
-describe('the schema versions (journal decision 371)', () => {
+describe('the schema versions (journal decision 470)', () => {
   /** A file whose runs carry every one of the three keys at other than its default, so dropping them is seen. */
   const settled = (): BuildingShellInputV2 => writeInput(shellFixture('Settled', [
     ring([0, 0, 1000, 400], 0, 1, 40, {W: {form: 'gable', deg: 40, runs: [{from: 0, to: 400, form: 'gable', maxHeight: 120, facing: 'whole', apart: true}]}}),

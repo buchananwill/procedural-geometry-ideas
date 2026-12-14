@@ -1,2 +1,2 @@
-# BSA.D377: the holed fixtures' export is held byte for byte by a drift test in core's suite, pinned to LF on every platform.
+# BSA.D476: the holed fixtures' export is held byte for byte by a drift test in core's suite, pinned to LF on every platform.
 holed-fixtures.json text eol=lf

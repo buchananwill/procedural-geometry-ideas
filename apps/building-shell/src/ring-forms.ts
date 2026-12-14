@@ -7,6 +7,7 @@
 // forms.
 import {RING_SIDES, RISE_FACINGS, RISE_LIMITS, RiseFacing, RiseLimit, RingForm, RingSide, SideForm, SideRun, StoreyRing} from './fixture.ts';
 import {PlanRefusal} from './errors.ts';
+import {sortedUnique} from './numbers.ts';
 import {PinchError, Pt, Rect, Sel, unionLoops} from './roof/model.ts';
 
 /** A wall's inward normal, as roof-gable's `Sel.n` names it. */
@@ -237,7 +238,7 @@ function extentsOf(rings: StoreyRing[], run: WallLine): WallExtent[] {
       }
     }
   }
-  const stops = [...cuts].sort((a, b) => a - b);
+  const stops = sortedUnique(cuts);
   const out: WallExtent[] = [];
   // The piece before, as claimed: a merged extent keeps the lowest index, so the stretch `joins` reads is this one's.
   let prev: Claim | undefined;
@@ -287,7 +288,7 @@ export function claimedBands(rings: StoreyRing[], line: LineId): GableRise[] {
       for (const s of [lines[side].lo, lines[side].hi, ...(ring.sides?.[side]?.runs ?? []).flatMap(r => runSpan(ring.rect, side, r))]) stops.add(s);
     }
   }
-  const st = [...stops].sort((a, b) => a - b);
+  const st = sortedUnique(stops);
   const out: GableRise[] = [];
   let cur: GableRise | undefined;
   // The claim `cur` last grew by, for `joins`.
@@ -317,16 +318,8 @@ export function claimedBands(rings: StoreyRing[], line: LineId): GableRise[] {
 const lowestIndex = (xs: readonly WallExtent[]): WallExtent =>
   xs.reduce((a, b) => (b.ring < a.ring || (b.ring === a.ring && b.sideFrom < a.sideFrom) ? b : a));
 
-/**
- * Spec decision 3 as amended by gable rise decisions 3 to 7: each union wall's form and pitch, and its rises.
- * - A wall whose every extent is a gable is a whole-wall gable at its lowest-index extent's pitch (decision 5).
- * - Any other wall is a hip at its lowest-index hip extent's pitch (decision 4), and each of its gable extents, merged
- *   with its agreeing neighbours, is a rise (decision 6).
- * A wall that one Ring side wins whole, or whose winners all agree in form, takes exactly the form and pitch spec 3's
- * whole-wall rule gave it. A Ring side lying inside the union lies on no union wall, so its form and runs are dropped.
- * Every authored side and run of `rings` is checked, a buried one included.
- */
-export function unionWallForms(rings: StoreyRing[], loops: Pt[][]): UnionWall[] {
+/** Every authored side and run of `rings` is checked, a buried one included: a refusal names the Ring, side and run. */
+export function checkedRings(rings: readonly StoreyRing[]): void {
   for (const {index, ring} of rings) {
     for (const side of RING_SIDES) {
       const s = ring.sides?.[side];
@@ -337,6 +330,19 @@ export function unionWallForms(rings: StoreyRing[], loops: Pt[][]): UnionWall[] 
       checkedHipPitches(index, ring.rect, side, s, ring.defaultDeg);
     }
   }
+}
+
+/**
+ * Spec decision 3 as amended by gable rise decisions 3 to 7: each union wall's form and pitch, and its rises.
+ * - A wall whose every extent is a gable is a whole-wall gable at its lowest-index extent's pitch (decision 5).
+ * - Any other wall is a hip at its lowest-index hip extent's pitch (decision 4), and each of its gable extents, merged
+ *   with its agreeing neighbours, is a rise (decision 6).
+ * A wall that one Ring side wins whole, or whose winners all agree in form, takes exactly the form and pitch spec 3's
+ * whole-wall rule gave it. A Ring side lying inside the union lies on no union wall, so its form and runs are dropped.
+ * Every authored side and run of `rings` is checked (`checkedRings`).
+ */
+export function unionWallForms(rings: StoreyRing[], loops: Pt[][]): UnionWall[] {
+  checkedRings(rings);
   return unionWallExtents(rings, loops).map(({line: run, extents}): UnionWall => {
     const hips = extents.filter(e => e.form === 'hip');
     if (!hips.length) return {...run, form: 'gable', deg: lowestIndex(extents).deg};
@@ -359,6 +365,9 @@ export function storeyLoops(rects: Rect[]): Pt[][] {
   }
 }
 
+/** A storey's union loops over `rings` (`storeyLoops` of their rectangles). */
+export const ringLoops = (rings: readonly StoreyRing[]): Pt[][] => storeyLoops(rings.map(r => r.ring.rect));
+
 /** Spec decision 3: one roof-gable `Sel` over each union wall's span, carrying its form and pitch. */
 export function wallSel(w: UnionWall): Sel {
   const line: Sel = w.axis === 'x' ? {x: w.at} : {y: w.at};
@@ -366,3 +375,13 @@ export function wallSel(w: UnionWall): Sel {
 }
 
 export const tanDeg = (deg: number): number => Math.tan((deg * Math.PI) / 180);
+
+/**
+ * The degrees whose tangent is `tan`: snapped to a whole millionth when that keeps the tangent (a case's `deg: 30` comes
+ * back as 30), else the exact arctangent (a case's `tan: 0.5`).
+ */
+export function degOfTan(tan: number): number {
+  const deg = (Math.atan(tan) * 180) / Math.PI;
+  const snapped = Math.round(deg * 1e6) / 1e6;
+  return Math.abs(tanDeg(snapped) - tan) <= 1e-12 * Math.max(1, Math.abs(tan)) ? snapped : deg;
+}

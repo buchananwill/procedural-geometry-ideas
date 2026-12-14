@@ -1,7 +1,11 @@
 // The WP3 correctness reviewer's robustness inputs (journal decision 101, F36 and F37), restated from its scratchpad
 // reproducers `fuzz4.mjs` and `fuzz3.mjs` so the tests own them. Both generators are deterministic.
-import {FixtureRing, RING_SIDES, RingSide, RingSides, ShellFixture, holedFixture, ring} from '../src/fixture.ts';
+import {heldRings} from '../src/cover.ts';
+import {FixtureRing, RING_SIDES, RingSide, RingSides, STOREY_HEIGHT_CM, ShellFixture, holedFixture, named, ring, topStorey} from '../src/fixture.ts';
 import type {Rect} from '../src/roof/model.ts';
+import {SeededKey, parseSeededKey, seededKey} from './residue-pins.ts';
+import {rosterGenus} from './roster-genus.ts';
+import type {ShellExpectation} from './shell-invariants.ts';
 import {NamedFixture, shellFixture} from './test-builds.ts';
 import {readInput, writeInput} from '../src/wire/input-adapter.ts';
 import {WIRE_MAX_PITCH_DEG, WIRE_MIN_PITCH_DEG} from '../src/wire/input-types.ts';
@@ -78,8 +82,7 @@ export type CornerOwner = typeof CORNER_OWNERS[number];
 const COURTYARD_PITCHES: readonly number[] = [30, 37, 45, 52.5];
 
 /**
- * A split Ring's buried shared wall: the world line `axis = at` (`x` for a band split across, `y` for a wing). Not
- * cells.ts's `SplitLine`, a lattice square's split (journal decision 155, N2).
+ * A split Ring's buried shared wall: the world line `axis = at` (`x` for a band split across, `y` for a wing).
  */
 export interface SplitWallLine { axis: 'x' | 'y'; at: number }
 
@@ -108,6 +111,9 @@ export function stream(seed: number): () => number {
   let s = seed;
   return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
 }
+
+/** A seeded generator: `count` draws of `seed` at storey height `h`, named by the name type `N`. */
+export type SeededGenerator<N extends string> = (seed: number, count: number, h: number) => NamedFixture<N>[];
 
 /** One member of `a`, drawn from the stream `r`: the tests' one pick (journal decision 145, B12). */
 export const pickFrom = <T>(a: readonly T[], r: () => number): T => a[Math.floor(r() * a.length)];
@@ -227,15 +233,32 @@ export function randomSplitCourtyards(seed: number, count: number, storeyHeight:
 export const onePitch = (f: ShellFixture): boolean =>
   f.rings.every(r => r.defaultDeg === f.rings[0].defaultDeg && RING_SIDES.every(s => r.sides?.[s]?.deg === undefined && !(r.sides?.[s]?.runs ?? []).some(x => x.deg !== undefined)));
 
-/**
- * A split courtyard's unsplit twin (holed roof decision 52): its two halves, the Rings either side of the split line
- * over one span, merged back into one Ring in the first half's place, each keeping the sides it did not bury.
- */
-export function unsplitTwin({fixture, split}: SplitCourtyard): ShellFixture {
+/** The indices in a split courtyard's `rings` of its two halves: the Rings either side of the split line over one span. */
+function splitHalves({fixture, split}: SplitCourtyard): [lo: number, hi: number] {
   const ax = split.axis === 'x' ? 0 : 1;
   const lo = fixture.rings.findIndex(r => r.rect[ax + 2] === split.at);
   const hi = fixture.rings.findIndex(r => r.rect[ax] === split.at && r.rect[1 - ax] === fixture.rings[lo]?.rect[1 - ax] && r.rect[3 - ax] === fixture.rings[lo]?.rect[3 - ax]);
   if (lo < 0 || hi < 0) throw new Error(`${fixture.name}: no two halves meet on ${split.axis} = ${split.at}`);
+  return [lo, hi];
+}
+
+/**
+ * Whether the storey above a split courtyard's top storey wholly holds one of its halves (covered-storey roofs decision
+ * 69, BSA.D377): that split turns a slab with a box on it into a column beside a wing, which may roof differently from
+ * the slab, so its twin test is exempt.
+ */
+export function holdsAHalf(d: SplitCourtyard): boolean {
+  const {fixture} = d;
+  return splitHalves(d).some(i => heldRings(fixture, topStorey(fixture.rings[i])).some(held => held.index === i));
+}
+
+/**
+ * A split courtyard's unsplit twin (holed roof decision 52): its two halves, the Rings either side of the split line
+ * over one span, merged back into one Ring in the first half's place, each keeping the sides it did not bury.
+ */
+export function unsplitTwin(d: SplitCourtyard): ShellFixture {
+  const {fixture, split} = d;
+  const [lo, hi] = splitHalves(d);
   const a = fixture.rings[lo], b = fixture.rings[hi];
   const rect: Rect = [Math.min(a.rect[0], b.rect[0]), Math.min(a.rect[1], b.rect[1]), Math.max(a.rect[2], b.rect[2]), Math.max(a.rect[3], b.rect[3])];
   const far: RingSide = split.axis === 'x' ? 'E' : 'N';
@@ -418,6 +441,9 @@ export type RosterPitchName = `${string}@${number}` | `${string}@${number}/${num
 /** One widened-sweep case: a roster fixture with every Pitched side set, as the wire carries it. */
 export interface RosterPitchCase { name: RosterPitchName; roster: string; fixture: ShellFixture }
 
+/** What a widened-sweep case is held to: its roster fixture's measured genus, and no Cheek face. */
+export const rosterPitchWant = (c: Pick<RosterPitchCase, 'roster'>): ShellExpectation => ({genus: rosterGenus(c.roster), cheeks: 0});
+
 /** A pitch per side: Ring `ring`'s side `slot` (0 to 3, S, E, N, W as `writeInput` writes them). */
 export type PitchOf = (ring: number, slot: number) => number;
 
@@ -519,8 +545,8 @@ const tuckC = (h: number): TuckCase => ({span: 300, fixture: shellFixture(`TuckS
 ], h)});
 
 /**
- * The tuck inputs whose Cell laying throws one of the two Cell-laying errors when the tuck is not labelled Tuck
- * (BSA.F87, journal decision 272), and their storey heights.
+ * The tuck inputs that threw one of the two Cell-laying errors when the tuck was not labelled Tuck (BSA.F87, journal
+ * decision 272), and their storey heights.
  */
 export const THROWING_TUCK_CASES: readonly TuckCase[] = [
   tuckA(250), tuckA(263), tuckA(300),
@@ -542,8 +568,19 @@ const tuckCourtyard = (h: number): TuckCase => ({span: 350, fixture: shellFixtur
 /** The tuck inputs on a holed island, and their storey heights. */
 export const HOLED_TUCK_CASES: readonly TuckCase[] = [tuckCourtyard(250), tuckCourtyard(263), tuckCourtyard(300)];
 
+/** The draws per seed the robustness tests measure the seeded generators' pins over, and the golden set takes its seeded cases from. */
+export const DRAWS_PER_SEED = 40;
+
 /**
- * BSA.F87's silent variants of `TuckRiseGable`: each builds with overlapping Cells and Unclassified Edges when the tuck
+ * `U8Seed6h300`, the golden fixture whose union still leaves a tuck after the covered-storey roofs spec (BSA.F126,
+ * BSA.D378): the labelling control, since none of the `Tuck*` reproducers tucks now. Asserting that it tucks would be a
+ * test that is green because it asserts a defect, so its tests assert only what the labelling does with whatever tuck it
+ * leaves.
+ */
+export const U8_SEED_6_H300: ShellFixture = named(randomUFixtures(6, DRAWS_PER_SEED, 300), 'U8', `randomUFixtures(6, ${DRAWS_PER_SEED}, 300)`);
+
+/**
+ * BSA.F87's silent variants of `TuckRiseGable`: each builds with Unclassified Edges when the tuck
  * is not labelled Tuck (journal decision 272).
  */
 export const SILENT_TUCK_CASES: readonly TuckCase[] = [
@@ -626,3 +663,468 @@ export const gapFixture = (kind: GapKind, k: number): NamedFixture<GapName> => {
   const [y0, y1] = kind === 'Aligned' ? [0, 400] : [100, 300];
   return shellFixture(`Gap${kind}${k}`, [ring([0, 0, 500, 400], 0, 1, 45), ring([500 + k / 1024, y0, 1000, y1], 0, 1, 45)]);
 };
+
+/**
+ * The correctness reviewer's hip-touch probes (journal decision 96, F1 and F2): storey 1 stands on storey 0's 45 degree hip
+ * with one corner on the hip line x = y, at (70, 70) off the lattice and at (100, 100) on it.
+ */
+const hipTouch = <N extends string>(name: N, upper: Rect): NamedFixture<N> =>
+  shellFixture(name, [ring([0, 0, 600, 600], 0, 1, 45), ring(upper, 1, 1, 45)]);
+export const HIP_TOUCH_OFF = hipTouch('HipTouchOffLattice', [30, 70, 70, 170]);
+export const HIP_TOUCH_ON = hipTouch('HipTouchOnLattice', [50, 100, 100, 200]);
+
+// ---- The cricket sweep's layouts (covered-storey roofs decision 35, BSA.D431) -----------------------------------------------
+
+/** The sweeps whose layouts `CRICKET_SWEEP_CASES` names: each is a generator or a list of `robustness.test.ts`. */
+export const CRICKET_GROUPS = ['sweep', 'grid', 'random', 'courtyard', 'splitband', 'ushape', 'nudge', 'pitchend', 'rosterpitch', 'regress'] as const;
+export type CricketGroup = typeof CRICKET_GROUPS[number];
+
+/** The groups whose layouts a seeded generator draws, so a layout's name there is `seededKey`'s. */
+export type DrawnGroup = Extract<CricketGroup, 'random' | 'courtyard' | 'splitband' | 'ushape'>;
+
+/** The drawn groups with a pin table, whose pinned cases the tests build by their key (`seededCase`). */
+export type SeededGroup = Exclude<DrawnGroup, 'random'>;
+
+/** A layout's key in `CRICKET_SWEEP_CASES`: its group, then its name there. */
+export type CricketKey = `${CricketGroup}|${string}`;
+
+export const cricketCaseKey = (group: CricketGroup, name: string): CricketKey => `${group}|${name}`;
+
+/** The key of a layout the seeded generator of `group` drew at `seed`, named as its pin is: `s<seed>h<height>/<name>`. */
+export const drawnCricketKey = (group: DrawnGroup, seed: number, f: ShellFixture): CricketKey => cricketCaseKey(group, seededKey(seed, f.storeyHeight, f.name));
+
+/** The key of any other layout, from its fixture alone: a sweep layout by the storey height it ran at, a regression case by its name and height, the rest by name. */
+export function cricketKey(group: Exclude<CricketGroup, DrawnGroup>, f: ShellFixture): CricketKey {
+  switch (group) {
+    case 'sweep': return cricketCaseKey(group, `h${f.storeyHeight}/${f.name}`);
+    case 'regress': return cricketCaseKey(group, `${f.name} h${f.storeyHeight}`);
+    case 'grid':
+    case 'nudge':
+    case 'pitchend':
+    case 'rosterpitch': return cricketCaseKey(group, f.name);
+  }
+}
+
+/** The parts of a layout's key in `CRICKET_SWEEP_CASES`. */
+export interface CricketKeyParts { group: CricketGroup; name: string }
+
+/** A key's group and its name there: the inverse of `cricketCaseKey`, a throw naming the key where no group owns it. */
+export function parseCricketKey(key: string): CricketKeyParts {
+  const group = CRICKET_GROUPS.find(g => key.startsWith(`${g}|`));
+  if (!group) throw new Error(`the key ${key} names no group`);
+  return {group, name: key.slice(group.length + 1)};
+}
+
+/** The parts of a sweep layout's name. */
+export interface SweepNameParts { height: number; name: string }
+
+/** A sweep layout's name read back: the inverse of `cricketKey('sweep', ...)`, `h<storey height>/<fixture name>`. */
+export function parseSweepName(name: string): SweepNameParts {
+  const m = /^h(\d+)\/(.+)$/.exec(name);
+  if (!m) throw new Error(`a sweep layout ${name} names no storey height and case`);
+  return {height: Number(m[1]), name: m[2]};
+}
+
+/** A random fixture's name, `Fuzz<k>`. */
+export type FuzzName = `Fuzz${number}`;
+
+/** Each group's names in `CRICKET_SWEEP_NAMES`, as its generator or list emits them. */
+export interface CricketNames {
+  random: SeededKey<FuzzName>;
+  courtyard: SeededKey<CourtName>;
+  splitband: SeededKey<SplitCourtName>;
+  ushape: SeededKey<UName>;
+  nudge: NudgeName;
+  pitchend: GridName;
+  rosterpitch: RosterPitchName;
+  regress: `${string} h${number}`;
+}
+
+/**
+ * Decision 35: per group, the layouts whose cricket-free shell holds an inverse ridge, that is, a trough. Each was measured on the shell of its
+ * first union, which no placement of crickets changes. The pitch sweep and the grid are stated by `TROUGH_BAND_KEYS` instead. `robustness.test.ts` asserts
+ * every entry and every absence, and regenerates the table (`SHELL_CRICKET_TABLE`).
+ */
+const CRICKET_SWEEP_NAMES: {readonly [G in keyof CricketNames]: readonly CricketNames[G][]} = {
+  random: [
+    's1h250/Fuzz0', 's1h250/Fuzz1', 's1h250/Fuzz4', 's1h250/Fuzz5', 's1h250/Fuzz7', 's1h250/Fuzz9', 's1h250/Fuzz10', 's1h250/Fuzz11', 's1h250/Fuzz16',
+    's1h250/Fuzz17', 's1h250/Fuzz18', 's1h250/Fuzz21', 's1h250/Fuzz22', 's1h250/Fuzz26', 's1h250/Fuzz27', 's1h250/Fuzz30', 's1h250/Fuzz32',
+    's1h250/Fuzz33', 's1h250/Fuzz34', 's1h250/Fuzz35', 's1h250/Fuzz36', 's1h250/Fuzz40', 's1h250/Fuzz43', 's1h250/Fuzz44', 's1h250/Fuzz45',
+    's1h250/Fuzz47', 's1h250/Fuzz48', 's1h250/Fuzz50', 's1h250/Fuzz51', 's1h250/Fuzz52', 's1h250/Fuzz54', 's1h250/Fuzz57', 's1h250/Fuzz61',
+    's1h250/Fuzz62', 's1h250/Fuzz67', 's1h250/Fuzz68', 's1h250/Fuzz69', 's1h250/Fuzz73', 's1h250/Fuzz75', 's1h250/Fuzz78', 's1h250/Fuzz79',
+    's1h250/Fuzz80', 's1h250/Fuzz81', 's1h250/Fuzz82', 's1h250/Fuzz84', 's1h250/Fuzz85', 's1h250/Fuzz86', 's1h250/Fuzz88', 's1h250/Fuzz92',
+    's1h250/Fuzz93', 's1h250/Fuzz94', 's1h250/Fuzz95', 's1h250/Fuzz100', 's1h250/Fuzz101', 's1h250/Fuzz102', 's1h250/Fuzz104', 's1h250/Fuzz107',
+    's1h250/Fuzz109', 's1h250/Fuzz111', 's1h250/Fuzz112', 's1h250/Fuzz113', 's1h250/Fuzz115', 's1h250/Fuzz117', 's1h250/Fuzz118', 's1h250/Fuzz123',
+    's1h250/Fuzz124', 's1h250/Fuzz128', 's1h250/Fuzz131', 's1h250/Fuzz132', 's1h250/Fuzz135', 's1h300/Fuzz0', 's1h300/Fuzz1', 's1h300/Fuzz4',
+    's1h300/Fuzz5', 's1h300/Fuzz7', 's1h300/Fuzz9', 's1h300/Fuzz10', 's1h300/Fuzz11', 's1h300/Fuzz16', 's1h300/Fuzz17', 's1h300/Fuzz18',
+    's1h300/Fuzz21', 's1h300/Fuzz22', 's1h300/Fuzz26', 's1h300/Fuzz27', 's1h300/Fuzz30', 's1h300/Fuzz32', 's1h300/Fuzz33', 's1h300/Fuzz34',
+    's1h300/Fuzz35', 's1h300/Fuzz36', 's1h300/Fuzz40', 's1h300/Fuzz43', 's1h300/Fuzz44', 's1h300/Fuzz45', 's1h300/Fuzz47', 's1h300/Fuzz48',
+    's1h300/Fuzz50', 's1h300/Fuzz51', 's1h300/Fuzz52', 's1h300/Fuzz54', 's1h300/Fuzz57', 's1h300/Fuzz61', 's1h300/Fuzz62', 's1h300/Fuzz67',
+    's1h300/Fuzz68', 's1h300/Fuzz69', 's1h300/Fuzz73', 's1h300/Fuzz75', 's1h300/Fuzz78', 's1h300/Fuzz79', 's1h300/Fuzz80', 's1h300/Fuzz81',
+    's1h300/Fuzz82', 's1h300/Fuzz84', 's1h300/Fuzz86', 's1h300/Fuzz88', 's1h300/Fuzz92', 's1h300/Fuzz93', 's1h300/Fuzz94', 's1h300/Fuzz95',
+    's1h300/Fuzz100', 's1h300/Fuzz101', 's1h300/Fuzz102', 's1h300/Fuzz104', 's1h300/Fuzz107', 's1h300/Fuzz109', 's1h300/Fuzz111', 's1h300/Fuzz112',
+    's1h300/Fuzz113', 's1h300/Fuzz115', 's1h300/Fuzz117', 's1h300/Fuzz118', 's1h300/Fuzz123', 's1h300/Fuzz124', 's1h300/Fuzz128', 's1h300/Fuzz132',
+    's1h300/Fuzz135', 's2h250/Fuzz5', 's2h250/Fuzz7', 's2h250/Fuzz8', 's2h250/Fuzz11', 's2h250/Fuzz15', 's2h250/Fuzz16', 's2h250/Fuzz17',
+    's2h250/Fuzz20', 's2h250/Fuzz22', 's2h250/Fuzz23', 's2h250/Fuzz24', 's2h250/Fuzz27', 's2h250/Fuzz29', 's2h250/Fuzz31', 's2h250/Fuzz33',
+    's2h250/Fuzz35', 's2h250/Fuzz38', 's2h250/Fuzz39', 's2h250/Fuzz41', 's2h250/Fuzz44', 's2h250/Fuzz49', 's2h250/Fuzz50', 's2h250/Fuzz52',
+    's2h250/Fuzz66', 's2h250/Fuzz67', 's2h250/Fuzz68', 's2h250/Fuzz70', 's2h250/Fuzz71', 's2h250/Fuzz75', 's2h250/Fuzz76', 's2h250/Fuzz79',
+    's2h250/Fuzz80', 's2h250/Fuzz81', 's2h250/Fuzz83', 's2h250/Fuzz85', 's2h250/Fuzz87', 's2h250/Fuzz90', 's2h250/Fuzz91', 's2h250/Fuzz95',
+    's2h250/Fuzz96', 's2h250/Fuzz97', 's2h250/Fuzz98', 's2h250/Fuzz101', 's2h250/Fuzz103', 's2h250/Fuzz105', 's2h250/Fuzz107', 's2h250/Fuzz109',
+    's2h250/Fuzz110', 's2h250/Fuzz111', 's2h250/Fuzz115', 's2h250/Fuzz117', 's2h250/Fuzz118', 's2h250/Fuzz119', 's2h250/Fuzz120', 's2h250/Fuzz121',
+    's2h250/Fuzz124', 's2h250/Fuzz126', 's2h250/Fuzz127', 's2h250/Fuzz129', 's2h250/Fuzz130', 's2h250/Fuzz133', 's2h250/Fuzz134', 's2h250/Fuzz136',
+    's2h250/Fuzz137', 's2h250/Fuzz138', 's2h250/Fuzz139', 's2h300/Fuzz5', 's2h300/Fuzz7', 's2h300/Fuzz8', 's2h300/Fuzz11', 's2h300/Fuzz15',
+    's2h300/Fuzz16', 's2h300/Fuzz17', 's2h300/Fuzz20', 's2h300/Fuzz22', 's2h300/Fuzz23', 's2h300/Fuzz24', 's2h300/Fuzz27', 's2h300/Fuzz29',
+    's2h300/Fuzz31', 's2h300/Fuzz33', 's2h300/Fuzz35', 's2h300/Fuzz38', 's2h300/Fuzz39', 's2h300/Fuzz41', 's2h300/Fuzz44', 's2h300/Fuzz49',
+    's2h300/Fuzz50', 's2h300/Fuzz52', 's2h300/Fuzz66', 's2h300/Fuzz67', 's2h300/Fuzz68', 's2h300/Fuzz70', 's2h300/Fuzz71', 's2h300/Fuzz75',
+    's2h300/Fuzz76', 's2h300/Fuzz79', 's2h300/Fuzz80', 's2h300/Fuzz81', 's2h300/Fuzz83', 's2h300/Fuzz85', 's2h300/Fuzz87', 's2h300/Fuzz90',
+    's2h300/Fuzz91', 's2h300/Fuzz95', 's2h300/Fuzz96', 's2h300/Fuzz97', 's2h300/Fuzz98', 's2h300/Fuzz101', 's2h300/Fuzz103', 's2h300/Fuzz105',
+    's2h300/Fuzz107', 's2h300/Fuzz109', 's2h300/Fuzz110', 's2h300/Fuzz111', 's2h300/Fuzz115', 's2h300/Fuzz117', 's2h300/Fuzz118', 's2h300/Fuzz119',
+    's2h300/Fuzz120', 's2h300/Fuzz121', 's2h300/Fuzz124', 's2h300/Fuzz126', 's2h300/Fuzz127', 's2h300/Fuzz129', 's2h300/Fuzz130', 's2h300/Fuzz133',
+    's2h300/Fuzz134', 's2h300/Fuzz136', 's2h300/Fuzz137', 's2h300/Fuzz138', 's2h300/Fuzz139', 's3h250/Fuzz0', 's3h250/Fuzz1', 's3h250/Fuzz2',
+    's3h250/Fuzz3', 's3h250/Fuzz5', 's3h250/Fuzz7', 's3h250/Fuzz8', 's3h250/Fuzz10', 's3h250/Fuzz11', 's3h250/Fuzz12', 's3h250/Fuzz14',
+    's3h250/Fuzz15', 's3h250/Fuzz16', 's3h250/Fuzz23', 's3h250/Fuzz24', 's3h250/Fuzz26', 's3h250/Fuzz27', 's3h250/Fuzz29', 's3h250/Fuzz30',
+    's3h250/Fuzz31', 's3h250/Fuzz34', 's3h250/Fuzz36', 's3h250/Fuzz39', 's3h250/Fuzz42', 's3h250/Fuzz43', 's3h250/Fuzz44', 's3h250/Fuzz48',
+    's3h250/Fuzz49', 's3h250/Fuzz51', 's3h250/Fuzz52', 's3h250/Fuzz54', 's3h250/Fuzz56', 's3h250/Fuzz57', 's3h250/Fuzz59', 's3h250/Fuzz61',
+    's3h250/Fuzz65', 's3h250/Fuzz67', 's3h250/Fuzz68', 's3h250/Fuzz69', 's3h250/Fuzz71', 's3h250/Fuzz73', 's3h250/Fuzz78', 's3h250/Fuzz79',
+    's3h250/Fuzz82', 's3h250/Fuzz85', 's3h250/Fuzz86', 's3h250/Fuzz90', 's3h250/Fuzz91', 's3h250/Fuzz92', 's3h250/Fuzz94', 's3h250/Fuzz98',
+    's3h250/Fuzz99', 's3h250/Fuzz102', 's3h250/Fuzz105', 's3h250/Fuzz106', 's3h250/Fuzz107', 's3h250/Fuzz111', 's3h250/Fuzz113', 's3h250/Fuzz115',
+    's3h250/Fuzz116', 's3h250/Fuzz117', 's3h250/Fuzz118', 's3h250/Fuzz121', 's3h250/Fuzz122', 's3h250/Fuzz127', 's3h250/Fuzz128', 's3h250/Fuzz132',
+    's3h250/Fuzz133', 's3h250/Fuzz134', 's3h250/Fuzz135', 's3h300/Fuzz0', 's3h300/Fuzz1', 's3h300/Fuzz2', 's3h300/Fuzz3', 's3h300/Fuzz5',
+    's3h300/Fuzz7', 's3h300/Fuzz8', 's3h300/Fuzz10', 's3h300/Fuzz11', 's3h300/Fuzz12', 's3h300/Fuzz14', 's3h300/Fuzz15', 's3h300/Fuzz16',
+    's3h300/Fuzz23', 's3h300/Fuzz24', 's3h300/Fuzz26', 's3h300/Fuzz27', 's3h300/Fuzz29', 's3h300/Fuzz30', 's3h300/Fuzz31', 's3h300/Fuzz34',
+    's3h300/Fuzz36', 's3h300/Fuzz39', 's3h300/Fuzz42', 's3h300/Fuzz43', 's3h300/Fuzz44', 's3h300/Fuzz48', 's3h300/Fuzz49', 's3h300/Fuzz51',
+    's3h300/Fuzz52', 's3h300/Fuzz54', 's3h300/Fuzz56', 's3h300/Fuzz57', 's3h300/Fuzz59', 's3h300/Fuzz61', 's3h300/Fuzz65', 's3h300/Fuzz67',
+    's3h300/Fuzz68', 's3h300/Fuzz69', 's3h300/Fuzz71', 's3h300/Fuzz73', 's3h300/Fuzz78', 's3h300/Fuzz79', 's3h300/Fuzz82', 's3h300/Fuzz85',
+    's3h300/Fuzz86', 's3h300/Fuzz90', 's3h300/Fuzz91', 's3h300/Fuzz92', 's3h300/Fuzz94', 's3h300/Fuzz98', 's3h300/Fuzz99', 's3h300/Fuzz102',
+    's3h300/Fuzz105', 's3h300/Fuzz106', 's3h300/Fuzz107', 's3h300/Fuzz111', 's3h300/Fuzz113', 's3h300/Fuzz115', 's3h300/Fuzz116', 's3h300/Fuzz117',
+    's3h300/Fuzz118', 's3h300/Fuzz121', 's3h300/Fuzz122', 's3h300/Fuzz127', 's3h300/Fuzz128', 's3h300/Fuzz132', 's3h300/Fuzz133', 's3h300/Fuzz134',
+    's3h300/Fuzz135', 's4h250/Fuzz0', 's4h250/Fuzz3', 's4h250/Fuzz4', 's4h250/Fuzz5', 's4h250/Fuzz6', 's4h250/Fuzz9', 's4h250/Fuzz13',
+    's4h250/Fuzz17', 's4h250/Fuzz19', 's4h250/Fuzz20', 's4h250/Fuzz22', 's4h250/Fuzz23', 's4h250/Fuzz27', 's4h250/Fuzz31', 's4h250/Fuzz45',
+    's4h250/Fuzz47', 's4h250/Fuzz48', 's4h250/Fuzz49', 's4h250/Fuzz57', 's4h250/Fuzz58', 's4h250/Fuzz61', 's4h250/Fuzz62', 's4h250/Fuzz64',
+    's4h250/Fuzz69', 's4h250/Fuzz73', 's4h250/Fuzz83', 's4h250/Fuzz84', 's4h250/Fuzz86', 's4h250/Fuzz88', 's4h250/Fuzz91', 's4h250/Fuzz92',
+    's4h250/Fuzz100', 's4h250/Fuzz103', 's4h250/Fuzz105', 's4h250/Fuzz110', 's4h250/Fuzz112', 's4h250/Fuzz113', 's4h250/Fuzz114', 's4h250/Fuzz118',
+    's4h250/Fuzz123', 's4h250/Fuzz125', 's4h250/Fuzz126', 's4h250/Fuzz127', 's4h250/Fuzz130', 's4h250/Fuzz132', 's4h250/Fuzz134', 's4h250/Fuzz137',
+    's4h300/Fuzz0', 's4h300/Fuzz3', 's4h300/Fuzz4', 's4h300/Fuzz5', 's4h300/Fuzz6', 's4h300/Fuzz9', 's4h300/Fuzz13', 's4h300/Fuzz17', 's4h300/Fuzz19',
+    's4h300/Fuzz20', 's4h300/Fuzz22', 's4h300/Fuzz23', 's4h300/Fuzz27', 's4h300/Fuzz31', 's4h300/Fuzz45', 's4h300/Fuzz47', 's4h300/Fuzz48',
+    's4h300/Fuzz49', 's4h300/Fuzz57', 's4h300/Fuzz58', 's4h300/Fuzz61', 's4h300/Fuzz62', 's4h300/Fuzz64', 's4h300/Fuzz69', 's4h300/Fuzz73',
+    's4h300/Fuzz83', 's4h300/Fuzz84', 's4h300/Fuzz86', 's4h300/Fuzz88', 's4h300/Fuzz89', 's4h300/Fuzz91', 's4h300/Fuzz92', 's4h300/Fuzz100',
+    's4h300/Fuzz103', 's4h300/Fuzz105', 's4h300/Fuzz110', 's4h300/Fuzz112', 's4h300/Fuzz113', 's4h300/Fuzz114', 's4h300/Fuzz118', 's4h300/Fuzz123',
+    's4h300/Fuzz125', 's4h300/Fuzz126', 's4h300/Fuzz127', 's4h300/Fuzz130', 's4h300/Fuzz132', 's4h300/Fuzz134', 's4h300/Fuzz137',
+  ],
+  courtyard: [
+    's1h250/Court1', 's1h250/Court2', 's1h250/Court3', 's1h250/Court4', 's1h250/Court5', 's1h250/Court6', 's1h250/Court7', 's1h250/Court8',
+    's1h250/Court9', 's1h250/Court10', 's1h250/Court11', 's1h250/Court12', 's1h250/Court13', 's1h250/Court14', 's1h250/Court15', 's1h250/Court16',
+    's1h250/Court17', 's1h250/Court18', 's1h250/Court20', 's1h250/Court21', 's1h250/Court22', 's1h250/Court23', 's1h250/Court25', 's1h250/Court26',
+    's1h250/Court27', 's1h250/Court28', 's1h250/Court29', 's1h250/Court31', 's1h250/Court32', 's1h250/Court33', 's1h250/Court34', 's1h250/Court36',
+    's1h250/Court37', 's1h250/Court39', 's1h263/Court14', 's1h263/Court25', 's1h300/Court1', 's1h300/Court2', 's1h300/Court3', 's1h300/Court4',
+    's1h300/Court5', 's1h300/Court6', 's1h300/Court7', 's1h300/Court8', 's1h300/Court9', 's1h300/Court10', 's1h300/Court11', 's1h300/Court12',
+    's1h300/Court13', 's1h300/Court14', 's1h300/Court15', 's1h300/Court16', 's1h300/Court17', 's1h300/Court18', 's1h300/Court20', 's1h300/Court21',
+    's1h300/Court22', 's1h300/Court23', 's1h300/Court25', 's1h300/Court26', 's1h300/Court27', 's1h300/Court28', 's1h300/Court29', 's1h300/Court31',
+    's1h300/Court32', 's1h300/Court33', 's1h300/Court34', 's1h300/Court36', 's1h300/Court37', 's1h300/Court39', 's2h250/Court0', 's2h250/Court1',
+    's2h250/Court2', 's2h250/Court3', 's2h250/Court4', 's2h250/Court5', 's2h250/Court6', 's2h250/Court7', 's2h250/Court8', 's2h250/Court9',
+    's2h250/Court10', 's2h250/Court11', 's2h250/Court13', 's2h250/Court14', 's2h250/Court15', 's2h250/Court16', 's2h250/Court17', 's2h250/Court18',
+    's2h250/Court20', 's2h250/Court21', 's2h250/Court22', 's2h250/Court23', 's2h250/Court24', 's2h250/Court25', 's2h250/Court26', 's2h250/Court28',
+    's2h250/Court29', 's2h250/Court30', 's2h250/Court31', 's2h250/Court32', 's2h250/Court33', 's2h250/Court34', 's2h250/Court35', 's2h250/Court36',
+    's2h250/Court38', 's2h250/Court39', 's2h263/Court15', 's2h300/Court0', 's2h300/Court1', 's2h300/Court2', 's2h300/Court3', 's2h300/Court4',
+    's2h300/Court5', 's2h300/Court6', 's2h300/Court7', 's2h300/Court8', 's2h300/Court9', 's2h300/Court10', 's2h300/Court11', 's2h300/Court13',
+    's2h300/Court14', 's2h300/Court15', 's2h300/Court16', 's2h300/Court17', 's2h300/Court18', 's2h300/Court20', 's2h300/Court21', 's2h300/Court22',
+    's2h300/Court23', 's2h300/Court24', 's2h300/Court25', 's2h300/Court26', 's2h300/Court28', 's2h300/Court29', 's2h300/Court30', 's2h300/Court31',
+    's2h300/Court32', 's2h300/Court33', 's2h300/Court34', 's2h300/Court35', 's2h300/Court36', 's2h300/Court38', 's2h300/Court39', 's4h250/Court7',
+    's4h263/Court7', 's4h300/Court7', 's5h250/Court34', 's5h263/Court34', 's5h300/Court34', 's6h250/Court23', 's6h263/Court23', 's6h300/Court23',
+    's7h250/Court14', 's7h250/Court22', 's7h250/Court38', 's7h263/Court14', 's7h263/Court22', 's7h263/Court38', 's7h300/Court14', 's7h300/Court22',
+    's7h300/Court38', 's8h250/Court4', 's8h263/Court4', 's8h300/Court4', 's9h250/Court0', 's9h250/Court27', 's9h263/Court0', 's9h263/Court27',
+    's9h300/Court0', 's9h300/Court27', 's10h250/Court15', 's10h250/Court18', 's10h250/Court35', 's10h263/Court15', 's10h263/Court18',
+    's10h263/Court35', 's10h300/Court15', 's10h300/Court18', 's10h300/Court35', 's11h250/Court35', 's11h263/Court35', 's11h300/Court35',
+    's12h250/Court1', 's12h250/Court2', 's12h263/Court1', 's12h263/Court2', 's12h300/Court1', 's12h300/Court2', 's13h250/Court9', 's13h250/Court13',
+    's13h250/Court21', 's13h263/Court9', 's13h263/Court13', 's13h263/Court21', 's13h300/Court9', 's13h300/Court13', 's13h300/Court21',
+  ],
+  splitband: [
+    's1h250/SplitCourt0', 's1h250/SplitCourt1', 's1h250/SplitCourt2', 's1h250/SplitCourt3', 's1h250/SplitCourt4', 's1h250/SplitCourt5',
+    's1h250/SplitCourt6', 's1h250/SplitCourt7', 's1h250/SplitCourt8', 's1h250/SplitCourt9', 's1h250/SplitCourt10', 's1h250/SplitCourt11',
+    's1h250/SplitCourt12', 's1h250/SplitCourt13', 's1h250/SplitCourt14', 's1h250/SplitCourt15', 's1h250/SplitCourt16', 's1h250/SplitCourt17',
+    's1h250/SplitCourt18', 's1h250/SplitCourt19', 's1h250/SplitCourt20', 's1h250/SplitCourt21', 's1h250/SplitCourt22', 's1h250/SplitCourt23',
+    's1h250/SplitCourt25', 's1h250/SplitCourt26', 's1h250/SplitCourt27', 's1h250/SplitCourt28', 's1h250/SplitCourt29', 's1h250/SplitCourt30',
+    's1h250/SplitCourt31', 's1h250/SplitCourt32', 's1h250/SplitCourt33', 's1h250/SplitCourt34', 's1h250/SplitCourt35', 's1h250/SplitCourt36',
+    's1h250/SplitCourt37', 's1h250/SplitCourt38', 's1h300/SplitCourt0', 's1h300/SplitCourt1', 's1h300/SplitCourt2', 's1h300/SplitCourt3',
+    's1h300/SplitCourt4', 's1h300/SplitCourt5', 's1h300/SplitCourt6', 's1h300/SplitCourt7', 's1h300/SplitCourt8', 's1h300/SplitCourt9',
+    's1h300/SplitCourt10', 's1h300/SplitCourt11', 's1h300/SplitCourt12', 's1h300/SplitCourt13', 's1h300/SplitCourt14', 's1h300/SplitCourt15',
+    's1h300/SplitCourt16', 's1h300/SplitCourt17', 's1h300/SplitCourt18', 's1h300/SplitCourt20', 's1h300/SplitCourt21', 's1h300/SplitCourt22',
+    's1h300/SplitCourt23', 's1h300/SplitCourt25', 's1h300/SplitCourt26', 's1h300/SplitCourt27', 's1h300/SplitCourt28', 's1h300/SplitCourt29',
+    's1h300/SplitCourt30', 's1h300/SplitCourt31', 's1h300/SplitCourt32', 's1h300/SplitCourt33', 's1h300/SplitCourt34', 's1h300/SplitCourt35',
+    's1h300/SplitCourt36', 's1h300/SplitCourt37', 's1h300/SplitCourt38', 's2h250/SplitCourt0', 's2h250/SplitCourt1', 's2h250/SplitCourt2',
+    's2h250/SplitCourt3', 's2h250/SplitCourt4', 's2h250/SplitCourt5', 's2h250/SplitCourt6', 's2h250/SplitCourt7', 's2h250/SplitCourt8',
+    's2h250/SplitCourt9', 's2h250/SplitCourt10', 's2h250/SplitCourt11', 's2h250/SplitCourt12', 's2h250/SplitCourt13', 's2h250/SplitCourt14',
+    's2h250/SplitCourt15', 's2h250/SplitCourt16', 's2h250/SplitCourt17', 's2h250/SplitCourt18', 's2h250/SplitCourt20', 's2h250/SplitCourt21',
+    's2h250/SplitCourt22', 's2h250/SplitCourt23', 's2h250/SplitCourt24', 's2h250/SplitCourt25', 's2h250/SplitCourt26', 's2h250/SplitCourt28',
+    's2h250/SplitCourt29', 's2h250/SplitCourt30', 's2h250/SplitCourt31', 's2h250/SplitCourt32', 's2h250/SplitCourt33', 's2h250/SplitCourt34',
+    's2h250/SplitCourt35', 's2h250/SplitCourt36', 's2h250/SplitCourt37', 's2h250/SplitCourt39', 's2h263/SplitCourt10', 's2h300/SplitCourt0',
+    's2h300/SplitCourt1', 's2h300/SplitCourt2', 's2h300/SplitCourt3', 's2h300/SplitCourt4', 's2h300/SplitCourt5', 's2h300/SplitCourt6',
+    's2h300/SplitCourt7', 's2h300/SplitCourt8', 's2h300/SplitCourt9', 's2h300/SplitCourt10', 's2h300/SplitCourt11', 's2h300/SplitCourt12',
+    's2h300/SplitCourt13', 's2h300/SplitCourt14', 's2h300/SplitCourt15', 's2h300/SplitCourt16', 's2h300/SplitCourt17', 's2h300/SplitCourt18',
+    's2h300/SplitCourt20', 's2h300/SplitCourt21', 's2h300/SplitCourt22', 's2h300/SplitCourt23', 's2h300/SplitCourt24', 's2h300/SplitCourt25',
+    's2h300/SplitCourt26', 's2h300/SplitCourt28', 's2h300/SplitCourt29', 's2h300/SplitCourt30', 's2h300/SplitCourt31', 's2h300/SplitCourt32',
+    's2h300/SplitCourt33', 's2h300/SplitCourt34', 's2h300/SplitCourt35', 's2h300/SplitCourt36', 's2h300/SplitCourt37', 's2h300/SplitCourt39',
+    's5h250/SplitCourt29', 's7h250/SplitCourt9', 's13h250/SplitCourt30', 's13h300/SplitCourt11',
+  ],
+  ushape: [
+    's1h250/U1', 's1h250/U3', 's1h250/U4', 's1h250/U5', 's1h250/U6', 's1h250/U7', 's1h250/U9', 's1h250/U10', 's1h250/U12', 's1h250/U13', 's1h250/U15',
+    's1h250/U18', 's1h250/U20', 's1h250/U21', 's1h250/U22', 's1h250/U23', 's1h250/U26', 's1h250/U27', 's1h250/U28', 's1h250/U31', 's1h250/U32',
+    's1h250/U33', 's1h250/U37', 's1h300/U1', 's1h300/U3', 's1h300/U4', 's1h300/U5', 's1h300/U6', 's1h300/U7', 's1h300/U9', 's1h300/U10', 's1h300/U12',
+    's1h300/U13', 's1h300/U15', 's1h300/U18', 's1h300/U20', 's1h300/U21', 's1h300/U22', 's1h300/U23', 's1h300/U26', 's1h300/U27', 's1h300/U28',
+    's1h300/U31', 's1h300/U32', 's1h300/U33', 's1h300/U37', 's2h250/U0', 's2h250/U1', 's2h250/U2', 's2h250/U3', 's2h250/U4', 's2h250/U7', 's2h250/U8',
+    's2h250/U9', 's2h250/U10', 's2h250/U11', 's2h250/U13', 's2h250/U14', 's2h250/U15', 's2h250/U17', 's2h250/U18', 's2h250/U20', 's2h250/U21',
+    's2h250/U23', 's2h250/U24', 's2h250/U25', 's2h250/U26', 's2h250/U28', 's2h250/U29', 's2h250/U30', 's2h250/U31', 's2h250/U32', 's2h250/U33',
+    's2h250/U36', 's2h250/U39', 's2h300/U0', 's2h300/U1', 's2h300/U2', 's2h300/U3', 's2h300/U4', 's2h300/U7', 's2h300/U8', 's2h300/U9', 's2h300/U10',
+    's2h300/U11', 's2h300/U13', 's2h300/U14', 's2h300/U15', 's2h300/U17', 's2h300/U18', 's2h300/U20', 's2h300/U21', 's2h300/U23', 's2h300/U24',
+    's2h300/U25', 's2h300/U26', 's2h300/U28', 's2h300/U29', 's2h300/U30', 's2h300/U31', 's2h300/U32', 's2h300/U33', 's2h300/U36', 's2h300/U39',
+  ],
+  nudge: [
+    'ApexEdge12', 'OverhangApexOnEave12', 'RidgeEdge8', 'RidgeEdge12',
+  ],
+  pitchend: [
+    'G70h250u', 'G70h260u', 'G70h270u', 'G70h280u', 'G70h290u', 'G70h300u', 'G71h250u', 'G71h260u', 'G71h270u', 'G71h280u', 'G71h290u', 'G71h300u',
+    'G72h250u', 'G72h260u', 'G72h270u', 'G72h280u', 'G72h290u', 'G72h300u', 'G73h250u', 'G73h260u', 'G73h270u', 'G73h280u', 'G73h290u', 'G73h300u',
+    'G74h250u', 'G74h260u', 'G74h270u', 'G74h280u', 'G74h290u', 'G74h300u', 'G75h280u', 'G75h290u', 'G75h300u',
+  ],
+  rosterpitch: [
+    'BridgeOverBlock@7', 'BridgeOverBlock@7/22.5r', 'BridgeOverBlock@7/30r', 'BridgeOverBlock@7/45r', 'BridgeOverBlock@7/60r',
+    'BridgeOverBlock@7/75r', 'BridgeOverBlock@8', 'BridgeOverBlock@9', 'BridgeOverBlock@10', 'BridgeOverBlock@11', 'BridgeOverBlock@12',
+    'BridgeOverBlock@13', 'BridgeOverBlock@14', 'BridgeOverBlock@15', 'BridgeOverBlock@16', 'BridgeOverBlock@17', 'BridgeOverBlock@18',
+    'BridgeOverBlock@19', 'BridgeOverBlock@20', 'BridgeOverBlock@21', 'BridgeOverBlock@22', 'BridgeOverBlock@22.5/7s', 'BridgeOverBlock@22.5/30s',
+    'BridgeOverBlock@23', 'BridgeOverBlock@24', 'BridgeOverBlock@25', 'BridgeOverBlock@26', 'BridgeOverBlock@27', 'BridgeOverBlock@28',
+    'BridgeOverBlock@29', 'BridgeOverBlock@30', 'BridgeOverBlock@30/7r', 'BridgeOverBlock@30/7s', 'BridgeOverBlock@30/22.5r',
+    'BridgeOverBlock@30/22.5s', 'BridgeOverBlock@30/45r', 'BridgeOverBlock@30/60r', 'BridgeOverBlock@30/75r', 'BridgeOverBlock@31',
+    'BridgeOverBlock@32', 'BridgeOverBlock@33', 'BridgeOverBlock@34', 'BridgeOverBlock@35', 'BridgeOverBlock@36', 'BridgeOverBlock@37',
+    'BridgeOverBlock@38', 'BridgeOverBlock@39', 'BridgeOverBlock@40', 'BridgeOverBlock@41', 'BridgeOverBlock@42', 'BridgeOverBlock@43',
+    'BridgeOverBlock@44', 'BridgeOverBlock@45', 'BridgeOverBlock@45/7r', 'BridgeOverBlock@45/7s', 'BridgeOverBlock@45/22.5r',
+    'BridgeOverBlock@45/22.5s', 'BridgeOverBlock@45/30r', 'BridgeOverBlock@45/30s', 'BridgeOverBlock@45/60r', 'BridgeOverBlock@45/75r',
+    'BridgeOverBlock@46', 'BridgeOverBlock@47', 'BridgeOverBlock@48', 'BridgeOverBlock@49', 'BridgeOverBlock@50', 'BridgeOverBlock@51',
+    'BridgeOverBlock@60/7s', 'BridgeOverBlock@60/22.5s', 'BridgeOverBlock@60/30s', 'BridgeOverBlock@60/45s', 'BridgeOverBlock@75/7r',
+    'BridgeOverBlock@75/7s', 'BridgeOverBlock@75/22.5r', 'BridgeOverBlock@75/22.5s', 'BridgeOverBlock@75/30r', 'BridgeOverBlock@75/30s',
+    'BridgeOverBlock@75/45s', 'NarrowUpperStorey@7/45s', 'NarrowUpperStorey@7/60s', 'NarrowUpperStorey@7/75s', 'NarrowUpperStorey@22.5/45s',
+    'NarrowUpperStorey@22.5/60s', 'NarrowUpperStorey@22.5/75s', 'NarrowUpperStorey@30/45s', 'NarrowUpperStorey@30/60s', 'NarrowUpperStorey@30/75s',
+    'NarrowUpperStorey@40', 'NarrowUpperStorey@41', 'NarrowUpperStorey@42', 'NarrowUpperStorey@43', 'NarrowUpperStorey@44', 'NarrowUpperStorey@45',
+    'NarrowUpperStorey@45/7r', 'NarrowUpperStorey@45/22.5r', 'NarrowUpperStorey@45/30r', 'NarrowUpperStorey@45/60r', 'NarrowUpperStorey@45/60s',
+    'NarrowUpperStorey@45/75r', 'NarrowUpperStorey@45/75s', 'NarrowUpperStorey@46', 'NarrowUpperStorey@47', 'NarrowUpperStorey@48',
+    'NarrowUpperStorey@49', 'NarrowUpperStorey@50', 'NarrowUpperStorey@51', 'NarrowUpperStorey@52', 'NarrowUpperStorey@53', 'NarrowUpperStorey@54',
+    'NarrowUpperStorey@55', 'NarrowUpperStorey@56', 'NarrowUpperStorey@57', 'NarrowUpperStorey@58', 'NarrowUpperStorey@59', 'NarrowUpperStorey@60',
+    'NarrowUpperStorey@60/7r', 'NarrowUpperStorey@60/22.5r', 'NarrowUpperStorey@60/30r', 'NarrowUpperStorey@60/45r', 'NarrowUpperStorey@60/45s',
+    'NarrowUpperStorey@60/75r', 'NarrowUpperStorey@60/75s', 'NarrowUpperStorey@61', 'NarrowUpperStorey@62', 'NarrowUpperStorey@63',
+    'NarrowUpperStorey@64', 'NarrowUpperStorey@65', 'NarrowUpperStorey@66', 'NarrowUpperStorey@67', 'NarrowUpperStorey@68', 'NarrowUpperStorey@69',
+    'NarrowUpperStorey@70', 'NarrowUpperStorey@71', 'NarrowUpperStorey@72', 'NarrowUpperStorey@73', 'NarrowUpperStorey@74', 'NarrowUpperStorey@75',
+    'NarrowUpperStorey@75/60r', 'NarrowUpperStoreyGabled@7/45s', 'NarrowUpperStoreyGabled@7/60s', 'NarrowUpperStoreyGabled@7/75s',
+    'NarrowUpperStoreyGabled@22.5/45s', 'NarrowUpperStoreyGabled@22.5/60s', 'NarrowUpperStoreyGabled@22.5/75s', 'NarrowUpperStoreyGabled@30/45s',
+    'NarrowUpperStoreyGabled@30/60s', 'NarrowUpperStoreyGabled@30/75s', 'NarrowUpperStoreyGabled@40', 'NarrowUpperStoreyGabled@41',
+    'NarrowUpperStoreyGabled@42', 'NarrowUpperStoreyGabled@43', 'NarrowUpperStoreyGabled@44', 'NarrowUpperStoreyGabled@45',
+    'NarrowUpperStoreyGabled@45/7r', 'NarrowUpperStoreyGabled@45/22.5r', 'NarrowUpperStoreyGabled@45/30r', 'NarrowUpperStoreyGabled@45/60r',
+    'NarrowUpperStoreyGabled@45/60s', 'NarrowUpperStoreyGabled@45/75r', 'NarrowUpperStoreyGabled@45/75s', 'NarrowUpperStoreyGabled@46',
+    'NarrowUpperStoreyGabled@47', 'NarrowUpperStoreyGabled@48', 'NarrowUpperStoreyGabled@49', 'NarrowUpperStoreyGabled@50',
+    'NarrowUpperStoreyGabled@51', 'NarrowUpperStoreyGabled@52', 'NarrowUpperStoreyGabled@53', 'NarrowUpperStoreyGabled@54',
+    'NarrowUpperStoreyGabled@55', 'NarrowUpperStoreyGabled@56', 'NarrowUpperStoreyGabled@57', 'NarrowUpperStoreyGabled@58',
+    'NarrowUpperStoreyGabled@59', 'NarrowUpperStoreyGabled@60', 'NarrowUpperStoreyGabled@60/7r', 'NarrowUpperStoreyGabled@60/22.5r',
+    'NarrowUpperStoreyGabled@60/30r', 'NarrowUpperStoreyGabled@60/45r', 'NarrowUpperStoreyGabled@60/45s', 'NarrowUpperStoreyGabled@60/75r',
+    'NarrowUpperStoreyGabled@60/75s', 'NarrowUpperStoreyGabled@61', 'NarrowUpperStoreyGabled@62', 'NarrowUpperStoreyGabled@63',
+    'NarrowUpperStoreyGabled@64', 'NarrowUpperStoreyGabled@65', 'NarrowUpperStoreyGabled@66', 'NarrowUpperStoreyGabled@67',
+    'NarrowUpperStoreyGabled@68', 'NarrowUpperStoreyGabled@69', 'NarrowUpperStoreyGabled@70', 'NarrowUpperStoreyGabled@71',
+    'NarrowUpperStoreyGabled@72', 'NarrowUpperStoreyGabled@73', 'NarrowUpperStoreyGabled@74', 'NarrowUpperStoreyGabled@75',
+    'NarrowUpperStoreyGabled@75/60r', 'Overhang@40', 'Overhang@41', 'Overhang@42', 'Overhang@43', 'Overhang@44', 'Overhang@45', 'Overhang@45/7r',
+    'Overhang@45/22.5r', 'Overhang@45/30r', 'Overhang@45/60r', 'Overhang@45/75r', 'Overhang@46', 'Overhang@47', 'Overhang@48', 'Overhang@49',
+    'Overhang@50', 'Overhang@51', 'Overhang@52', 'Overhang@53', 'Overhang@54', 'Overhang@55', 'Overhang@56', 'Overhang@57', 'Overhang@58',
+    'Overhang@59', 'Overhang@60', 'Overhang@60/7r', 'Overhang@60/22.5r', 'Overhang@60/30r', 'Overhang@60/45r', 'Overhang@60/45s', 'Overhang@60/75r',
+    'Overhang@61', 'Overhang@62', 'Overhang@63', 'Overhang@64', 'Overhang@65', 'Overhang@66', 'Overhang@67', 'Overhang@68', 'Overhang@69',
+    'Overhang@70', 'Overhang@71', 'Overhang@72', 'Overhang@73', 'Overhang@74', 'Overhang@75', 'Overhang@75/7r', 'Overhang@75/22.5r',
+    'Overhang@75/30r', 'Overhang@75/45r', 'Overhang@75/45s', 'Overhang@75/60r', 'Overhang@75/60s', 'OverhangApexOnEave@46', 'OverhangApexOnEave@47',
+    'OverhangApexOnEave@48', 'OverhangApexOnEave@49', 'OverhangApexOnEave@50', 'OverhangApexOnEave@51', 'OverhangApexOnEave@52',
+    'OverhangApexOnEave@53', 'OverhangApexOnEave@54', 'OverhangApexOnEave@55', 'OverhangApexOnEave@56', 'OverhangApexOnEave@57',
+    'OverhangApexOnEave@58', 'OverhangApexOnEave@59', 'OverhangApexOnEave@60', 'OverhangApexOnEave@60/7r', 'OverhangApexOnEave@60/22.5r',
+    'OverhangApexOnEave@60/30r', 'OverhangApexOnEave@60/45r', 'OverhangApexOnEave@60/75r', 'OverhangApexOnEave@61', 'OverhangApexOnEave@62',
+    'OverhangApexOnEave@63', 'OverhangApexOnEave@64', 'OverhangApexOnEave@65', 'OverhangApexOnEave@66', 'OverhangApexOnEave@67',
+    'OverhangApexOnEave@68', 'OverhangApexOnEave@69', 'OverhangApexOnEave@70', 'OverhangApexOnEave@71', 'OverhangApexOnEave@72',
+    'OverhangApexOnEave@73', 'OverhangApexOnEave@74', 'OverhangApexOnEave@75', 'OverhangApexOnEave@75/7r', 'OverhangApexOnEave@75/22.5r',
+    'OverhangApexOnEave@75/30r', 'OverhangApexOnEave@75/45r', 'OverhangApexOnEave@75/60r', 'OverhangApexOnEave@75/60s', 'TallerUpper@7/45s',
+    'TallerUpper@7/60s', 'TallerUpper@7/75s', 'TallerUpper@22.5/45s', 'TallerUpper@22.5/60s', 'TallerUpper@22.5/75s', 'TallerUpper@30/45s',
+    'TallerUpper@30/60s', 'TallerUpper@30/75s', 'TallerUpper@40', 'TallerUpper@41', 'TallerUpper@42', 'TallerUpper@43', 'TallerUpper@44',
+    'TallerUpper@45', 'TallerUpper@45/7r', 'TallerUpper@45/22.5r', 'TallerUpper@45/30r', 'TallerUpper@45/60r', 'TallerUpper@45/60s',
+    'TallerUpper@45/75r', 'TallerUpper@45/75s', 'TallerUpper@46', 'TallerUpper@47', 'TallerUpper@48', 'TallerUpper@49', 'TallerUpper@50',
+    'TallerUpper@51', 'TallerUpper@52', 'TallerUpper@53', 'TallerUpper@54', 'TallerUpper@55', 'TallerUpper@56', 'TallerUpper@57', 'TallerUpper@58',
+    'TallerUpper@59', 'TallerUpper@60', 'TallerUpper@60/7r', 'TallerUpper@60/22.5r', 'TallerUpper@60/30r', 'TallerUpper@60/45r', 'TallerUpper@60/45s',
+    'TallerUpper@60/75r', 'TallerUpper@60/75s', 'TallerUpper@61', 'TallerUpper@62', 'TallerUpper@63', 'TallerUpper@64', 'TallerUpper@65',
+    'TallerUpper@66', 'TallerUpper@67', 'TallerUpper@68', 'TallerUpper@69', 'TallerUpper@70', 'TallerUpper@71', 'TallerUpper@72', 'TallerUpper@73',
+    'TallerUpper@74', 'TallerUpper@75', 'TallerUpper@75/60r', 'ValleyWings@7/22.5r', 'ValleyWings@7/22.5s', 'ValleyWings@7/30r', 'ValleyWings@7/30s',
+    'ValleyWings@7/45r', 'ValleyWings@7/45s', 'ValleyWings@7/60r', 'ValleyWings@7/60s', 'ValleyWings@7/75r', 'ValleyWings@7/75s',
+    'ValleyWings@22.5/7s', 'ValleyWings@22.5/45s', 'ValleyWings@22.5/60r', 'ValleyWings@22.5/60s', 'ValleyWings@22.5/75r', 'ValleyWings@22.5/75s',
+    'ValleyWings@30/7s', 'ValleyWings@30/45s', 'ValleyWings@30/60s', 'ValleyWings@30/75r', 'ValleyWings@30/75s', 'ValleyWings@45/7s',
+    'ValleyWings@45/22.5s', 'ValleyWings@45/60s', 'ValleyWings@45/75r', 'ValleyWings@45/75s', 'ValleyWings@60/7s', 'ValleyWings@60/22.5s',
+    'ValleyWings@60/30s', 'ValleyWings@60/45s', 'ValleyWings@60/75r', 'ValleyWings@60/75s', 'ValleyWings@69', 'ValleyWings@70', 'ValleyWings@71',
+    'ValleyWings@72', 'ValleyWings@73', 'ValleyWings@74', 'ValleyWings@75', 'ValleyWings@75/7r', 'ValleyWings@75/7s', 'ValleyWings@75/22.5r',
+    'ValleyWings@75/22.5s', 'ValleyWings@75/30r', 'ValleyWings@75/30s', 'ValleyWings@75/45r', 'ValleyWings@75/45s', 'ValleyWings@75/60r',
+    'ValleyWings@75/60s', 'ValleyWingsPierced@7/22.5s', 'ValleyWingsPierced@7/30s', 'ValleyWingsPierced@7/45s', 'ValleyWingsPierced@7/60s',
+    'ValleyWingsPierced@7/75s', 'ValleyWingsPierced@22.5/7s', 'ValleyWingsPierced@22.5/45s', 'ValleyWingsPierced@22.5/60s',
+    'ValleyWingsPierced@22.5/75s', 'ValleyWingsPierced@30/7s', 'ValleyWingsPierced@30/60s', 'ValleyWingsPierced@30/75s', 'ValleyWingsPierced@45/7s',
+    'ValleyWingsPierced@45/22.5s', 'ValleyWingsPierced@45/60s', 'ValleyWingsPierced@45/75s', 'ValleyWingsPierced@60/7s',
+    'ValleyWingsPierced@60/22.5s', 'ValleyWingsPierced@60/30s', 'ValleyWingsPierced@60/45s', 'ValleyWingsPierced@60/75s', 'ValleyWingsPierced@75/7s',
+    'ValleyWingsPierced@75/22.5s', 'ValleyWingsPierced@75/30s', 'ValleyWingsPierced@75/45s', 'ValleyWingsPierced@75/60s',
+  ],
+  regress: [
+    'CoveredRiseCellClash h250', 'CoveredRiseOnHoleLine h250', 'FlushOverReflex h250', 'FlushOverReflex h300', 'GapAligned1 h250', 'GapAligned3 h250',
+    'P61.866u h263', 's1h250/Court16 h250', 's1h300/Court5 h300', 'Seed2Fuzz109 h250', 'Seed2Fuzz109 h300', 'Seed3Fuzz3 h250', 'Seed3Fuzz3 h300',
+    'Seed4Fuzz134 h250', 'Seed4Fuzz134 h300', 'Seed5Fuzz46 h250', 'Seed5Fuzz46 h263', 'Seed5Fuzz89 h250', 'Seed5Fuzz89 h263', 'Seed5Fuzz89 h300',
+    'Seed8Fuzz73 h300', 'Seed12Fuzz17 h250', 'UpperUJoinedByEdgeContact h250',
+  ],
+};
+
+/**
+ * Decision 35: where the pitch sweep and the grid hold a trough. Both are bands, each measured on every layout the generators build:
+ * - the sweep's box with its upper storey holds one from `SWEEP_TROUGH_FROM_DEG` upward at its storey height, and with no upper storey none. Each threshold
+ *   lies between the last pitch the sweep builds without a trough and the first it builds with one: 51.313 and 51.486 at 250 cm, 56.157 and 56.330 at 300 cm;
+ * - the grid's holds one from `gridTroughFromDeg` upward, a degree later for every 10 cm of storey height; with no upper storey it holds none.
+ */
+const SWEEP_TROUGH_FROM_DEG: readonly (readonly [storeyHeight: number, deg: number])[] = [[STOREY_HEIGHT_CM, 51.4], [REVIEWER_STOREY_HEIGHT_CM, 56.2]];
+const gridTroughFromDeg = (storeyHeight: number): number => 52 + (storeyHeight - STOREY_HEIGHT_CM) / 10;
+
+/** The layouts of the sweep and the grid that `SWEEP_TROUGH_FROM_DEG` and `gridTroughFromDeg` say hold a trough. */
+const TROUGH_BAND_KEYS: readonly CricketKey[] = [
+  ...SWEEP_TROUGH_FROM_DEG.flatMap(([h, from]) => sweepPitches().filter(deg => deg >= from).map(deg => cricketKey('sweep', sweepFixture(deg, true, h)))),
+  ...GRID_STOREY_HEIGHTS_CM.flatMap(h => GRID_PITCHES_DEG.filter(deg => deg >= gridTroughFromDeg(h)).map(deg => cricketCaseKey('grid', gridName(deg, h, true)))),
+];
+
+/** Whether `CRICKET_SWEEP_NAMES` lists the group: every group but the two `TROUGH_BAND_KEYS` states. */
+const isListed = (g: CricketGroup): g is keyof CricketNames => g !== 'sweep' && g !== 'grid';
+
+/** The groups `CRICKET_SWEEP_NAMES` lists, in `CRICKET_GROUPS`' order. */
+export const LISTED_CRICKET_GROUPS: readonly (keyof CricketNames)[] = CRICKET_GROUPS.filter(isListed);
+
+/** Decision 35: the layouts of the sweeps whose cricket-free shell holds an inverse ridge, by `cricketKey`. */
+export const CRICKET_SWEEP_CASES: ReadonlySet<CricketKey> = new Set([
+  ...TROUGH_BAND_KEYS,
+  ...LISTED_CRICKET_GROUPS.flatMap(g => {
+    const names: readonly string[] = CRICKET_SWEEP_NAMES[g];
+    return names.map(name => cricketCaseKey(g, name));
+  }),
+]);
+
+// ---- The layouts both sweeps build: one definition (covered-storey roofs decision 35) ------------------------------------------------------
+
+/** What every sweep, grid and random case is held to as measured: genus 0 and no Cheek face (a box with a storey on its wall, or rectangles overlapping at a corner, never close a tunnel). */
+export const SOLID_EXPECTED: ShellExpectation = {genus: 0, cheeks: 0};
+
+/** A courtyard runs from the ground to the sky: genus 1. */
+export const COURTYARD_EXPECTED: ShellExpectation = {genus: 1, cheeks: 0};
+
+/** Two near-touching islands are two components. */
+export const GAP_EXPECTED: ShellExpectation = {genus: [0, 0], cheeks: 0};
+
+/** The reviewer's storey height, so its measured cases reproduce, and the fixtures' (journal decision 102). */
+export const HEIGHTS: readonly number[] = [REVIEWER_STOREY_HEIGHT_CM, STOREY_HEIGHT_CM];
+
+/** Journal decision 110, C4: the random seeds gated on every run, 140 fixtures each (the reviewer's run). */
+export const RANDOM_DRAWS_PER_SEED = 140;
+
+/** What the robustness sweeps and the cricket sweep both know of a seeded generator: its draws, how many a seed draws, and what its builds are held to. */
+export interface DrawnKind { generator: SeededGenerator<string>; perSeed: number; want: ShellExpectation }
+
+/** Each drawn group's generator, draw count and expectation. */
+export const DRAWN_KINDS: Readonly<Record<DrawnGroup, DrawnKind>> = {
+  random: {generator: randomFixtures, perSeed: RANDOM_DRAWS_PER_SEED, want: SOLID_EXPECTED},
+  courtyard: {generator: randomCourtyardFixtures, perSeed: DRAWS_PER_SEED, want: COURTYARD_EXPECTED},
+  ushape: {generator: randomUFixtures, perSeed: DRAWS_PER_SEED, want: SOLID_EXPECTED},
+  splitband: {generator: randomSplitCourtyardFixtures, perSeed: DRAWS_PER_SEED, want: COURTYARD_EXPECTED},
+};
+
+/** One draw of a drawn group: its fixture, and for a split band the line its Ring was cut along. */
+export type DrawnCase = Pick<CourtyardDraw, 'fixture' | 'split'>;
+
+/** Whether `f` is named as `randomSplitCourtyards` names its draws. */
+const isSplitCourtFixture = (f: NamedFixture<string>): f is NamedFixture<SplitCourtName> => /^SplitCourt\d+$/.test(f.name);
+
+/** The draws of one drawn group at a seed and a storey height, made once: the one cache every reader of a drawn layout shares. */
+const draws = new Map<string, readonly DrawnCase[]>();
+
+/** The draws of `group` at `seed` and `height`, at the group's own draw count. */
+function drawnCases(group: DrawnGroup, seed: number, height: number): readonly DrawnCase[] {
+  const id = `${group}|${seed}|${height}`;
+  let drawn = draws.get(id);
+  if (!drawn) {
+    const {generator, perSeed} = DRAWN_KINDS[group];
+    drawn = group === 'splitband' ? randomSplitCourtyards(seed, perSeed, height) : generator(seed, perSeed, height).map(fixture => ({fixture}));
+    draws.set(id, drawn);
+  }
+  return drawn;
+}
+
+/** The fixture of a drawn layout, by the `s<seed>h<height>/<name>` key of its group: its group's generator, run once per seed and height. */
+export function drawnFixture(group: DrawnGroup, key: string): ShellFixture {
+  const {seed, height, name} = parseSeededKey(key);
+  const found = drawnCases(group, seed, height).find(x => x.fixture.name === name);
+  if (!found) throw new Error(`no layout ${group}|${key}`);
+  return found.fixture;
+}
+
+/** The split-band draw named `s<seed>h<height>/<name>`, with the line its Ring was cut along; undefined where its seed and height draw none of that name. */
+export function splitDrawOf(key: string): SplitCourtyard | undefined {
+  const {seed, height, name} = parseSeededKey(key);
+  const found = drawnCases('splitband', seed, height).find(x => x.fixture.name === name);
+  if (!found?.split || !isSplitCourtFixture(found.fixture)) return undefined;
+  return {fixture: found.fixture, split: found.split};
+}
+
+/** A seeded regression case: the heights at which `seededFixture(seed, index, height)` is built (journal decisions 122 and 206). */
+export interface SeededRegression { seed: number; index: number; heights: readonly number[] }
+
+/** The seeded regression cases beyond `PINCH_SEEDS` and `CAP_CHAIN_SEED`. */
+export const SEEDED_REGRESSIONS: readonly SeededRegression[] = [
+  {seed: 5, index: 46, heights: [250, 263, 300]}, {seed: 5, index: 89, heights: [250, 263, 300]},
+  {seed: 12, index: 17, heights: [250]}, {seed: 8, index: 73, heights: [300]}, {seed: 11, index: 10, heights: [300]},
+];
+
+/** G4's pitch and storey height: P61.866 at 263 cm, a steep Roof rake, with and without its upper storey. */
+export const G4_PITCH_DEG = 61.866;
+export const G4_HEIGHT_CM = 263;
+
+/** The near-touching islands' gaps, in 1/1024 cm. */
+export const GAP_KS: readonly number[] = [1, 3, 5, 8, 12];
+
+/** A named regression layout and what it is held to. */
+export interface RegressCase { fixture: ShellFixture; want: ShellExpectation }
+
+/** The groups of named regression layouts of `robustness.test.ts`, each held by the tests of one journal decision. */
+export type RegressGroup = 'flushOverReflex' | 'pinch' | 'capChain' | 'seeded' | 'g4' | 'f2' | 'gap' | 'jut' | 'upperU' | 'coveredRise';
+
+const caseOf = (want: ShellExpectation) => (fixture: ShellFixture): RegressCase => ({fixture, want});
+
+/** Every named regression layout of `robustness.test.ts` that `CRICKET_SWEEP_CASES` may name, by group, with what it is held to: the one list both read. */
+function makeRegressGroups(): Record<RegressGroup, RegressCase[]> {
+  const solid = caseOf(SOLID_EXPECTED), courtyard = caseOf(COURTYARD_EXPECTED);
+  return {
+    flushOverReflex: HEIGHTS.map(h => solid(flushOverReflexFixture(h))),
+    pinch: HEIGHTS.flatMap(h => PINCH_SEEDS.map(([s, k]) => solid(seededFixture(s, k, h)))),
+    capChain: HEIGHTS.map(h => solid(seededFixture(CAP_CHAIN_SEED[0], CAP_CHAIN_SEED[1], h))),
+    seeded: SEEDED_REGRESSIONS.flatMap(({seed, index, heights}) => heights.map(h => solid(seededFixture(seed, index, h)))),
+    g4: [false, true].map(upper => solid(sweepFixture(G4_PITCH_DEG, upper, G4_HEIGHT_CM))),
+    f2: F2_COURTYARDS.map(courtyard),
+    gap: GAP_KS.flatMap(k => (['Aligned', 'Offset'] as const).map(kind => caseOf(GAP_EXPECTED)(gapFixture(kind, k)))),
+    jut: courtyardJutFixtures().map(courtyard),
+    upperU: [solid(UPPER_U_EDGE_CONTACT)],
+    coveredRise: [COVERED_RISE_ON_HOLE_LINE, COVERED_RISE_CELL_CLASH].map(courtyard),
+  };
+}
+
+/** The regression layouts, made once. */
+let regressGroupsMade: Record<RegressGroup, RegressCase[]> | undefined;
+
+/** The named regression layouts by group (`makeRegressGroups`), made once. */
+export function regressGroups(): Readonly<Record<RegressGroup, readonly RegressCase[]>> {
+  regressGroupsMade ??= makeRegressGroups();
+  return regressGroupsMade;
+}
+
+/** The regression layouts by their `regress` key, made once. */
+let regressByKey: ReadonlyMap<CricketKey, RegressCase> | undefined;
+
+/** The regression layout under `key`, a throw naming it where the list holds none. */
+export function regressCase(key: CricketKey): RegressCase {
+  regressByKey ??= new Map(Object.values(regressGroups()).flat().map(c => [cricketKey('regress', c.fixture), c]));
+  const found = regressByKey.get(key);
+  if (!found) throw new Error(`no layout ${key}`);
+  return found;
+}

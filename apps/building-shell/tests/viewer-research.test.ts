@@ -7,12 +7,12 @@ import type {ShellFixture} from '../src/fixture.ts';
 import {CASES} from '../src/roof/cases.ts';
 import {bboxOf, buildFromRects, unionLoops} from '../src/roof/model.ts';
 import type {Building, Pt, Rect} from '../src/roof/model.ts';
-import {tanDeg} from '../src/ring-forms.ts';
+import {degOfTan, tanDeg} from '../src/ring-forms.ts';
 import {buildShell} from '../src/shell.ts';
 import {validate} from '../src/viewer/draft.ts';
 import {
   RESEARCH_CASE_IDS, RESEARCH_DEFAULT_DEG, RESEARCH_ENTRIES, RESEARCH_FIXTURES, RESEARCH_FOOTPRINTS, convertResearchCase, copyRect,
-  courtyardRects, degOfTan, footprintOf, isResearchCaseId, researchMismatches, researchName, researchNote,
+  courtyardRects, footprintOf, isResearchCaseId, researchMismatches, researchName, researchNote,
 } from '../src/viewer/research-cases.ts';
 import type {ResearchEntry} from '../src/viewer/research-cases.ts';
 

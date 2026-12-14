@@ -48,7 +48,7 @@ build parts alone, union raw geometry, classify the final faces. A first measure
 | [wire/input-adapter.ts](../../apps/building-shell/src/wire/input-adapter.ts) | The "runs disagree" refusal narrows. `readInput` and `writeInput` carry runs. |
 | `src/roof/`, `packages/core/` | **No change.** The copy-integrity test and core's weight assertion both stand. |
 | `input@1` schema, defaults, refinement | **No change.** The schema already carries runs with a form and a pitch each. |
-| `EModularEdgeKind`, [edges.ts](../../apps/building-shell/src/edges.ts), [cells.ts](../../apps/building-shell/src/cells.ts), [tags.ts](../../apps/building-shell/src/tags.ts) | **No change expected** (F60). A change found necessary is a stop-and-report. |
+| `EModularEdgeKind`, [edges.ts](../../apps/building-shell/src/edges.ts), [tags.ts](../../apps/building-shell/src/tags.ts) | **No change expected** (F60). A change found necessary is a stop-and-report. |
 | `golden/` | The Ring-conflict goldens change shape by decision 3. New goldens are added for rises. Every other golden stays byte-identical. |
 
 ## Decisions
@@ -186,10 +186,10 @@ Numbers are for citation. They are not an order of work.
 
 ### Classification
 
-13. **A rise adds no new face kind, Edge kind or Cell rule.** Its front is a `Gable` face over the wall's `Wall`
+13. **A rise adds no new face kind, Edge kind or provenance rule.** (Cell removal, BSA.D398: "Cell rule" read "face provenance rule".) Its front is a `Gable` face over the wall's `Wall`
     face, met at a `WallPlate` edge. Its rakes are `Roof` faces that meet the main roof in `Valley` edges and the
     front in `Verge` edges. Measured in F60.
-14. **Cell provenance on a rise names the winning Ring and side of its extent**, not the wall's hip winner.
+14. **Face provenance on a rise names the winning Ring and side of its extent**, not the wall's hip winner. (AMENDED 2026-12-13, Cell removal decisions 20 to 28: read from the face's own extent along its line, no longer from Cells.)
 
 ### Wire and port
 

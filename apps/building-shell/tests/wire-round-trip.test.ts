@@ -140,7 +140,7 @@ describe('every exported fixture through the wire', () => {
     expect(meaning(throughWire(f), r => r.defaultDeg)).toEqual(meaning(f, expectedDefaultDeg));
   });
 
-  // Decision 148, F2: the same engine on both sides is deterministic, so the BuildingShell JSON, Cells included, is
+  // Decision 148, F2: the same engine on both sides is deterministic, so the BuildingShell JSON is
   // byte-identical after the round trip, written plainly and scrambled, to the fixture as the wire reads it.
   it.each(IDENTITY_FIXTURES.map(f => [f.name, f] as const))('%s: builds a byte-identical BuildingShell after the round trip, plain and scrambled', async (_, f) => {
     const want = JSON.stringify(await buildShell(withWireDefaults(f)));

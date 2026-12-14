@@ -17,7 +17,8 @@ import type {Building, Rect, Wall} from '../roof/model.ts';
 import {errorMessage} from '../errors.ts';
 import {RING_SIDES, STOREY_HEIGHT_CM, ring, storeyRings} from '../fixture.ts';
 import type {FixtureRing, RingForm, RingSide, RingSides, ShellFixture, SideForm, SideRun} from '../fixture.ts';
-import {edgeLine, ringSideLines, storeyLoops, tanDeg, unionWallForms} from '../ring-forms.ts';
+import {degOfTan, edgeLine, ringLoops, ringSideLines, tanDeg, unionWallForms} from '../ring-forms.ts';
+import {sortedUnique} from '../numbers.ts';
 import type {UnionWall, WallLine} from '../ring-forms.ts';
 
 /** The research model's default wall pitch: `buildFromRects` and `buildCourtyard` default every wall to tan 1. */
@@ -132,16 +133,6 @@ export interface ResearchEntry {
 
 /** The fixture name of research case `id`. */
 export const researchName = (id: string): string => `research-${id}`;
-
-/**
- * The degrees whose tangent is `tan`: snapped to a whole millionth when that keeps the tangent (a case's `deg: 30` comes
- * back as 30), else the exact arctangent (a case's `tan: 0.5`).
- */
-export function degOfTan(tan: number): number {
-  const deg = (Math.atan(tan) * 180) / Math.PI;
-  const snapped = Math.round(deg * 1e6) / 1e6;
-  return Math.abs(tanDeg(snapped) - tan) <= 1e-12 * Math.max(1, Math.abs(tan)) ? snapped : deg;
-}
 
 /** One stretch of a Ring side that a research wall lies on, in cm from the side's start, with the wall's form and pitch. */
 export type SideStretch = Pick<SideRun, 'from' | 'to' | 'form'> & {deg: number};
@@ -282,7 +273,7 @@ function pipelineFormAt(w: UnionWall, s: number): FormAt {
  */
 export function researchMismatches(b: Building, f: ShellFixture): string[] {
   const rings = storeyRings(f, 0);
-  const walls = unionWallForms(rings, storeyLoops(rings.map(r => r.ring.rect)));
+  const walls = unionWallForms(rings, ringLoops(rings));
   const out: string[] = [];
   for (const w of b.walls) {
     const line = edgeLine(w.a, w.b);
@@ -290,7 +281,7 @@ export function researchMismatches(b: Building, f: ShellFixture): string[] {
     const holder = walls.find(u => sameLine(u, line) && u.lo <= line.lo && line.hi <= u.hi);
     if (!holder) { out.push(`${label}: no union wall of the shell holds it`); continue; }
     const cuts = [line.lo, line.hi, ...(holder.rises ?? []).flatMap(r => [r.lo, r.hi])].filter(s => s >= line.lo && s <= line.hi);
-    const at = [...new Set(cuts)].sort((p, q) => p - q);
+    const at = sortedUnique(cuts);
     for (let k = 0; k + 1 < at.length; k++) {
       const got = pipelineFormAt(holder, (at[k] + at[k + 1]) / 2);
       const pitchOk = Math.abs(tanDeg(got.deg) - w.tan) <= 1e-9 * Math.max(1, w.tan);

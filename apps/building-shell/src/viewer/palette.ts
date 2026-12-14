@@ -14,8 +14,6 @@ export const BACKGROUND = 0x14181f;
 /** The ghost colour for a raw part's `Internal` faces (raw mode): not a surviving Internal, so not magenta. */
 export const RAW_INTERNAL_GREY = 0x8a929c;
 
-/** Cell outlines when they are not coloured by NetEdge kind: a dark neutral, readable on every fill. */
-export const OUTLINE_COLOUR = 0x1e0f2d;
 /** The thin outlines of the raw ghost parts. */
 export const GHOST_LINE_COLOUR = 0xc8ced6;
 /** Vertex dots. */
@@ -45,7 +43,7 @@ export const SHELL_KIND_COLOUR: Readonly<Record<ShellKind, number>> = {
   Ground: 0x3f8f4f,
   Cheek: 0x8e5bc2,
   Internal: MAGENTA,
-  // Journal decision 272: a tuck's layers, labelled and given no Cells: a cool cyan no other fill is near.
+  // Journal decision 272: a tuck's layers, labelled: a cool cyan no other fill is near.
   Tuck: 0x3fc6c0,
 };
 
@@ -82,16 +80,6 @@ export const GHOST_OPACITY = 0.2;
 /** In raw mode the shell's own faces turn translucent, so the parts the union removed show through them. */
 export const RAW_SHELL_OPACITY = 0.3;
 
-/** Spec decision 28 as amended: the opt-in partial-Cell tint is its face's colour mixed toward white by this fraction. */
-export const PARTIAL_LIGHTEN = 0.5;
-
-/** A colour mixed toward white by `t` (0 keeps it, 1 is white), per sRGB channel. */
-export function lighten(hex: number, t: number): number {
-  return over(0xffffff, hex, t);
-}
-
-export const partialColour = (kind: ShellKind): number => lighten(SHELL_KIND_COLOUR[kind], PARTIAL_LIGHTEN);
-
 export const cssColour = (hex: number): string => `#${hex.toString(16).padStart(6, '0')}`;
 
 /**
@@ -103,9 +91,6 @@ export function fillShades(kind: ShellKind): number[] {
   return kind === 'Ground' ? shades.map(h => over(h, BACKGROUND, GROUND_OPACITY)) : shades;
 }
 
-/** Every shade the opt-in partial tint of `kind` shows. Ground, Internal and Tuck faces have no Cells, so no tint. */
-export const tintShades = (kind: ShellKind): number[] => (kind === 'Ground' || kind === 'Internal' || kind === 'Tuck' ? [] : litShades(kind, partialColour(kind)));
-
 /**
  * The face kinds a table row stands for: `kinds`, and Cheek wherever it names Gable, because Cheek reads as Gable (spec
  * decision 21, journal decision 77). Every row of `EDGE_KIND_LIES_ON` goes through it, so the rule holds by construction.
@@ -115,8 +100,7 @@ export const readsAsGable = (kinds: readonly ShellKind[]): ShellKind[] =>
 
 /**
  * The face kinds an Edge kind can lie on: its two faces under spec decision 21's table (where the table names Gable,
- * Cheek reads as Gable: see `readsAsGable`), and the face a Cell side lies on under decision 25. `Unclassified` can
- * lie on any drawn kind. `Internal` is left out: it is magenta by decision 28.
+ * Cheek reads as Gable: see `readsAsGable`). `Unclassified` can lie on any drawn kind. `Internal` is left out: it is magenta by decision 28.
  */
 export const EDGE_KIND_LIES_ON: Readonly<Record<EdgeKind, readonly ShellKind[]>> = {
   WallVertical: readsAsGable(['Wall']),

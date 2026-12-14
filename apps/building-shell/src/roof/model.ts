@@ -146,7 +146,10 @@ export interface Building {
   inside(p: Pt): boolean;
 }
 
-export const planeAt = (pl: Plane, p: Pt): number => pl.gx * p.x + pl.gy * p.y + pl.c;
+/** A plane as a height over the plan: `gx x + gy y + c`. */
+export type HeightPlane = Pick<Plane, 'gx' | 'gy' | 'c'>;
+
+export const planeAt = (pl: HeightPlane, p: Pt): number => pl.gx * p.x + pl.gy * p.y + pl.c;
 
 export function wallLabel(w: Wall): string {
   const vertical = w.a.x === w.b.x;

@@ -32,7 +32,7 @@ procedural-geometry-ideas/
 | `@proc-geo/test-fixtures` | 60 single-loop fixtures in two rosters, 21 holed ones in a third + test helpers. Optional for consumers. | Yes          |
 | `@proc-geo/dashboard`     | React components for exploring geometry algorithms (Mantine, Konva, Zustand).                   | Yes          |
 | `@proc-geo/demo`          | Example Next.js app showcasing the integration.                                                 | No (private) |
-| `@proc-geo/building-shell` | Building-shell prototype: Ring storeys → Manifold union → faces, Edges, Cells; three.js viewer; JSON wire format; golden oracle for a C++ port. Vite + Vitest. | No (private) |
+| `@proc-geo/building-shell` | Building-shell prototype: Ring storeys → Manifold union → faces, Edges; three.js viewer; JSON wire format; golden oracle for a C++ port. Vite + Vitest. | No (private) |
 
 **Dependency graph:** `demo -> dashboard -> core`, `demo -> test-fixtures -> core`, `core <-(devDep) test-fixtures`,
 `building-shell -> core` (aliased to core's source, not `dist/`)

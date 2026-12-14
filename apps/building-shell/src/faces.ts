@@ -1,9 +1,9 @@
 // Step 4, first part: the union's output triangles grouped into ShellFaces (spec decision 18). A face is a maximal
 // edge-connected set of triangles sharing one identity (decision 10) and one oriented plane.
-import type {CellSource} from './provenance.ts';
+import type {SideSource} from './provenance.ts';
 import {FaceTag, Plane3, PlaneClusters, Vec3, identityKey, samePlane} from './tags.ts';
-import type {ShellMesh} from './mesh.ts';
-import {ShellUnion, triArea} from './union.ts';
+import {ShellMesh, triArea} from './mesh.ts';
+import type {ShellUnion} from './union.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
 import {add3, cross3, dot3, lineDistance} from './vec3.ts';
 import {makeUnionFind, nextHalf, triOf} from './halfedge.ts';
@@ -18,11 +18,8 @@ export interface ShellFace {
   loops: Vec3[][];
   /** The area the loops enclose: outer less holes. */
   area: number;
-  /**
-   * Spec decision 23 as amended (journal decision 130): the distinct sources of the face's Cells, ascending by model
-   * index and then by side. Empty for every kind but Wall and Gable.
-   */
-  sources: CellSource[];
+  /** The distinct Ring sides its wall stands on (`faceSources`), ascending by model index then side; empty for every kind but Wall and Gable. */
+  sources: SideSource[];
 }
 
 /** What face assembly reads from the union: the output mesh, its re-tagged triangles, and each faceID's plane. */

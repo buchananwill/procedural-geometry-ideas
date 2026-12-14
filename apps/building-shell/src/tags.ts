@@ -27,7 +27,10 @@ export type RetaggableKind = Exclude<ShellKind, LabelledKind>;
 export interface FaceTag {
   kind: ShellKind;
   storey: number;
-  /** The storey Building's wall id; -1 for Roof, floors (Ground, Underside) and Internal. */
+  /**
+   * A Wall face's wall id indexes the storey's `wallBuilding`, a Gable or Cheek face's its roof's `building` (covered-storey
+   * roofs decision 4); -1 for Roof, floors (Ground, Underside) and Internal.
+   */
   wall: number;
   /** The storey Building's canonical plane id for Roof, -1 otherwise. */
   plane: number;

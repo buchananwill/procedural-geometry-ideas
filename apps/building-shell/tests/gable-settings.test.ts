@@ -3,9 +3,10 @@
 // (decision 23), its limits named by hand; what it builds is pinned as fact (decision 25); and the gates of decision 24
 // that are the pipeline's and the wire's are each convicted by mutation, named where it is held.
 import {describe, expect, it} from 'vitest';
+import {CRICKET_SINK_CM, CRICKET_TOP_MARGIN_CM} from '../src/cricket.ts';
 import {PlanRefusal} from '../src/errors.ts';
 import {
-  GABLE_SETTING_FIXTURES, RING_SIDES, RISE_FACINGS, RISE_FIXTURES, RiseFacing, ShellFixture, SideForm, SideRun, ring, storeyRings,
+  GABLE_SETTING_FIXTURES, RING_SIDES, RISE_FACINGS, RISE_FIXTURES, RiseFacing, ShellFixture, SideForm, SideRun, named, ring, storeyRings,
 } from '../src/fixture.ts';
 import {BUILDS_A_RISE, cppReplayability} from '../src/golden.ts';
 import {GableRise, storeyLoops, unionWallForms} from '../src/ring-forms.ts';
@@ -16,7 +17,7 @@ import {FACING_READINGS, WIRE_FACINGS, readInput, runSettings, writeInput} from 
 import type {BuildingShellInputV2} from '../src/wire/input-types.ts';
 import {RISE_ORACLE_TOL_CM, intervalTop, riseOracle} from './rise-oracle.ts';
 import {invariantViolations} from './shell-invariants.ts';
-import {memoBuilds, shellFixture} from './test-builds.ts';
+import {faceSignature, memoBuilds, shellFixture} from './test-builds.ts';
 
 const build = memoBuilds();
 const t = (deg: number): number => Math.tan((deg * Math.PI) / 180);
@@ -55,6 +56,16 @@ interface HandRoof { pieces: readonly HandPiece[]; tops: readonly (readonly [x: 
 const S_SLOPE: HandLimit = [0, 1], N_SLOPE_400: HandLimit = [400, -1], N_SLOPE_500: HandLimit = [500, -1];
 
 /**
+ * The top of a rake of HalfOffsetGablesSplit's crickets, over the 75 degree rises' apex 100 t(75): each trough stands at 50 t(75) and is 50 t(75) long, its ridge stands at
+ * half its length and `CRICKET_TOP_MARGIN_CM` under the apex. A rake falls `CRICKET_SINK_CM` under the trough at its tip and rises to the ridge, so
+ * at `fromTip` along the trough from its tip it stands at trough - sink + (ridge - trough + sink) x fromTip / (half the trough).
+ */
+const cricketRake = (fromTip: number): number => {
+  const trough = 50 * t(75), ridge = 100 * t(75) - CRICKET_TOP_MARGIN_CM;
+  return trough - CRICKET_SINK_CM + ((ridge - trough + CRICKET_SINK_CM) * fromTip) / (trough / 2);
+};
+
+/**
  * Decisions 22 and 23: every settings fixture's roof by closed forms of its own numbers.
  * - The half-offset pair (a 1000 by 400 box at 45, ridge 200 high; 75° stretches S over [300, 500], N over [400, 600],
  *   apex 100 t(75) = 373.2). Under `centreLine` each walk line lies at the other's band end, under no gable, so each is
@@ -62,7 +73,10 @@ const S_SLOPE: HandLimit = [0, 1], N_SLOPE_400: HandLimit = [400, -1], N_SLOPE_5
  *   Under `whole` neither covers the other's width, so the same. Under `split` each is cut at the other's end, x = 400
  *   for S and 500 for N: over [400, 500] both parts lie under the facing gable and run through unlimited to the far
  *   wall, so at (410, 100) the top is S's rake from 500, 90 t(75) = 335.9; over [300, 400] S stays limited by the N
- *   slope, over [500, 600] N by the S slope.
+ *   slope, over [500, 600] N by the S slope. The facing rises' trough, on x = 450 over y [0, 186.6] and [213.4, 400], takes a cricket each
+ *   (covered-storey roofs decisions 26, 29 and 33, BSA.D433): its ridge stands 0.1 cm under the apex, 373.1, at y = 93.3 and 306.7, and its rakes at
+ *   63.55 degrees fall from it to the tips, so over their plan rectangles (x 400.02 to 499.98) the top is theirs, and not the rises' 335.9: `cricketRake`'s closed
+ *   form below, 359.64 at (410, 100) and at (490, 300). At (400.5, 300) the rise's 371.3 stands over the cricket's rakes, and (350, 100) lies outside the crickets.
  * - ApartGablesRow and ApartNeighbours: three (two) 60° gables of 200 cm, each its own: apex 100 t(60) = 173.2 at each
  *   middle, and the S hip's 10 at their meeting points on the plate, where one merged rise would stand 200 t(60).
  * - ApartWholeSide and ApartAcrossRings: two 45° rises of 500 cm, each taking the end wall's 45° hip plane at the corner
@@ -74,7 +88,7 @@ const HAND_ROOFS: Record<string, HandRoof> = {
   HalfOffsetGablesWhole: {pieces: [[0, 300, 500, N_SLOPE_400], [400, 400, 600, S_SLOPE]], tops: [[410, 100, 300], [490, 300, 300], [350, 100, t(75) * 50]]},
   HalfOffsetGablesSplit: {
     pieces: [[0, 300, 400, N_SLOPE_400], [0, 400, 500, 'none'], [400, 400, 500, 'none'], [400, 500, 600, S_SLOPE]],
-    tops: [[410, 100, t(75) * 90], [490, 300, t(75) * 90], [350, 100, t(75) * 50], [400.5, 300, t(75) * 99.5]],
+    tops: [[410, 100, cricketRake(50 * t(75) - 100)], [490, 300, cricketRake(300 - (400 - 50 * t(75)))], [350, 100, t(75) * 50], [400.5, 300, t(75) * 99.5]],
   },
   ApartGablesRow: {pieces: [[0, 300, 500, N_SLOPE_500], [0, 500, 700, N_SLOPE_500], [0, 700, 900, N_SLOPE_500]], tops: [[400, 10, t(60) * 100], [500, 10, 10], [600, 10, t(60) * 100], [700, 10, 10]]},
   ApartNeighbours: {pieces: [[0, 300, 500, N_SLOPE_500], [0, 500, 700, N_SLOPE_500]], tops: [[400, 10, t(60) * 100], [500, 10, 10], [600, 10, t(60) * 100]]},
@@ -272,23 +286,23 @@ describe('decision 11: a line extent holding a stretch that stands apart is not 
 
 // ---- Decisions 1, 2 and 12 to 14: the settings in memory and on the wire ------------------------------------------
 
-/** A whole shell, exactly: the union's mesh and tags, and step 4's faces, Edges and Cells. */
+/** A whole shell, exactly: the union's mesh and tags, and step 4's faces with their sources, and Edges. */
 const shellKey = (b: ShellBuild): string => JSON.stringify([
   Array.from(b.union.mesh.positions), Array.from(b.union.mesh.tris), b.union.triTags,
-  b.shell.faces.map(x => [x.tag, x.area, x.sources ?? null]), b.shell.edges.map(e => e.kind), b.shell.cells.map(c => [c.face, c.whole, c.source]),
+  b.shell.faces.map(x => [x.tag, x.area, x.sources ?? null]), b.shell.edges.map(e => e.kind),
 ]);
 
-/** A shell's structure, triangulation aside: faces by kind, plane and area (0.1 cm²), Edge kinds, Cells and their sources. */
+/** A shell's structure, triangulation aside: faces by kind, plane and area (0.1 cm²), their sources, and Edge kinds. */
 const shellShape = (b: ShellBuild): string => JSON.stringify({
-  faces: b.shell.faces.map(f => `${f.tag.kind}|${f.normal.map(v => v.toFixed(5)).join(',')}|${f.offset.toFixed(3)}|${f.area.toFixed(1)}`).sort(),
-  edges: b.shell.edges.map(e => e.kind).sort(), cells: b.shell.cells.map(c => `${b.shell.faces[c.face].tag.kind}|${c.whole}|${JSON.stringify(c.source)}`).sort(),
+  faces: b.shell.faces.map(f => `${faceSignature(f)}|${JSON.stringify(f.sources)}`).sort(),
+  edges: b.shell.edges.map(e => e.kind).sort(),
 });
 
 describe('decision 2: every default reproduces today\'s roof (WP-S1.1, L3: whole shells)', () => {
   /** A fixture with every gable run's settings but `maxHeight`, which has no default to spell, spelt at their defaults. */
   const spelt = (f: ShellFixture): ShellFixture => ({...f, name: `${f.name}Spelt`, rings: f.rings.map(r => ({...r, sides: Object.fromEntries(Object.entries(r.sides ?? {}).map(([k, s]) => [k,
     s.runs ? {...s, runs: s.runs.map(x => (x.form === 'gable' ? {...x, limit: 'ridgeSlope' as const, facing: 'centreLine' as const, apart: false} : x))} : s]))}))});
-  it.each(RISE_FIXTURES.map(f => [f.name, f] as const))('%s: builds the same shell, mesh, tags, faces, Edges and Cells, with every default spelt', async (_, f) => {
+  it.each(RISE_FIXTURES.map(f => [f.name, f] as const))('%s: builds the same shell, mesh, tags, faces, Edges and sources, with every default spelt', async (_, f) => {
     expect(shellKey(await buildShellDetailed(spelt(f)))).toBe(shellKey(await build(f)));
   });
 
@@ -369,7 +383,7 @@ describe('decision 12 (WP-S1.1, H1): a rise capped within RISE_MIN_CAP_CM of its
 
   // The rule reads the lowest cap whatever its source: SetBackCappedRise's wall-top cap is the storey height.
   it('applies to the wall-top cap too: a storey 4 cm tall caps the rise below the threshold, one 6 cm tall does not', () => {
-    const f = RISE_FIXTURES.find(x => x.name === 'SetBackCappedRise') as ShellFixture;
+    const f = named(RISE_FIXTURES, 'SetBackCappedRise', 'RISE_FIXTURES');
     expect(planStorey({...f, storeyHeight: 4}, 0).rises ?? []).toEqual([]);
     expect(planStorey({...f, storeyHeight: 6}, 0).rises?.map(r => [r.cap, r.capCm])).toEqual([['wallTop', 6]]);
   });

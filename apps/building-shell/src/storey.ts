@@ -1,37 +1,68 @@
 // Step 1 of the four-step model: every storey built as if it were the only storey, as separate raw tagged parts
 // (spec decisions 2 to 11). Parts are never pre-unioned: the one union is `union.ts`'s.
-import type {Mesh, Vec2} from 'manifold-3d';
-import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {ShellFixture, StoreyRing, storeyRings} from './fixture.ts';
-import {Wasm} from './manifold.ts';
-import {UnionWall, storeyLoops, unionWallForms, wallSel} from './ring-forms.ts';
-import {CoveredRise, RisePiece, claimedWalls, risePieces} from './rise.ts';
+import type {Mesh} from 'manifold-3d';
+import {NEGLIGIBLE_AREA_CM2, SHELL_TOLERANCE_CM} from './constants.ts';
+import type {CricketPiece} from './cricket.ts';
+import {PlanIsland, RoofDrop, coverClip, heldRings, keptDrops, planOutline, plateRings} from './cover.ts';
+import {PlanCut, cutHipSolid, cutPlanes, pendingFaces, planCut, subtractCutters} from './cut.ts';
+import {ShellFixture, StoreyRing, storeyRings, storeysOf} from './fixture.ts';
+import {Wasm, regionOf, soupOf, toVec2, withSections} from './manifold.ts';
+import {insideIsland} from './plan-region.ts';
+import {PrismSide, extrudeLoops, horizontal, triangulateLoops} from './prism.ts';
+import {UnionWall, checkedRings, ringLoops, unionWallForms, wallSel} from './ring-forms.ts';
+import {BandClip, CoveredRise, RisePiece, claimedWalls, keepWhole, pieceRect, pieceFar, risePieces, storeyPieces} from './rise.ts';
 import {Piece, RoofParts, solveRoofParts} from './roof/algoB.ts';
-import {Building, Comp, Plane, Pt, Wall, buildFromLoops, ccwLoop, compLoops, planeAt} from './roof/model.ts';
-import {alongX, atAlong, bboxReach} from './roof/wall-line.ts';
+import {Building, Comp, Plane, Pt, Wall, buildFromLoops, ccwLoop, compLoops, norm, planeAt, sub} from './roof/model.ts';
+import {alongX, atAlong, holdsSpan, spanOf} from './roof/wall-line.ts';
 import {relabelled} from './errors.ts';
 import {LocalTag, PartlessTag, Plane3, ShellTags, Vec3, addFace, samePlane} from './tags.ts';
-import {TriIndices, TriSoup, WeldStats, triCross, weldAndSnap} from './weld.ts';
+import {TriSoup, WeldStats, triCross, weldAndSnap} from './weld.ts';
 import {add3, dot3, scale3, sub3} from './vec3.ts';
 
-/** One storey's union outline (as a roof-gable `Building`) and its solved roof. */
+/** One storey's two outlines (as roof-gable `Building`s) and its solved roof. */
 export interface StoreyPlan {
   /** The fixture (or case) name, for every error this storey raises. */
   label: string;
   storey: number;
   floor: number;
   plate: number;
+  /** The roof's Building: the union outline of the storey's plate Rings; no island where it has none. */
   building: Building;
+  /** The wall prisms' Building: the union outline of every Ring on the storey. */
+  wallBuilding: Building;
   roof: RoofParts;
   /**
    * Gable rise decision 8: the storey's rises, each one more gable piece beside `roof.pieces`, never part of the roof
    * solve. Set by `planStorey`; absent on a plan built from a Building alone.
    */
   rises?: RisePiece[];
+  /**
+   * Covered-storey roofs decisions 26 to 36 and 70 to 78: the crickets standing on this storey's roof, each placed by construction from the
+   * cricket-free shell. Set by `withCrickets` after the first union, and no part of `storeyPieces`; absent where the storey has none.
+   */
+  crickets?: CricketPiece[];
+  /**
+   * Covered-storey roofs decisions 9 to 12: per island of `building`, whether its roof parts are built. Every island is
+   * kept until `withDrops` decides them across the plans.
+   */
+  drops: RoofDrop[];
+  /**
+   * Covered-storey roofs decisions 22 to 24: the islands of storey n + 1's plan whose prism is cut out of this storey's roof
+   * parts. None until `withCutsAndEnds` decides them.
+   */
+  cuts: PlanIsland[];
+  /**
+   * Every island of storey n + 1's plan, cut or not (`islandsOver`): the walls that can stand flush on this storey's gable planes
+   * (`coveredZones`, BSA.D416). None until `withCutsAndEnds` decides them.
+   */
+  upper: PlanIsland[];
 }
 
-/** Every gable piece a storey builds: its own, then its rises' (gable rise decision 8). */
-export const storeyPieces = (plan: StoreyPlan): Piece[] => [...plan.roof.pieces, ...(plan.rises ?? []).map(r => r.piece)];
+/** The crickets standing on `plan`'s roof: none where it has none. */
+export const cricketsOfPlan = (plan: StoreyPlan): CricketPiece[] => plan.crickets ?? [];
+
+/** The crickets of every plan of `plans`, in plan order. */
+export const cricketsOf = (plans: readonly StoreyPlan[]): CricketPiece[] => plans.flatMap(cricketsOfPlan);
 
 export type PartKind = 'wallPrism' | 'hip' | 'gable';
 
@@ -57,16 +88,17 @@ export const makePartContext = (wasm: Wasm, tags: ShellTags): PartContext => ({w
 
 /**
  * Solves one storey's roof. A skeleton refusal is a hard error naming the label and storey (journal decision 51), an
- * `IslandRefusal` still, with its fields.
+ * `IslandRefusal` still, with its fields. `wallBuilding` is the Building of the wall prisms, the roof's own where the
+ * storey has no Ring passing through it.
  */
-export function planBuilding(label: string, storey: number, floor: number, plate: number, building: Building): StoreyPlan {
+export function planBuilding(label: string, storey: number, floor: number, plate: number, building: Building, wallBuilding: Building = building): StoreyPlan {
   let roof: RoofParts;
   try {
     roof = solveRoofParts(building, {far: 'plane'});
   } catch (e) {
     throw relabelled(`${label} storey ${storey}`, e);
   }
-  return {label, storey, floor, plate, building, roof};
+  return {label, storey, floor, plate, building, wallBuilding, roof, drops: keptDrops(building), cuts: [], upper: []};
 }
 
 /**
@@ -83,14 +115,14 @@ export interface StoreyForms { building: Building; walls: UnionWall[]; covered: 
  * and pitch. The walls are
  * derived per extent (`unionWallForms`), then gable rise decision 5 as amended by journal decisions 220 and 243 decides
  * which all-gable walls algorithm B keeps and which bands are covered rises (`claimedWalls`), which reads algorithm B's
- * span off the Building those walls give. Where a wall changes form the Building is built again.
+ * span off the Building those walls give and reads each claimed band as `clip` has cut it. Where a wall changes form the
+ * Building is built again. No Rings give the empty Building.
  */
-export function storeyForms(rings: StoreyRing[]): StoreyForms {
-  const rects = rings.map(r => r.ring.rect);
-  const loops = storeyLoops(rects);
+export function storeyForms(rings: StoreyRing[], clip: BandClip = keepWhole): StoreyForms {
+  const loops = ringLoops(rings);
   const derived = unionWallForms(rings, loops);
   const first = buildingOf(loops, derived);
-  const {walls, changed, covered} = claimedWalls(rings, derived, first);
+  const {walls, changed, covered} = claimedWalls(rings, derived, first, clip);
   return {building: changed ? buildingOf(loops, walls) : first, walls, covered};
 }
 
@@ -105,33 +137,43 @@ export function buildingOf(loops: Pt[][], walls: UnionWall[]): Building {
 }
 
 /**
+ * Covered-storey roofs decisions 2 and 14: storey `n`'s roof forms, over its plate Rings alone and its claimed bands
+ * clipped where the storey above covers the wall top.
+ */
+export const roofForms = (f: ShellFixture, n: number): StoreyForms => storeyForms(plateRings(f, n), coverClip(f, n));
+
+/**
  * Solves an already-built storey Building, with every check a fixture's storey must pass. Each is a hard error naming
  * the label and storey:
  * - a skeleton refusal, naming the island and its cause (journal decision 51, holed roof decision 17);
  * - any `solveRoofParts` note, since `buildPieces` writes one only when it drops a piece (journal decisions 64, 73).
  */
-export function planChecked(label: string, storey: number, floor: number, plate: number, building: Building): StoreyPlan {
-  const plan = planBuilding(label, storey, floor, plate, building);
+export function planChecked(label: string, storey: number, floor: number, plate: number, building: Building, wallBuilding: Building = building): StoreyPlan {
+  const plan = planBuilding(label, storey, floor, plate, building, wallBuilding);
   if (plan.roof.notes.length) throw new Error(`${label} storey ${storey}: gable piece dropped: ${plan.roof.notes.join('; ')}`);
   return plan;
 }
 
 /**
- * Spec decisions 2 to 4 and 9: storey `n`'s plan is the union of its Rings' rectangles, its walls' forms derived from
- * the Rings', roofed as if it were the top storey (`storeyForms`, then `planChecked`). A Ring side authored with a
- * form other than hip or gable is a hard error naming the fixture and storey.
+ * Covered-storey roofs decisions 2 and 3: storey `n`'s plan. Its roof is solved over its plate Rings alone, its walls'
+ * forms derived from theirs (`roofForms`, then `planChecked`); its wall prisms stand over every Ring on the storey. A Ring
+ * side authored with a form other than hip or gable is a hard error naming the fixture and storey, a side of a Ring the
+ * storey above wholly holds included (`heldRings`).
  */
 export function planStorey(f: ShellFixture, n: number): StoreyPlan {
   const rings = storeyRings(f, n);
   if (!rings.length) throw new Error(`${f.name} storey ${n}: no Ring holds this storey`);
   let forms: StoreyForms;
+  let wallBuilding: Building;
   try {
-    forms = storeyForms(rings);
+    checkedRings(heldRings(f, n));
+    forms = roofForms(f, n);
+    wallBuilding = planOutline(f, n);
   } catch (e) {
     // A plan refusal keeps its class through the label (journal decision 146).
     throw relabelled(`${f.name} storey ${n}`, e);
   }
-  const plan = planChecked(f.name, n, n * f.storeyHeight, (n + 1) * f.storeyHeight, forms.building);
+  const plan = planChecked(f.name, n, n * f.storeyHeight, (n + 1) * f.storeyHeight, forms.building, wallBuilding);
   // Gable rise decision 8: a storey with no rise carries none, so its plan is the roof solve's alone.
   if (!forms.walls.some(w => w.rises?.length) && !forms.covered.length) return plan;
   try {
@@ -143,9 +185,10 @@ export function planStorey(f: ShellFixture, n: number): StoreyPlan {
   return plan;
 }
 
-// ---- Planes -------------------------------------------------------------------------------------------------------
+/** Every storey of `f` planned (`planStorey`), bottom storey first. */
+export const planStoreys = (f: ShellFixture): StoreyPlan[] => storeysOf(f).map(n => planStorey(f, n));
 
-const horizontal = (z: number, up: boolean): Plane3 => (up ? {n: [0, 0, 1], d: z} : {n: [0, 0, -1], d: -z});
+// ---- Planes -------------------------------------------------------------------------------------------------------
 
 /** The vertical plane on a wall line, facing out of the footprint. */
 function wallPlane(w: Wall): Plane3 {
@@ -161,55 +204,37 @@ function roofPlane(pl: Plane, plate: number): Plane3 {
 
 // ---- Construction --------------------------------------------------------------------------------------------------
 
-/** Anything holding WASM memory. */
-export interface Deletable { delete(): void }
+/** The name a raw part `name` of `plan` goes by in every error and in the part list. */
+const partName = (plan: StoreyPlan, name: string): string => `${plan.label} storey ${plan.storey} ${name}`;
 
-const toVec2 = (p: Pt): Vec2 => [p.x, p.y];
-
-function finishPart(ctx: PartContext, plan: StoreyPlan, kind: PartKind, name: string, raw: TriSoup): RawPart {
-  const {soup, stats} = weldAndSnap(raw, SHELL_TOLERANCE_CM);
-  const part: RawPart = {id: ctx.parts.length, name: `${plan.label} storey ${plan.storey} ${name}`, storey: plan.storey, kind, soup, weld: stats};
+/**
+ * A raw part's last step: `raw` welded and snapped, then `trim` of that welded soup (a cut, which needs a closed mesh), welded
+ * and snapped again where it returns a soup; it returns undefined where it changed nothing. The part's `weld` counts the first weld.
+ */
+function finishPart(ctx: PartContext, plan: StoreyPlan, kind: PartKind, name: string, raw: TriSoup, trim: (welded: TriSoup) => TriSoup | undefined = () => undefined): RawPart {
+  const first = weldAndSnap(raw, SHELL_TOLERANCE_CM);
+  const trimmed = trim(first.soup);
+  const soup = trimmed ? weldAndSnap(trimmed, SHELL_TOLERANCE_CM).soup : first.soup;
+  const part: RawPart = {id: ctx.parts.length, name: partName(plan, name), storey: plan.storey, kind, soup, weld: first.stats};
   ctx.parts.push(part);
   return part;
 }
 
-/**
- * Triangulates `loops` (an outer loop and its holes, or one simple CCW polygon), returning index triples into their
- * concatenation, CCW seen from +z.
- */
-function triangulateLoops(wasm: Wasm, loops: Pt[][]): TriIndices[] {
-  return wasm.triangulate(loops.map(l => l.map(toVec2)));
-}
+/** What a side of an extruded outline is tagged: `Wall` with a wall id, or `Internal` with none. */
+export type SideTag = Pick<LocalTag, 'kind' | 'wall'>;
 
 /**
- * The island's outline extruded from floor to plate, for part `id`: its floor cap and its Wall sides, and with
- * `plateCap` its Internal cap at the plate (holed roof decision 24). Each loop of `compLoops` is written at the floor and
- * then each at the plate, the caps are triangulated from the loops together, the holes holes in them, and wall `j` of
- * loop `k` is the side from that loop's vertex `j` to `j + 1`. An island with no hole writes its one loop.
+ * The island's outline extruded from floor to plate, for part `id`: its floor cap and its sides, and with `plateCap` its
+ * Internal cap at the plate (holed roof decision 24). Each loop of `compLoops` is written at the floor and then each at
+ * the plate, the caps are triangulated from the loops together, the holes holes in them, and wall `j` of loop `k` is the
+ * side from that loop's vertex `j` to `j + 1`, tagged as `sideOf` says. An island with no hole writes its one loop.
  */
-function extrudeOutline(ctx: PartContext, plan: StoreyPlan, comp: Comp, id: number, plateCap: boolean): TriSoup {
+function extrudeOutline(ctx: PartContext, plan: StoreyPlan, comp: Comp, id: number, plateCap: boolean, sideOf: (w: Wall) => SideTag): TriSoup {
   const tag = (t: LocalTag, pl: Plane3): number => addFace(ctx.tags, {...t, storey: plan.storey, part: id}, pl);
-  const loops = compLoops(comp);
-  const starts: number[] = [];
-  const m = loops.reduce((s, l) => { starts.push(s); return s + l.length; }, 0);
-  const positions: number[] = [];
-  for (const l of loops) for (const p of l) positions.push(p.x, p.y, plan.floor);
-  for (const l of loops) for (const p of l) positions.push(p.x, p.y, plan.plate);
-  const tris: number[] = [], faceIDs: number[] = [];
   const bottom = tag({kind: plan.storey === 0 ? 'Ground' : 'Underside', wall: -1, plane: -1}, horizontal(plan.floor, false));
-  const top = plateCap ? tag({kind: 'Internal', wall: -1, plane: -1}, horizontal(plan.plate, true)) : -1;
-  for (const [a, b, c] of triangulateLoops(ctx.wasm, loops)) {
-    tris.push(a, c, b); faceIDs.push(bottom);
-    if (plateCap) { tris.push(m + a, m + b, m + c); faceIDs.push(top); }
-  }
-  for (const w of comp.walls) {
-    const n = loops[w.loop].length;
-    const i = starts[w.loop] + w.edge, j = starts[w.loop] + (w.edge + 1) % n;
-    const f = tag({kind: 'Wall', wall: w.id, plane: -1}, wallPlane(w));
-    tris.push(i, j, m + j, i, m + j, m + i);
-    faceIDs.push(f, f);
-  }
-  return {positions, tris, faceIDs};
+  const top = plateCap ? tag({kind: 'Internal', wall: -1, plane: -1}, horizontal(plan.plate, true)) : undefined;
+  const sides = comp.walls.map((w): PrismSide => ({loop: w.loop, edge: w.edge, face: tag({...sideOf(w), plane: -1}, wallPlane(w))}));
+  return extrudeLoops(ctx.wasm, compLoops(comp), plan.floor, plan.plate, {bottom, top, sides});
 }
 
 /** An island with no hole's hip solid bottom, for part `id`: the island at plate height, Internal, facing down. */
@@ -225,22 +250,39 @@ function plateBottom(ctx: PartContext, plan: StoreyPlan, comp: Comp, id: number)
 
 /** Spec decision 6: the island's outline extruded from floor to plate, capped Internal at the plate. */
 function wallPrism(ctx: PartContext, plan: StoreyPlan, ci: number, comp: Comp): RawPart {
-  return finishPart(ctx, plan, 'wallPrism', `wall prism island ${ci}`, extrudeOutline(ctx, plan, comp, ctx.parts.length, true));
+  return finishPart(ctx, plan, 'wallPrism', `wall prism island ${ci}`, extrudeOutline(ctx, plan, comp, ctx.parts.length, true, w => ({kind: 'Wall', wall: w.id})));
 }
+
+/**
+ * Covered-storey roofs decision 4: the wall of `plan.wallBuilding` that holds the roof island's wall `w` on its line,
+ * facing its way, over `w`'s whole span; undefined where none does.
+ */
+const containingWall = (plan: StoreyPlan, w: Wall): Wall | undefined => plan.wallBuilding.walls.find(o => holdsSpan(o, spanOf(o), w, SHELL_TOLERANCE_CM));
+
+/**
+ * A holed hip solid's side `w` (covered-storey roofs decision 4): the wall prism's own `Wall` tag, so the two merge as one
+ * identity, where a wall of the wall outline contains it; `Internal` where none does, since the side then lies inside the
+ * storey's walls (a Ring passing through the storey fills the roof island's hole there), and `survivingInternal` counts it
+ * if it shows.
+ */
+const hipSide = (plan: StoreyPlan) => (w: Wall): SideTag => {
+  const wall = containingWall(plan, w);
+  return wall ? {kind: 'Wall', wall: wall.id} : {kind: 'Internal', wall: -1};
+};
 
 /**
  * Spec decision 7: the island's roof, closed by the default hip's skeleton faces.
  * - An island with no hole has its bottom at the plate.
  * - A holed island's hip solid stands from the floor, its sides and floor the wall prism's own (same tags, so the union
- *   merges them as one identity; journal decision 132). It does not take holed roof decision 25's bottom at the plate:
+ *   merges them as one identity; journal decision 132; a side no wall of the wall outline holds is Internal, `hipSide`). It does not take holed roof decision 25's bottom at the plate:
  *   with that bottom Manifold's union leaves tucks on 36 all-gable split-band courtyards that build none from the floor
  *   (ISSUE-building-shell-all-gable-courtyard-tuck.md has the measurement). Why the bottom at the plate leads Manifold
  *   to leave a tuck is not established (BSA.F87 found the same of every tuck).
  */
-function hipSolid(ctx: PartContext, plan: StoreyPlan, ci: number, comp: Comp): RawPart {
+function hipSolid(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, ci: number, comp: Comp): RawPart {
   const id = ctx.parts.length;
   const b = plan.building;
-  const {positions, tris, faceIDs} = comp.holes.length ? extrudeOutline(ctx, plan, comp, id, false) : plateBottom(ctx, plan, comp, id);
+  const {positions, tris, faceIDs} = comp.holes.length ? extrudeOutline(ctx, plan, comp, id, false, hipSide(plan)) : plateBottom(ctx, plan, comp, id);
   for (const face of plan.roof.faces) {
     if (face.wall.comp !== ci) continue;
     const pl = b.planes[face.wall.plane];
@@ -250,16 +292,14 @@ function hipSolid(ctx: PartContext, plan: StoreyPlan, ci: number, comp: Comp): R
     for (const p of poly) positions.push(p.x, p.y, plan.plate + planeAt(pl, p));
     for (const [a, bb, c] of triangulateLoops(ctx.wasm, [poly])) { tris.push(start + a, start + bb, start + c); faceIDs.push(f); }
   }
-  return finishPart(ctx, plan, 'hip', `hip solid island ${ci}`, {positions, tris, faceIDs});
+  const name = `hip solid island ${ci}`;
+  return finishPart(ctx, plan, 'hip', name, {positions, tris, faceIDs}, welded => cutHipSolid(cut, ctx.tags, id, partName(plan, name), welded));
 }
 
-/** A stretch of a wall-line plane, `[lo, hi]` along the line, over which a face is Gable with `wall`. */
-export interface GableZone { wall: number; lo: number; hi: number }
+/** A stretch of a wall-line plane, `[lo, hi]` along the line, over which a face is Gable with `wall`, or Internal where `internal` (a face a cut island's wall covers). */
+export interface GableZone { wall: number; lo: number; hi: number; internal?: boolean }
 
-/**
- * Which world coordinate runs along a vertical plane: 0 (x) or 1 (y). Not cells.ts's `LatticeAxis`, which names a
- * face's own lattice axis, s or t (journal decision 155, N1): the two share values, not meaning.
- */
+/** Which world coordinate runs along a vertical plane: 0 (x) or 1 (y). */
 export type AlongAxis = 0 | 1;
 
 /** A vertical plane's Gable zones, in priority order, and the coordinate they are measured along. */
@@ -274,9 +314,6 @@ export interface Generating { plane: Plane3; tag: PartlessTag; along?: WallLineZ
 /** One triangle of a divided face, with the tag it takes. */
 export interface TaggedTri { tri: Vec3[]; tag: PartlessTag }
 
-/** Below this area (cm²) a triangle has no reliable normal, and is matched by offset alone. */
-const NORMAL_AREA_FLOOR = SHELL_TOLERANCE_CM ** 2;
-
 /**
  * Journal decisions 45 and 80: the generating plane a triangle lies on. A plane matches when all three corners lie
  * within `SHELL_TOLERANCE_CM` of it and the triangle's normal points the plane's way. No normal bound applies: on
@@ -289,7 +326,8 @@ export function matchGenerating(partName: string, soup: TriSoup, t: number, gens
   const at = (): string => [0, 1, 2].map(ax => (corners.reduce((s, v) => s + soup.positions[3 * v + ax], 0) / 3).toFixed(3)).join(', ');
   const hits = gens.flatMap((g, gi) => {
     const facing = dot3(cr, g.plane.n);
-    if (twiceArea / 2 > NORMAL_AREA_FLOOR && facing <= 0) return [];
+    // A triangle no larger than `NEGLIGIBLE_AREA_CM2` has no reliable normal, and is matched by offset alone.
+    if (twiceArea / 2 > NEGLIGIBLE_AREA_CM2 && facing <= 0) return [];
     const dist = Math.max(...corners.map(v => Math.abs(
       g.plane.n[0] * soup.positions[3 * v] + g.plane.n[1] * soup.positions[3 * v + 1] + g.plane.n[2] * soup.positions[3 * v + 2] - g.plane.d)));
     return dist <= SHELL_TOLERANCE_CM ? [gi] : [];
@@ -302,6 +340,7 @@ export function matchGenerating(partName: string, soup: TriSoup, t: number, gens
 /** The tag a face on `g` takes at `s` along its line: Gable with the first zone holding `s`'s wall, else `g.tag`. */
 function zoneTag(g: Generating, s: number, storey: number): PartlessTag {
   const z = g.along?.zones.find(zone => s >= zone.lo && s <= zone.hi);
+  if (z?.internal) return {kind: 'Internal', storey, wall: -1, plane: -1};
   return z ? {kind: 'Gable', storey, wall: z.wall, plane: -1} : g.tag;
 }
 
@@ -349,30 +388,52 @@ export function divideAtZoneEnds(corners: Vec3[], g: Generating, storey: number)
 
 const vertexOf = (P: number[], i: number): Vec3 => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
 
-/** A vertical plane's coordinate along its line: y on a plane facing ±x, x on one facing ±y. */
-const axisAlong = (p: Plane3): AlongAxis => (Math.abs(p.n[0]) > 0.5 ? 1 : 0);
+/** A vertical plane's coordinate along its line, from its normal: y on a plane facing ±x, x on one facing ±y. */
+export const axisAlong = (n: Vec3): AlongAxis => (Math.abs(n[0]) > 0.5 ? 1 : 0);
+
+/**
+ * The stretches of the vertical plane `plane`, measured along axis `along`, over which a wall of storey n + 1's plan (`plan.upper`, an
+ * island that cuts or not) stands on it, facing the way the plane does (covered-storey roofs decision 23, BSA.D416), one Internal zone
+ * per such wall, over that wall's span along the plane's line: a hole's wall faces into the hole, and matches the plane that faces that
+ * way. A face of a piece there, the rim a cut leaves or a gable kept under a flush wall, has the storey above's wall over it: the face
+ * is Internal, so it never contests the wall's identity (prediction 54).
+ */
+export function coveredZones(plan: StoreyPlan, plane: Plane3, along: AlongAxis): GableZone[] {
+  return plan.upper.flatMap(island => island.loops.flatMap(loop => loop.flatMap((a, i) => {
+    const b = loop[(i + 1) % loop.length];
+    const dir = norm(sub(b, a));
+    const n: Vec3 = [dir.y, -dir.x, 0];
+    if (!samePlane(plane, {n, d: n[0] * a.x + n[1] * a.y})) return [];
+    const [p, q] = along === 0 ? [a.x, b.x] : [a.y, b.y];
+    return [{wall: -1, lo: Math.min(p, q), hi: Math.max(p, q), internal: true}];
+  })));
+}
 
 /**
  * Spec decision 8 as amended (journal decisions 75 and 80): a gable piece's generating planes, each oriented out of
  * the part and listed once.
  * - A Roof plane for each piece plane.
  * - Every vertical plane its faces can stand on: each island wall line, both band ends and the far side. A face on
- *   one is Cheek with the piece's wall, except within a zone, where it is Gable. The zones, first match winning, are:
- *   - the own-wall zone of every piece of the island whose promoted line the plane is, over that piece's whole band,
+ *   one is Cheek with the piece's wall, except within a zone, where it is Gable, or Internal in a covered zone. The zones, first match winning, are:
+ *   - first, the covered zones (`coveredZones`): over the span of each wall of an island of the storey above standing on the plane and facing the way
+ *     it does, the face is Internal, and this zone wins over every one below;
+ *   - then the own-wall zone of every piece of the island whose promoted line the plane is, over that piece's whole band,
  *     this piece first and then the storey's pieces in order (journal decision 82: one face, one identity, whichever
  *     piece made it);
  *   - then each island wall on the plane over that wall's own span, in `comp.walls` order, a hole's walls among them.
  * - The plate, Cheek.
- * No zone is Internal: the holed roof places no courtyard cut, so no piece stands on one (holed roof decision 27).
+ * - The planes `cutFaces` gives, the faces the storey's cuts leave in the piece (covered-storey roofs decision 23): Internal.
+ * Only the covered zones are Internal; the holed roof places no courtyard cut, so no piece stands on one (holed roof decision 27).
  */
-export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number): Generating[] {
+export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number, cutFaces: readonly Plane3[] = [], promotes = true): Generating[] {
   const b = plan.building;
   const w = piece.wall;
   const comp = b.comps[w.comp];
   const cheek: PartlessTag = {kind: 'Cheek', storey: plan.storey, wall: w.id, plane: -1};
   // Every promoted line of the island, this piece's own first (journal decision 82): a face on any of them takes
-  // that line's piece's own-wall zone, whichever piece made the face.
-  const promoted = [piece, ...storeyPieces(plan).filter(p => p !== piece && p.wall.comp === w.comp)];
+  // that line's piece's own-wall zone, whichever piece made the face. A cricket is no storey piece, so it promotes no line and
+  // makes no Gable zone of its own (covered-storey roofs decision 34): only the island walls' and the covered zones mark its faces.
+  const promoted = promotes ? [piece, ...storeyPieces(plan).filter(p => p !== piece && p.wall.comp === w.comp)] : [];
   const gens: Generating[] = [];
   const addOnce = (g: Generating): void => { if (!gens.some(e => samePlane(e.plane, g.plane))) gens.push(g); };
   for (const id of piece.planes) addOnce({plane: roofPlane(b.planes[id], plan.plate), tag: {kind: 'Roof', storey: plan.storey, wall: -1, plane: id}});
@@ -387,12 +448,12 @@ export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number): Ge
     {n: inward, d: lineD + far},
   ];
   for (const plane of vertical) {
-    const along = axisAlong(plane);
+    const along = axisAlong(plane.n);
     const span = (o: Wall): GableZone => {
       const a = along === 0 ? o.a.x : o.a.y, c = along === 0 ? o.b.x : o.b.y;
       return {wall: o.id, lo: Math.min(a, c), hi: Math.max(a, c)};
     };
-    const zones: GableZone[] = [];
+    const zones: GableZone[] = coveredZones(plan, plane, along);
     for (const p of promoted) {
       if (samePlane(plane, wallPlane(p.wall))) zones.push({wall: p.wall.id, lo: p.bandLo, hi: p.bandHi});
     }
@@ -400,32 +461,51 @@ export function gableGenerating(plan: StoreyPlan, piece: Piece, far: number): Ge
     addOnce({plane, tag: cheek, along: zones.length ? {axis: along, zones} : undefined});
   }
   addOnce({plane: horizontal(plan.plate, false), tag: cheek});
+  const internal: PartlessTag = {kind: 'Internal', storey: plan.storey, wall: -1, plane: -1};
+  for (const plane of cutFaces) addOnce({plane, tag: internal});
   return gens;
 }
+
+/**
+ * One wedge to build: a piece, which `promotes` its line (a storey's own piece does; a cricket's makes no Gable zone, covered-storey roofs decision 34),
+ * and the plan strip it keeps whole (`embed`), which a cricket against a face has (decision 33).
+ */
+interface Wedge { piece: Piece; promotes: boolean; embed?: Pt[] }
+
+/** A storey's own piece as a wedge. */
+const storeyWedge = (piece: Piece): Wedge => ({piece, promotes: true});
+
+/** A cricket's embed strip in plan: from its back face to the protected wall's line, over its band (decision 33). */
+const embedStrip = (cricket: CricketPiece): Pt[] => {
+  const {piece, piece: {wall}} = cricket;
+  return ccwLoop([atAlong(wall, piece.bandLo, 0), atAlong(wall, piece.bandHi, 0), atAlong(wall, piece.bandHi, cricket.ridge.backEnd), atAlong(wall, piece.bandLo, cricket.ridge.backEnd)]);
+};
+
+/** A cricket as a wedge: against a face it keeps its embed strip whole. */
+const cricketWedge = (cricket: CricketPiece): Wedge => ({piece: cricket.piece, promotes: false, embed: cricket.ridge.back.kind === 'face' ? embedStrip(cricket) : undefined});
 
 /**
  * Spec decision 8: the piece's band rectangle, extruded from the plate upward and trimmed below every piece plane,
  * above the plate and to the island's footprint, with Manifold operations; then tagged on its final mesh by matching
  * each triangle to the part's generating planes (journal decision 45). A piece with nothing left is a hard error
- * naming the fixture, storey and line (journal decision 73).
+ * naming the fixture, storey and line (journal decision 73). The storey's cuts are then subtracted (covered-storey roofs
+ * decision 23): their faces are Internal generating planes. A cutter starts above the plate, so the layer on the plate always
+ * stays.
  */
-function gablePiece(ctx: PartContext, plan: StoreyPlan, k: number, piece: Piece): RawPart {
+function gablePiece(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, k: number, {piece, promotes, embed}: Wedge): RawPart {
   const {wasm} = ctx;
   const b = plan.building;
   const w = piece.wall;
   const comp = b.comps[w.comp];
   const name = `gable piece ${k} (${piece.label})`;
   const empty = (why: string): Error => new Error(`${plan.label} storey ${plan.storey}: ${name} is empty: ${why}`);
-  const far = Math.min(piece.farDist, bboxReach(b, w));
-  const rect = ccwLoop([atAlong(w, piece.bandLo, 0), atAlong(w, piece.bandHi, 0), atAlong(w, piece.bandHi, far), atAlong(w, piece.bandLo, far)]);
+  const far = pieceFar(b, piece);
+  const rect = ccwLoop(pieceRect(b, piece));
   // The piece's top is the lowest of its planes; no plane reaches above its own highest corner.
   const H = Math.min(...piece.planes.map(id => Math.max(...rect.map(p => planeAt(b.planes[id], p)))));
   if (!(H > SHELL_TOLERANCE_CM)) throw empty(`its planes rise ${H} cm at most over its band`);
 
-  const live: Deletable[] = [];
-  const keep = <T extends Deletable>(m: T): T => { live.push(m); return m; };
-  let mesh: Mesh | null;
-  try {
+  const solid = withSections<Mesh | 'trimmed'>(keep => {
     let m = keep(keep(keep(new wasm.CrossSection([rect.map(toVec2)])).extrude(H + 10)).translate([0, 0, plan.plate]));
     for (const id of piece.planes) {
       const pl = b.planes[id];
@@ -433,27 +513,28 @@ function gablePiece(ctx: PartContext, plan: StoreyPlan, k: number, piece: Piece)
       m = keep(m.trimByPlane([pl.gx / L, pl.gy / L, -1 / L], -(plan.plate + pl.c) / L));
     }
     m = keep(m.trimByPlane([0, 0, 1], plan.plate));
-    // Holed roof decision 26: trimmed to the island with its holes, so no piece reaches into a courtyard.
-    const foot = keep(keep(keep(new wasm.CrossSection(compLoops(comp).map(l => l.map(toVec2)))).extrude(H + 30)).translate([0, 0, plan.plate - 10]));
+    // Holed roof decision 26: trimmed to the island with its holes, so no piece reaches into a courtyard. A cricket against a face keeps its embed
+    // strip whole, so its back face lies inside the face it protects even where that face stands on the island's edge (decision 33).
+    const island = regionOf(wasm, keep, compLoops(comp), 'EvenOdd');
+    const strip = embed ? regionOf(wasm, keep, [embed], 'Positive') : undefined;
+    const footing = strip ? keep(island.add(strip)) : island;
+    const foot = keep(keep(footing.extrude(H + 30)).translate([0, 0, plan.plate - 10]));
     m = keep(m.intersect(foot));
-    mesh = m.isEmpty() ? null : m.getMesh();
-  } finally {
-    live.forEach(x => x.delete());
-  }
-  if (!mesh) throw empty('nothing is left after the trims');
+    if (m.isEmpty()) return 'trimmed';
+    return subtractCutters(cut, keep, pendingFaces(0).face, partName(plan, name), m).getMesh();
+  });
+  if (solid === 'trimmed') throw empty('nothing is left after the trims');
+  const mesh = solid;
 
-  // numProp is 3, so the mesh has no property seams and no merge vectors.
-  const np = mesh.numProp;
-  const positions: number[] = [];
-  for (let v = 0; v < mesh.numVert; v++) positions.push(mesh.vertProperties[np * v], mesh.vertProperties[np * v + 1], mesh.vertProperties[np * v + 2]);
-  const fromManifold: TriSoup = {positions, tris: Array.from(mesh.triVerts), faceIDs: []};
+  const fromManifold: TriSoup = {...soupOf(mesh), faceIDs: []};
+  const {positions} = fromManifold;
 
-  const gens = gableGenerating(plan, piece, far);
+  const gens = gableGenerating(plan, piece, far, cut.cutters.flatMap(loops => cutPlanes(plan, loops)), promotes);
 
   // Tagged on Manifold's final mesh, then welded and snapped with its faceIDs before `ofMesh` (spec decision 11). A
   // triangle on a wall-line plane is divided at its Gable zone ends first (journal decision 80).
   const id = ctx.parts.length;
-  const fullName = `${plan.label} storey ${plan.storey} ${name}`;
+  const fullName = partName(plan, name);
   // Generating index and tag -> faceID. Keyed by kind, wall and plane id, not by identity, so each Gable zone keeps
   // its own wall's provenance (journal decision 96 keys identity by plane, which would merge two walls' zones).
   const ids = new Map<string, number>();
@@ -482,13 +563,41 @@ function gablePiece(ctx: PartContext, plan: StoreyPlan, k: number, piece: Piece)
   return finishPart(ctx, plan, 'gable', name, raw);
 }
 
-/** Spec decision 5: one wall prism and one hip solid per island, and one solid per gable piece, a rise's included. */
+/** The index of the island of `plan.wallBuilding` that holds the roof island `roof`: the plate Rings are Rings of the storey, so one does. */
+function wallIslandOf(plan: StoreyPlan, roof: Comp): number {
+  const home = plan.wallBuilding.comps.findIndex(prism => insideIsland(prism, roof.outer[0], true));
+  if (home < 0) throw new Error(`${plan.label} storey ${plan.storey}: a roof island lies on no island of the wall outline`);
+  return home;
+}
+
+/**
+ * Covered-storey roofs decisions 3, 5 and 9 to 11: one wall prism per island of the wall outline; one hip solid per island
+ * of the roof outline and one solid per gable piece, a rise's included, where the island's roof is kept (`plan.drops`).
+ * Each wall prism is followed by the hip solids of the roof islands that stand on its island, which fixes the order raw
+ * parts are issued in, so part ids and faceIDs. Decisions 17 and 23: the roof parts are cut by `plan.cuts`, and a wedge
+ * ended at depth 0 (`farDist` 0, wholly hidden) builds no part. The crickets are the second union's (`buildCrickets`, decision 36).
+ */
 export function buildStoreyParts(ctx: PartContext, plan: StoreyPlan): RawPart[] {
   const out: RawPart[] = [];
-  plan.building.comps.forEach((comp, ci) => {
-    out.push(wallPrism(ctx, plan, ci, comp));
-    out.push(hipSolid(ctx, plan, ci, comp));
+  const cut = planCut(ctx.wasm, plan);
+  const homes = plan.building.comps.map(roof => wallIslandOf(plan, roof));
+  plan.wallBuilding.comps.forEach((prism, wi) => {
+    out.push(wallPrism(ctx, plan, wi, prism));
+    plan.building.comps.forEach((roof, ci) => { if (homes[ci] === wi && plan.drops[ci] === 'kept') out.push(hipSolid(ctx, plan, cut, ci, roof)); });
   });
-  storeyPieces(plan).forEach((piece, k) => out.push(gablePiece(ctx, plan, k, piece)));
+  out.push(...wedgeParts(ctx, plan, cut, storeyPieces(plan).map(storeyWedge), 0));
   return out;
+}
+
+/** Raw parts for `wedges`, numbered from `first`, of the island kept: none for a wedge ended at depth 0. */
+function wedgeParts(ctx: PartContext, plan: StoreyPlan, cut: PlanCut, wedges: readonly Wedge[], first: number): RawPart[] {
+  return wedges.flatMap((wedge, k) => (plan.drops[wedge.piece.wall.comp] !== 'kept' || wedge.piece.farDist <= 0 ? [] : [gablePiece(ctx, plan, cut, first + k, wedge)]));
+}
+
+/**
+ * Covered-storey roofs decisions 33 and 36: the raw parts of `plan`'s crickets, one gable piece each, cut as every roof part is, numbered
+ * after the storey's own pieces. The second union adds these alone.
+ */
+export function buildCrickets(ctx: PartContext, plan: StoreyPlan): RawPart[] {
+  return wedgeParts(ctx, plan, planCut(ctx.wasm, plan), cricketsOfPlan(plan).map(cricketWedge), storeyPieces(plan).length);
 }

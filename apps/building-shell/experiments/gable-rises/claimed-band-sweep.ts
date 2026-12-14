@@ -74,7 +74,7 @@ function corpus(stride: number): Entry[] {
     ...[...RF.PINCH_SEEDS, RF.CAP_CHAIN_SEED, [5, 46], [12, 17], [8, 73], [5, 89], [11, 10]].flatMap(([s, k]) => [250, 263, 300].map(h => ({...RF.seededFixture(s, k, h), name: `Seed${s}Fuzz${k}h${h}`})))], zero);
   add('roster', EXPORTED_FIXTURES, f => rosterGenus(f.name));
   add('rise', RISE_FIXTURES, f => (f.name.startsWith('Courtyard') ? [1] : [0]));
-  for (const g of GOLDEN_FIXTURES) out.push({corpus: 'golden', key: g.fixture.name, f: g.fixture, genus: g.expectedGenus, pins: [], located: !g.clean && g.located});
+  for (const g of GOLDEN_FIXTURES) out.push({corpus: 'golden', key: g.fixture.name, f: g.fixture, genus: g.expectedGenus, pins: [], located: false});
   // One entry per geometry, keeping the first's corpus and every pin.
   const seen = new Map<string, Entry>();
   for (const e of out) {

@@ -4,19 +4,27 @@
 // journal decision 101, F36): edges shorter than `CLEAN_TOLERANCE_CM` collapse. Nothing else removes geometry. The
 // cleaned mesh is then imprinted with the winner boundaries (`imprint.ts`, spec decision 15 as amended, journal
 // decision 111) before any tag is decided.
-import type {ErrorStatus, Manifold} from 'manifold-3d';
+import type {Box, ErrorStatus, Manifold} from 'manifold-3d';
+import {withCutsAndEnds} from './bury.ts';
+import {BuildOptions, DEFAULT_BUILD_OPTIONS} from './build-options.ts';
 import {CleanStats, NO_CLEAN, cleanMesh, meshOf} from './clean.ts';
 import {SHELL_TOLERANCE_CM} from './constants.ts';
-import {ShellFixture, storeysOf} from './fixture.ts';
-import {Wasm, getManifold} from './manifold.ts';
+import {withCrickets} from './cricket.ts';
+import {heldCrickets} from './cricket-guard.ts';
+import {withDrops} from './cover.ts';
+import type {ShellFixture} from './fixture.ts';
+import {Wasm, getManifold, soupManifold, withSections} from './manifold.ts';
+import {facesAndEdgesOf} from './edges.ts';
 import {errorMessage} from './errors.ts';
-import type {ShellMesh} from './mesh.ts';
+import {ShellMesh, triArea} from './mesh.ts';
 import {ImprintStats, imprintRegions} from './imprint.ts';
 import {RegionModel, makeRegionModel} from './regions.ts';
-import {PartContext, RawPart, StoreyPlan, buildStoreyParts, makePartContext, planStorey} from './storey.ts';
+import type {StrandedPiece} from './shell.ts';
+import {PartContext, RawPart, StoreyPlan, buildCrickets, buildStoreyParts, cricketsOf, makePartContext, planStoreys} from './storey.ts';
 import {FaceTag, Plane3, ShellTags, Vec3, identityKey, makeShellTags, planeLabel, tagLabel} from './tags.ts';
+import type {TroughShell} from './trough.ts';
 import {TuckModel, TuckStats, cutTucks, findTucks, labelTucks} from './tuck.ts';
-import {cross3, sub3} from './vec3.ts';
+import {pointAt} from './vec3.ts';
 
 export {RETAG_SLACK_CM, prepareRawTri, rawTriHolds} from './regions.ts';
 export type {RawTri, RawTriEdge} from './regions.ts';
@@ -58,6 +66,8 @@ export interface ShellUnion {
   survivingInternal: number;
   /** Surviving Cheek identities with area above `SHELL_TOLERANCE_CM`². */
   cheeks: number;
+  /** Covered-storey roofs decision 25: the pieces of a storey's roof cut off above the storeys over it, storey ascending. */
+  stranded: StrandedPiece[];
 }
 
 /** What the union alone yields. */
@@ -70,24 +80,7 @@ export type RetagResult = Pick<ShellUnion, 'triTags' | 'conflicts'>;
 export type TaggedMesh = Pick<ShellUnion, 'mesh' | 'triTags' | 'tags'>;
 
 /** Spec decision 11: a raw part enters Manifold through `ofMesh`; a refusal is a hard error naming the part. */
-export function partManifold(wasm: Wasm, part: RawPart): Manifold {
-  const {soup} = part;
-  let m: Manifold;
-  try {
-    const mesh = new wasm.Mesh({
-      numProp: 3,
-      vertProperties: new Float32Array(soup.positions),
-      triVerts: new Uint32Array(soup.tris),
-      faceID: new Uint32Array(soup.faceIDs),
-    });
-    m = wasm.Manifold.ofMesh(mesh);
-  } catch (e) {
-    throw new Error(`${part.name}: Manifold refuses the part: ${errorMessage(e)}`, {cause: e});
-  }
-  const status = m.status();
-  if (status !== 'NoError') { m.delete(); throw new Error(`${part.name}: Manifold refuses the part as ${status}`); }
-  return m;
-}
+export const partManifold = (wasm: Wasm, part: RawPart): Manifold => soupManifold(wasm, part.soup, part.name);
 
 function isClosed(tris: Uint32Array): boolean {
   const half = new Map<string, number>();
@@ -156,8 +149,9 @@ function remeshedGenus(wasm: Wasm, mesh: ShellMesh, what: string): number {
 /**
  * Spec decision 15 as amended (journal decision 111): each output triangle is tagged by the winner at its centroid among
  * the raw triangles on its oriented plane that hold it, its own faceID's included only when they hold it. The imprint
- * has already cut the mesh so that every triangle lies within one winning region. A centroid no raw face holds keeps
- * its faceID's tag.
+ * has already cut the mesh so that every non-Internal triangle lies within one winning region. A centroid no raw face holds keeps
+ * its faceID's tag. An Internal triangle is never imprinted, so it is judged whole, never at its centroid (BSA.D404): it takes a
+ * real face's tag only where that face holds all of it, and otherwise stays Internal, to be counted as a survivor.
  */
 export function retagPass(label: string, mesh: ShellMesh, model: RegionModel): RetagResult {
   const {table, planes} = model.tags;
@@ -168,9 +162,10 @@ export function retagPass(label: string, mesh: ShellMesh, model: RegionModel): R
     const f = mesh.faceIDs[t];
     const own = table[f];
     if (!own) throw new Error(`${label}: output triangle ${t} carries faceID ${f}, which no raw part issued`);
-    if (own.kind === 'Internal') { triTags.push(own); continue; }
-    const mean = (ax: number): number => (P[3 * mesh.tris[3 * t] + ax] + P[3 * mesh.tris[3 * t + 1] + ax] + P[3 * mesh.tris[3 * t + 2] + ax]) / 3;
-    const held = model.holdersAt(f, [mean(0), mean(1), mean(2)]);
+    const corners = [0, 1, 2].map(j => pointAt(P, mesh.tris[3 * t + j]));
+    const mean = (ax: number): number => (corners[0][ax] + corners[1][ax] + corners[2][ax]) / 3;
+    // An Internal triangle a real face holds whole is that face: the rim a cut leaves lies under the wall that covers it, so Manifold's pick of the coplanar overlap's faceID is no leak.
+    const held = own.kind === 'Internal' ? model.holdersOfTriangle(f, corners) : model.holdersAt(f, [mean(0), mean(1), mean(2)]);
     const ranked = held.length ? held : [own];
     const winner = ranked[0];
     for (const loser of ranked.slice(1)) conflicts.add(`${label}: ${planeLabel(planes[f])}: ${tagLabel(winner)} over ${tagLabel(loser)}`);
@@ -180,13 +175,6 @@ export function retagPass(label: string, mesh: ShellMesh, model: RegionModel): R
 }
 
 // ---- Measures -----------------------------------------------------------------------------------------------------
-
-export function triArea(mesh: ShellMesh, t: number): number {
-  const P = mesh.positions;
-  const v = (j: number): Vec3 => { const i = 3 * mesh.tris[3 * t + j]; return [P[i], P[i + 1], P[i + 2]]; };
-  const a = v(0);
-  return Math.hypot(...cross3(sub3(v(1), a), sub3(v(2), a))) / 2;
-}
 
 /** Total output area whose (re-tagged) tag satisfies `pred`. */
 export function taggedArea(u: TaggedMesh, pred: (t: FaceTag) => boolean): number {
@@ -204,6 +192,32 @@ export function areaByIdentity(u: TaggedMesh, pred: (t: FaceTag) => boolean): Ma
     out.set(k, (out.get(k) ?? 0) + triArea(u.mesh, t));
   });
   return out;
+}
+
+// ---- The stranded check (covered-storey roofs decision 25) -------------------------------------------------------------
+
+/** Whether a stranded remainder's box is a real piece that stands off storey n's plate: thicker than the shell's tolerance every way, its lowest point above the plate. */
+const standsOffPlate = ({min, max}: Box, plate: number): boolean =>
+  Math.min(max[0] - min[0], max[1] - min[1], max[2] - min[2]) > SHELL_TOLERANCE_CM && min[2] > plate + SHELL_TOLERANCE_CM;
+
+/**
+ * Decision 25: each connected piece of storey n's roof parts less the parts of every storey above it that touches none of
+ * storey n's plate, one entry per piece, storey ascending. A piece touches the plate where it reaches down to it, within
+ * `SHELL_TOLERANCE_CM`; a piece no thicker than that in some direction is the round-off of a shared face, no piece. Reads
+ * the raw parts and changes nothing.
+ */
+export function strandedPieces(wasm: Wasm, plans: readonly StoreyPlan[], parts: readonly RawPart[]): StrandedPiece[] {
+  return withSections(keep => [...plans].sort((p, q) => p.storey - q.storey).flatMap(plan => {
+    const roof = parts.filter(part => part.storey === plan.storey && part.kind !== 'wallPrism');
+    const over = parts.filter(part => part.storey > plan.storey);
+    if (!roof.length || !over.length) return [];
+    const solid = (list: readonly RawPart[]): Manifold => keep(wasm.Manifold.union(list.map(part => keep(partManifold(wasm, part)))));
+    const left = keep(solid(roof).subtract(solid(over)));
+    if (left.isEmpty()) return [];
+    return left.decompose().map(piece => keep(piece).boundingBox())
+      .filter(box => standsOffPlate(box, plan.plate))
+      .map((): StrandedPiece => ({storey: plan.storey}));
+  }));
 }
 
 // ---- Entry points --------------------------------------------------------------------------------------------------
@@ -253,7 +267,7 @@ function cutTuckOutlines(wasm: Wasm, label: string, imprinted: UnionPartsResult,
 
 /**
  * Unions raw parts already built: the one union, the imprint, the cut along every tuck's outline, the re-tag pass, the
- * tucks labelled, and the defect counts.
+ * tucks labelled, the defect counts, and the stranded check (`strandedPieces`).
  */
 export function unionRawParts(wasm: Wasm, label: string, plans: StoreyPlan[], parts: RawPart[], tags: ShellTags): ShellUnion {
   const model = makeRegionModel(parts, tags);
@@ -268,19 +282,86 @@ export function unionRawParts(wasm: Wasm, label: string, plans: StoreyPlan[], pa
   const tuck: TuckStats = {tucks: labelled.tucks, ...cut};
   const survivingInternal = triTags.filter(t => t.kind === 'Internal').length;
   const cheeks = [...areaByIdentity({mesh, triTags, tags}, t => t.kind === 'Cheek').values()].filter(a => a > SHELL_TOLERANCE_CM ** 2).length;
-  return {label, status, closed, genus, mesh, boolean, clean, imprint, tuck, tags, parts, plans, triTags, conflicts, survivingInternal, cheeks};
+  const stranded = status === 'NoError' ? strandedPieces(wasm, plans, parts) : [];
+  return {label, status, closed, genus, mesh, boolean, clean, imprint, tuck, tags, parts, plans, triTags, conflicts, survivingInternal, cheeks, stranded};
 }
 
-/** Unions already-planned storeys: builds every raw part, then `unionRawParts`. */
-export function unionPlans(wasm: Wasm, label: string, plans: StoreyPlan[]): ShellUnion {
-  const tags = makeShellTags();
-  const ctx: PartContext = makePartContext(wasm, tags);
-  for (const plan of plans) buildStoreyParts(ctx, plan);
-  return unionRawParts(wasm, label, plans, ctx.parts, tags);
+/** What one build's two unions yield (decision 36): the final union, and the cricket-free shell the junctions were read off, as `read` made it; absent where the build has no cricket. */
+export interface StagedUnion<TShell extends TroughShell> { union: ShellUnion; cricketFree?: TShell }
+
+/** The storey height of already-planned storeys: a storey's plate stands that far over its floor. */
+const storeyHeightOf = (plans: readonly StoreyPlan[]): number => plans[0].plate - plans[0].floor;
+
+/** The faces and Edges of a union, step 4's first two parts: what the junctions are read from. */
+export function readTroughShell(u: ShellUnion): TroughShell {
+  const {asm, ea} = facesAndEdgesOf(u, storeyHeightOf(u.plans));
+  return {faces: asm.faces, edges: ea.edges};
 }
 
-/** Spec decisions 2, 12 to 17: every storey of the fixture planned, stacked and unioned. */
-export async function unionShell(fixture: ShellFixture): Promise<ShellUnion> {
+/** A part context, and a tag table of its own, holding the raw parts of every storey of `decided`, and no cricket's. */
+function storeyContext(wasm: Wasm, decided: readonly StoreyPlan[]): PartContext {
+  const ctx = makePartContext(wasm, makeShellTags());
+  for (const plan of decided) buildStoreyParts(ctx, plan);
+  return ctx;
+}
+
+/** The storeys as the pipeline decides them before any cricket (decisions 12 and 36): which islands build no roof, then each storey's cuts and wedge ends. */
+export const decidedPlans = (wasm: Wasm, plans: StoreyPlan[]): StoreyPlan[] => withCutsAndEnds(wasm, withDrops(wasm, plans));
+
+/** Decision 36's second union: the raw parts of every storey of `decided` and every cricket of `plans`, on a part context of their own, unioned. */
+function unionCrickets(wasm: Wasm, label: string, decided: readonly StoreyPlan[], plans: StoreyPlan[]): ShellUnion {
+  const ctx = storeyContext(wasm, decided);
+  for (const plan of plans) buildCrickets(ctx, plan);
+  return unionRawParts(wasm, label, plans, ctx.parts, ctx.tags);
+}
+
+/**
+ * The backstop guard (decision 32, BSA.D461): the second union of the crickets `cricketFree`'s junctions give, unioned again, with each pass's held
+ * crickets (`heldCrickets`) turned away, until none is held. Every pass refuses at least one more of a finite set of junctions, so the loop ends.
+ * Undefined where no cricket is left: the build is then its first union.
+ */
+function guardedUnion(wasm: Wasm, label: string, decided: readonly StoreyPlan[], cricketFree: TroughShell): ShellUnion | undefined {
+  const refused = new Set<string>();
+  for (;;) {
+    const plans = withCrickets(cricketFree, decided, refused);
+    if (!cricketsOf(plans).length) return undefined;
+    const union = unionCrickets(wasm, label, decided, plans);
+    const held = union.status === 'NoError' ? heldCrickets(readTroughShell(union), union.parts, plans) : [];
+    if (!held.length) return union;
+    for (const key of held) refused.add(key);
+  }
+}
+
+/**
+ * Unions already-planned storeys in the order of covered-storey roofs decision 36: decides which islands build no roof, from
+ * the bottom storey up (decision 12), then each storey's cuts and wedge ends, from the top storey down (`decidedPlans`), builds every raw
+ * part, storey by storey as the plans come, and takes the first union, `unionRawParts`, which ends with the stranded check. The
+ * junctions are the inverse ridges of that union's shell, as `read` makes it; each storey takes the crickets it owns, and the second
+ * union (`guardedUnion`) adds their parts to the storeys' own, built afresh, so the first union's tag table holds no cricket's plane. A build with no
+ * cricket is its first union, and so is a build whose `options` turn crickets off (decision 35): it reads no junction.
+ */
+export function unionStaged<TShell extends TroughShell>(wasm: Wasm, label: string, plans: StoreyPlan[], read: (first: ShellUnion) => TShell,
+  options: BuildOptions = DEFAULT_BUILD_OPTIONS): StagedUnion<TShell> {
+  const decided = decidedPlans(wasm, plans);
+  const {parts, tags} = storeyContext(wasm, decided);
+  const first = unionRawParts(wasm, label, decided, parts, tags);
+  if (first.status !== 'NoError' || !options.crickets) return {union: first};
+  const cricketFree = read(first);
+  const union = guardedUnion(wasm, label, decided, cricketFree);
+  return union ? {union, cricketFree} : {union: first};
+}
+
+/** Unions already-planned storeys (`unionStaged`): the final union alone. */
+export const unionPlans = (wasm: Wasm, label: string, plans: StoreyPlan[]): ShellUnion => unionStaged(wasm, label, plans, readTroughShell).union;
+
+/** Spec decisions 2, 12 to 17: every storey of the fixture planned, stacked and unioned in two stages (`unionStaged`). */
+export async function unionShellStaged<TShell extends TroughShell>(fixture: ShellFixture, read: (first: ShellUnion) => TShell,
+  options: BuildOptions = DEFAULT_BUILD_OPTIONS): Promise<StagedUnion<TShell>> {
   const wasm = await getManifold();
-  return unionPlans(wasm, fixture.name, storeysOf(fixture).map(n => planStorey(fixture, n)));
+  return unionStaged(wasm, fixture.name, planStoreys(fixture), read, options);
+}
+
+/** Spec decisions 2, 12 to 17: every storey of the fixture planned, stacked and unioned: the final union alone. */
+export async function unionShell(fixture: ShellFixture): Promise<ShellUnion> {
+  return (await unionShellStaged(fixture, readTroughShell)).union;
 }

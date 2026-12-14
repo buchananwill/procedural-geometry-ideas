@@ -11,6 +11,10 @@ export const scale3 = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * 
 export const dist3 = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 export const cross3 = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const dot3 = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** Points in order of x, then y, then z. */
+export const cmpPoint = (p: Vec3, q: Vec3): number => p[0] - q[0] || p[1] - q[1] || p[2] - q[2];
+/** The highest of `points`: the first of those level. */
+export const highestOf = (points: readonly Vec3[]): Vec3 => points.reduce((top, p) => (p[2] > top[2] ? p : top));
 /** The 2D cross product: positive when `b` turns counter-clockwise from `a`. */
 export const cross2 = (a: Vec2, b: Vec2): number => a[0] * b[1] - a[1] * b[0];
 /** `u` scaled to unit length (journal decision 107, N13). */

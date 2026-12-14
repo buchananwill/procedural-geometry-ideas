@@ -1,6 +1,7 @@
 // Fixtures (spec decisions 1 to 4) and the roster (spec decisions 34 to 40). Every length is in centimetres.
 import type {SkeletonDiagnosticKind} from '@proc-geo/core';
 import {Rect} from './roof/model.ts';
+import {sortedUnique} from './numbers.ts';
 
 /**
  * Spec decision 3 as amended (journal decision 116): the forms a Ring side may be authored with. Mono is not one of
@@ -227,7 +228,9 @@ export const PORT_FIXTURES: ShellFixture[] = (() => {
  * - `OverhangCappedRise`: a rise under an overhang two storeys up, which projects past the rise's wall: the floor cap
  *   stands `FLOOR_CAP_GAP_CM` below its floor.
  * - `SetBackCappedRise`: a 75 degree rise under a set-back storey directly above, capped at that storey's wall top.
- * - `BuriedRise`: a rise under a flush upper wall, capped at its wall top and so buried whole.
+ * - `BuriedRise`: a rise under a flush upper wall, whose wall top it stands on. Its band is covered and its 75 degree
+ *   apex would rise through that storey, so covered-storey roofs decision 14 clips it away; it was capped at the wall top
+ *   and so buried whole.
  * - `GableBesideHip` and `GableBesideHipSouthWing`: the user's two drafts of journal F75. Ring 1's S side is gabled
  *   on the line y = 0, whose stretch [0, 600] is Ring 0's hipped S side. Without the wing the wall is mixed and the
  *   gable is a rise over [600, 1200]. The wing buries [0, 600], so the wall is all gable, and algorithm B's piece would
@@ -258,7 +261,7 @@ export const PORT_FIXTURES: ShellFixture[] = (() => {
  *   the S gable, so the S wall's slope limits the N rise.
  * - `GableOnSharedWall`: Ring 0's E side carries a 60 degree gable run over y [100, 400], and Ring 1 abuts that whole
  *   side, so the run lies on no union wall and its line holds none (journal decisions 243, rule 3, and 244). It is built
- *   all the same: a gable standing on the shared wall between the two Rings, above both 30 degree roofs, its Cells naming
+ *   all the same: a gable standing on the shared wall between the two Rings, above both 30 degree roofs, its face naming
  *   Ring 0's E side. It looks odd, and is what the inputs ask for.
  */
 export const RISE_FIXTURES: readonly ShellFixture[] = (() => {
@@ -344,6 +347,102 @@ export const GABLE_SETTING_FIXTURES: readonly ShellFixture[] = (() => {
     fixture('EditorSpeltMaxHeight', [ring([0, 0, 1000, 500], 0, 1, 30, {S: {form: 'hip', deg: 30, runs: [
       {from: 0, to: 330, form: 'hip', deg: 30}, gableRun(330, 610, 45, {maxHeight: 100}), {from: 610, to: 1000, form: 'hip', deg: 30},
     ]}})]),
+  ];
+})();
+
+/**
+ * `TowerThroughPlate` (covered-storey roofs test 39, adopted from `examples/NarrowUpperStorey-draft.input (6).json`),
+ * the tower standing on `k` storeys: a 2000 square Ring 0 over storeys 0 to 2, S and N at 60 degrees and E and W at 22.5; a
+ * 2000 square Ring 1 on storey 0 at 45, overlapping Ring 0's NE corner; and the 600 square tower on storeys 0 to `k - 1` at
+ * 22.5, which pokes out of Ring 0's E side. The draft is `k = 4`.
+ */
+export const towerThroughPlate = (k: number): ShellFixture => fixture(`TowerThroughPlateK${k}`, [
+  ring([0, 0, 2000, 2000], 0, 3, 60, {E: {form: 'hip', deg: 22.5}, W: {form: 'hip', deg: 22.5}}),
+  ring([1500, 1500, 3500, 3500], 0, 1, 45),
+  ring([1600, 1600, 2200, 2200], 0, k, 22.5),
+]);
+
+/** The tower's storey counts `TowerThroughPlate` is tested over (covered-storey roofs test 39). */
+export const TOWER_STOREY_COUNTS: readonly number[] = [1, 2, 3, 4, 5, 6];
+
+/**
+ * Covered-storey roofs tests 37, 38, 42 to 46 (`building-shell-covered-storey-roofs-decisions.md`), each a layout the spec
+ * rules on. Not in `EXPORTED_FIXTURES` or the golden set, and not listed by the viewer.
+ * - `StackedGableOneRing`, `StackedGableThreeRings`, `StackedGableOneUnderTwo` (test 37): a 1000 cm square gabled W and E at
+ *   45, as one Ring over three storeys, as three stacked Rings, and as a one-storey Ring under a two-storey Ring. The three
+ *   build the same face lists, and each end wall carries one Gable identity, the top storey's.
+ * - `SplitWingOneRing`, `SplitWingStacked` (test 38): a two-storey 1000 cm Ring with a one-storey wing beside it, and the
+ *   same building with the two-storey Ring split into two stacked Rings. They build the same shell.
+ * - `FrontBlock` (test 42): storey 0 `[0, 0, 1000, 1000]` hipped at 30 with its S side claimed gable, storey 1
+ *   `[0, 0, 1000, 400]` hipped at 30, whose S wall stands on storey 0's S wall top and covers it.
+ * - `SwallowedTower` (test 46): storey 0 `[0, 0, 1000, 1000]` at 45, with a one-storey tower `[350, 350, 650, 650]` at 45 on
+ *   it, wholly under storey 0's roof.
+ * - `CourtyardBesideTower`: the four `COURTYARD_RECTS` Rings on storey 0 at 30, and a two-storey tower `[1000, 300, 1300, 700]`
+ *   abutting the frame's E side. The tower passes through storey 0, so the frame's outer E wall is no wall of the storey's
+ *   wall outline over the tower's stretch (decision 4).
+ * - `OneStoreyBesideTwo`: a one-storey 1000 cm Ring and a two-storey one beside it. Storey 0's wall outline holds two
+ *   islands and its roof outline one (decisions 2 and 3).
+ * - `GableUnderTowerCorner` (test of decision 15, adopted from `examples/NarrowUpperStorey-draft.input (10).json`): a 2000 cm
+ *   two-storey Ring 0 at 22.5 gabled S and N, with a 2000 cm one-storey Ring 1 overlapping its NE corner, a 600 cm tower on
+ *   storeys 0 to 2 at 18.5 over that corner, and a 500 by 1000 cm Ring 3 on storeys 0 to 2 at 45 abutting its N wall. The
+ *   tower covers Ring 0's N wall top over x 1600 to 2000, where the whole gable stands 400 tan 22.5 = 166 cm against the
+ *   tower's 250, so the N gable keeps its length and shares one ridge with the S gable at x = 1000.
+ * - `CutStrip` (test 43): storey 0 `[0, 0, 1000, 1000]` at 45, storey 1 `[50, 0, 1000, 1000]` at 22.5. Storey 1's island cuts
+ *   storey 0's roof, so no part of it stands above storey 1's roof.
+ * - `LongBlockTower` (test 44): storey 0 `[0, 0, 2000, 1000]` at 45, with a one-storey tower `[700, 200, 1300, 800]` at 45 on
+ *   it. The lower ridge meets the tower's W and E walls at 500 cm, above their 250 cm tops, so the tower cuts nothing, and
+ *   the ridge sinks into the tower's slopes at x = 950 and x = 1050.
+ * - `FrameOnPlate` (test 45): storey 0 `[0, 0, 1000, 1000]` at 45, under the four frame Rings (`COURTYARD_RECTS`) at 30 on
+ *   storey 1. Storey 0 keeps its roof, and the well shows its four 45 degree faces.
+ * - `TowerThroughPlateShallow` (test 40, adopted from `examples/NarrowUpperStorey-draft.input (7).json`): `TowerThroughPlate` at
+ *   k = 4 with Ring 1 over storeys 0 and 1 and the tower at 15.5.
+ * - `TowerInRoof` (test 41, adopted from `examples/NarrowUpperStorey-draft.input (8).json`): `TowerThroughPlate`'s Ring 0, a
+ *   2000 cm Ring 1 on storeys 0 and 1 at 22.5, a 600 cm Ring 2 on storeys 0 and 1 at 18.5, and a 500 by 1050 cm Ring 3 on storeys 0
+ *   to 3 at 45 standing in Ring 0's N roof, its S wall on y = 1950.
+ * - `ColumnBesideTallGable` (test 75, adopted from `examples/NarrowUpperStorey-draft.input (11).json`): three layouts of one plan
+ *   at y offsets of 0, 2000 and 4000. Case 1: a 45 slab with a 22.5 box on its left half. Case 2: a two-storey column beside an 18
+ *   wing gabled against it. Case 3: the slab split, its covered half stacked with the box into a column, beside a 45 wing gabled
+ *   against it.
+ * - `ColumnBesideGable35` (BSA.D429, adopted from `examples/NarrowUpperStorey-draft.input (12).json`): case 3's layout at y offset 4000 with
+ *   its wing's gable at 35, over the column's 22.5 roof: the cricket's ridge must meet the gable's apex, and it must leave no vertical face in view.
+ */
+export const COVERED_STOREY_FIXTURES: readonly ShellFixture[] = (() => {
+  const square: Rect = [0, 0, 1000, 1000];
+  const ends: RingSides = {W: gable, E: gable};
+  const wing = ring([1000, 0, 1500, 1000], 0, 1, 30);
+  return [
+    fixture('StackedGableOneRing', [ring(square, 0, 3, 45, ends)]),
+    fixture('StackedGableThreeRings', [ring(square, 0, 1, 45, ends), ring(square, 1, 1, 45, ends), ring(square, 2, 1, 45, ends)]),
+    fixture('StackedGableOneUnderTwo', [ring(square, 0, 1, 45, ends), ring(square, 1, 2, 45, ends)]),
+    fixture('SplitWingOneRing', [ring(square, 0, 2, 30), wing]),
+    fixture('SplitWingStacked', [ring(square, 0, 1, 30), ring(square, 1, 1, 30), wing]),
+    fixture('FrontBlock', [ring(square, 0, 1, 30, {S: gable}), ring([0, 0, 1000, 400], 1, 1, 30)]),
+    fixture('SwallowedTower', [ring(square, 0, 1, 45), ring([350, 350, 650, 650], 1, 1, 45)]),
+    fixture('CourtyardBesideTower', [...COURTYARD_RECTS.map(r => ring(r, 0, 1, 30)), ring([1000, 300, 1300, 700], 0, 2, 30)]),
+    fixture('OneStoreyBesideTwo', [ring(square, 0, 1, 30), ring([2000, 0, 3000, 1000], 0, 2, 30)]),
+    fixture('GableUnderTowerCorner', [
+      ring([0, 0, 2000, 2000], 0, 2, 22.5, {S: gable, N: gable}), ring([1500, 1500, 3500, 3500], 0, 1, 22.5),
+      ring([1600, 1600, 2200, 2200], 0, 3, 18.5), ring([500, 2000, 1000, 3000], 0, 3, 45),
+    ]),
+    fixture('CutStrip', [ring(square, 0, 1, 45), ring([50, 0, 1000, 1000], 1, 1, 22.5)]),
+    fixture('LongBlockTower', [ring([0, 0, 2000, 1000], 0, 1, 45), ring([700, 200, 1300, 800], 1, 1, 45)]),
+    fixture('FrameOnPlate', [ring(square, 0, 1, 45), ...COURTYARD_RECTS.map(r => ring(r, 1, 1, 30))]),
+    fixture('TowerThroughPlateShallow', [
+      ring([0, 0, 2000, 2000], 0, 3, 60, {E: {form: 'hip', deg: 22.5}, W: {form: 'hip', deg: 22.5}}),
+      ring([1500, 1500, 3500, 3500], 0, 2, 45), ring([1600, 1600, 2200, 2200], 0, 4, 15.5),
+    ]),
+    fixture('TowerInRoof', [
+      ring([0, 0, 2000, 2000], 0, 3, 60, {E: {form: 'hip', deg: 22.5}, W: {form: 'hip', deg: 22.5}}),
+      ring([1500, 1500, 3500, 3500], 0, 2, 22.5), ring([1600, 1600, 2200, 2200], 0, 2, 18.5), ring([500, 1950, 1000, 3000], 0, 4, 45),
+    ]),
+    fixture('ColumnBesideTallGable', [
+      ring(square, 0, 1, 45), ring([0, 0, 500, 1000], 1, 1, 22.5),
+      ring([0, 2000, 500, 3000], 0, 2, 18.5), ring([500, 2000, 1000, 3000], 0, 1, 18, {W: gable}),
+      ring([0, 4000, 500, 5000], 0, 1, 18), ring([500, 4000, 1000, 5000], 0, 1, 45, {W: gable}), ring([0, 4000, 500, 5000], 1, 1, 22.5),
+    ]),
+    fixture('ColumnBesideGable35', [
+      ring([0, 4000, 500, 5000], 0, 1, 18), ring([500, 4000, 1000, 5000], 0, 1, 35, {W: gable}), ring([0, 4000, 500, 5000], 1, 1, 22.5),
+    ]),
   ];
 })();
 
@@ -465,6 +564,13 @@ export function holedFixture(name: string): ShellFixture {
   return f;
 }
 
+/** The one fixture of `fs` named `name`, or a throw naming `from`, the roster or generator that should have drawn it. */
+export function named(fs: readonly ShellFixture[], name: string, from: string): ShellFixture {
+  const f = fs.find(x => x.name === name);
+  if (!f) throw new Error(`${from} draws no fixture named ${name}`);
+  return f;
+}
+
 /** Every named fixture the export writes and `fixtureByName` finds: the roster, the conflict pairs and the port's. */
 export const EXPORTED_FIXTURES: readonly ShellFixture[] = [...SHELL_FIXTURES, ...RING_CONFLICT_FIXTURES, ...PORT_FIXTURES];
 
@@ -477,6 +583,9 @@ export function fixtureByName(name: string): ShellFixture {
 /** Whether Ring `r` stands on storey `n`: `baseStorey <= n < baseStorey + storeys` (spec decision 2). */
 const standsOn = (r: FixtureRing, n: number): boolean => r.baseStorey <= n && n < r.baseStorey + r.storeys;
 
+/** The highest storey Ring `r` stands on: its top storey. */
+export const topStorey = (r: FixtureRing): number => r.baseStorey + r.storeys - 1;
+
 /**
  * Whether the closed rectangle `r` lies within the union of the closed rectangles `cover`, exactly. Every corner of
  * every rectangle splits the plane into a grid; `r` is covered when every grid line crossing it, every crossing of
@@ -486,7 +595,7 @@ const standsOn = (r: FixtureRing, n: number): boolean => r.baseStorey <= n && n 
  */
 export function rectWithinUnion(r: Rect, cover: readonly Rect[]): boolean {
   const stops = (lo: number, hi: number, ends: number[]): number[] => {
-    const at = [...new Set([lo, hi, ...ends.filter(v => v > lo && v < hi)])].sort((a, b) => a - b);
+    const at = sortedUnique([lo, hi, ...ends.filter(v => v > lo && v < hi)]);
     return at.flatMap((v, i) => (i + 1 < at.length ? [v, (v + at[i + 1]) / 2] : [v]));
   };
   const xs = stops(r[0], r[2], cover.flatMap(c => [c[0], c[2]]));
@@ -525,7 +634,7 @@ function keptRings(f: ShellFixture): StoreyRing[] {
 export function storeysOf(f: ShellFixture): number[] {
   const out = new Set<number>();
   for (const {ring: r} of keptRings(f)) for (let s = r.baseStorey; s < r.baseStorey + r.storeys; s++) out.add(s);
-  return [...out].sort((a, b) => a - b);
+  return sortedUnique(out);
 }
 
 /** One Ring of a storey, with its index in the fixture's `rings`. */

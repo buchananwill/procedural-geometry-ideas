@@ -71,7 +71,7 @@ export const RingV2Schema = z.strictObject({
 });
 
 /**
- * `building-shell/input@2` with every field present: what the adapter reads. Journal decision 371: `schemaVersion` is 2,
+ * `building-shell/input@2` with every field present: what the adapter reads. Journal decision 470: `schemaVersion` is 2,
  * since version 2 added a solved run's three keys (`maxHeightCm`, `facing`, `bStandsApart`), and a version-1 file is
  * read alike, those keys optional at their defaults, as the game's exporter writes version 1 until the port adds them.
  * Any other version is refused.

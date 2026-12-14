@@ -16,11 +16,11 @@ import {getManifold} from '../../src/manifold.ts';
 import {
   DEFAULT_RISE_LIMIT, ringSideLines, runSpan, storeyLoops, tanDeg, unionWallForms, type GableRise, type UnionWall, type WallLine,
 } from '../../src/ring-forms.ts';
-import {RISE_CAPS, RISE_CAP_NAMES, RISE_LIMIT_POLICIES, type RiseCapName, type RisePiece} from '../../src/rise.ts';
+import {RISE_CAPS, RISE_CAP_NAMES, RISE_LIMIT_POLICIES, storeyPieces, type RiseCapName, type RisePiece} from '../../src/rise.ts';
 import type {Piece} from '../../src/roof/algoB.ts';
 import {dot, polyArea, sub, wallLabel, type Building, type Comp, type Plane, type Pt, type Wall} from '../../src/roof/model.ts';
 import {buildShellDetailed, buildShellFromUnion, type ShellBuild} from '../../src/shell.ts';
-import {planChecked, planStorey, storeyPieces, type StoreyPlan} from '../../src/storey.ts';
+import {planChecked, planStorey, type StoreyPlan} from '../../src/storey.ts';
 import {unionPlans} from '../../src/union.ts';
 import {RISE_ORACLE_TOL_CM, oracleHeight, riseBreakthrough, riseOracle} from '../../tests/rise-oracle.ts';
 import {invariantViolations} from '../../tests/shell-invariants.ts';

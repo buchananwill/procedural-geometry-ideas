@@ -1,6 +1,6 @@
 // A node CLI seeding `fixtures/playtest/` with real `input@2` files written by `writeInput` from the prototype's own
 // fixtures, so the ingestion test (tests/playtest-ingest.test.ts) is never vacuous (journal decision 124). The seeds
-// stand in for the game's dumps, which are `input@2` once the port carries a run's three keys (journal decision 371).
+// stand in for the game's dumps, which are `input@2` once the port carries a run's three keys (journal decision 470).
 // It writes one seed per `SEED_FIXTURES` entry, each a dump named per solve,
 // `<dump basename>.<SolveIndex>.<Subject>.<Seed>.input.json` (decisions 140, F6, 149 and 152), and one seed also
 // carries its output, the prototype's own canonical shell, so pair ingestion runs end to end (decision 148, F7).

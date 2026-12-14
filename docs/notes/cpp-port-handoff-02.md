@@ -21,9 +21,9 @@ date: 2026-11-19
   reached it by message, as context and not as code, the last at `888c556` (MBU.F9, F11, F22, F29 in its
   `modular-building-ux-journal-01.md`).
 
-**What to read at.** `main` at `6e3ee95`, a `--no-ff` merge whose tree is that of `1c50a36` (BSA.D369). Everything
+**What to read at.** `main` at `6e3ee95`, a `--no-ff` merge whose tree is that of `1c50a36` (BSA.D468). Everything
 below is stated against that tree, by function name and never by line. There is one exception, the `input@2` bump
-(BSA.D371, BSA.D372; §1.4), at `dc6cb83` on `feature/skeleton-holes`, after that merge. It changes the building
+(BSA.D470, BSA.D471; §1.4), at `dc6cb83` on `feature/skeleton-holes`, after that merge. It changes the building
 shell's wire layer, its 58 `.input.json` goldens and its 8 playtest seeds, and nothing else.
 
 **How big the delta is.** Since `f7b6091`, 47 commits touched `packages/core/src` and `packages/test-fixtures/src`, all
@@ -115,7 +115,7 @@ Read from the port's specs on 2026-11-19. §10 gives the rules that replace each
 ### 1.4 The input file is `input@2`
 
 `FShellWireSolvedRun` gains `maxHeightCm`, `facing` and `bStandsApart` (§10.3). The prototype first added them under
-`schemaVersion` 1. **On 2026-11-19 the user ruled that it bumps to version 2** (BSA.D371), in line with your wire-input
+`schemaVersion` 1. **On 2026-11-19 the user ruled that it bumps to version 2** (BSA.D470), in line with your wire-input
 decision 1: any change to a key increments `SchemaVersion`.
 
 - **The prototype writes 2.** It reads versions 1 and 2 alike, and refuses any other version. A version-1 file is read
@@ -794,7 +794,7 @@ now `threw`. No constructed input reaches one.
 Under BSA.D266 and BSA.D336, a defect is either a red test of the correct result with an open issue note, or a named
 guard with a test green on it. These nine are of the first kind.
 
-**The port does not carry these nine tests** (BSA.D373, the user's ruling, 2026-11-19). In a C++ suite heading past
+**The port does not carry these nine tests** (BSA.D472, the user's ruling, 2026-11-19). In a C++ suite heading past
 10,000 tests, a standing red would only be noise. They are left out, never inverted: do not write a test that is green
 on the defect, such as an expected failure or a pinned wrong answer, because it would turn red when the defect is
 cured. The open issue note is the record of each defect. When a cure lands upstream, its test turns green here, and the
@@ -1046,7 +1046,7 @@ rings with the third front, which eleven holed goldens need. Node 8 is not built
 
 Every file is in `packages/core/tests/straight-skeleton/`. The invariant tests port without translation, and the
 closed forms port as numbers. A digest ports only with bit-identical arithmetic. **Leave out the nine red-by-design
-tests of §8.1** (BSA.D373):
+tests of §8.1** (BSA.D472):
 
 - `weighted-time-order.test.ts` entire: its five tests are the five red ones.
 - Three tests of `straight-bisector.test.ts`: `no interior edge that is not culled ends at its own source`, and `two

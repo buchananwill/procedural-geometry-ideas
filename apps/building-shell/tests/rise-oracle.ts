@@ -4,7 +4,8 @@
 import type {Piece} from '../src/roof/algoB.ts';
 import {Building, Pt, dot, planeAt, sub} from '../src/roof/model.ts';
 import {evalFaces} from '../src/roof/surface.ts';
-import {StoreyPlan, storeyPieces} from '../src/storey.ts';
+import {storeyPieces} from '../src/rise.ts';
+import {StoreyPlan, cricketsOfPlan} from '../src/storey.ts';
 import type {ShellUnion} from '../src/union.ts';
 
 /** How far the storey's bounding box reaches from a wall's line inward (`storey.ts`'s `bboxReach`). */
@@ -30,12 +31,12 @@ function pieceHeight(b: Building, piece: Piece, p: Pt): number | null {
   return h >= 0 ? h : null;
 }
 
-/** Decision 19: the storey's roof top at `p` above its plate, the hip surface raised by every piece, its rises' too. */
+/** Decision 19: the storey's roof top at `p` above its plate, the hip surface raised by every piece, its rises' and its crickets' too (covered-storey roofs decision 33: a cricket is a piece). */
 export function oracleHeight(plan: StoreyPlan, p: Pt): number | null {
   const b = plan.building;
   if (!b.inside(p)) return null;
   let best = evalFaces(plan.roof.defaults, p)?.h ?? null;
-  for (const piece of storeyPieces(plan)) {
+  for (const piece of [...storeyPieces(plan), ...cricketsOfPlan(plan).map(c => c.piece)]) {
     const h = pieceHeight(b, piece, p);
     if (h !== null && (best === null || h > best)) best = h;
   }
@@ -70,7 +71,9 @@ export interface OracleMeasure { worst: number; at: string; samples: number }
 
 /**
  * Decision 19's test: every rise's band, to its far reach, on a 10 cm grid offset off the lattice, the mesh's top
- * against the oracle. A point under a higher storey whose floor the oracle reaches is skipped: the solid runs on up.
+ * against the oracle. A point under a higher storey whose floor the oracle reaches is skipped: the solid runs on up. The
+ * higher storey is read by its plan (`wallBuilding`), since a Ring passing through it stands there without a roof of its own
+ * (covered-storey roofs decision 3).
  *
  * What it proves (journal decision 209, M1): the union built the rise as the solid its own planes define, under the hip
  * roof and every other piece, with nothing lost or added. What it does not: that those planes were the right ones. It
@@ -88,7 +91,7 @@ export function riseOracle(u: ShellUnion): OracleMeasure {
           const p = atAlong(piece, s, d);
           const e = oracleHeight(plan, p);
           if (e === null || e < 1) continue;
-          if (u.plans.some(q => q.storey > plan.storey && q.floor <= plan.plate + e + 0.05 && q.building.inside(p))) continue;
+          if (u.plans.some(q => q.storey > plan.storey && q.floor <= plan.plate + e + 0.05 && q.wallBuilding.inside(p))) continue;
           const top = intervalTop(u, p.x, p.y, plan.plate + 0.5);
           const dev = top === null ? Infinity : Math.abs(top - plan.plate - e);
           out.samples++;

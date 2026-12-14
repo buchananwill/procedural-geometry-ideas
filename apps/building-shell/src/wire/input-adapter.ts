@@ -27,10 +27,11 @@
 // (subject, indices, corners, shape, wall height, solved forms and pitches) together. Only a file clean of those is read
 // into a fixture, where a None side that wins a union wall is the last layer's refusal.
 import type {FixtureRing, RiseFacing, RingForm, RingSide, RingSides, ShellFixture, SideRun} from '../fixture.ts';
-import {RING_SIDES, storeyRings, storeysOf} from '../fixture.ts';
+import {RING_SIDES, storeysOf} from '../fixture.ts';
 import {SHELL_TOLERANCE_CM} from '../constants.ts';
+import {plateRings} from '../cover.ts';
 import {PlanRefusal} from '../errors.ts';
-import {DEFAULT_RISE_FACING, WallExtents, ringSideLines, storeyLoops, unionWallExtents, unionWallForms} from '../ring-forms.ts';
+import {DEFAULT_RISE_FACING, WallExtents, ringLoops, ringSideLines, unionWallExtents, unionWallForms} from '../ring-forms.ts';
 import type {Rect} from '../roof/model.ts';
 import {snapCm} from '../weld.ts';
 import {
@@ -465,7 +466,8 @@ export interface NoneSide { ring: number; compass: RingSide; text: string }
  * winner is read by spec decision 3's own rule (`unionWallForms`) on a probe fixture in which each None side is listed
  * as a hip at a unique negative sentinel pitch: a wall that takes a sentinel was won by that side. A storey whose plan
  * the pipeline refuses (`isPlanRefusal`) is left to the build, which refuses it too; any other error is rethrown
- * (decision 142, N6).
+ * (decision 142, N6). Only a storey's plate Rings shape its roof's walls (covered-storey roofs decision 2), so only they
+ * are read.
  */
 export function noneWinnerRefusals(f: ShellFixture, nones: NoneSide[]): string[] {
   if (!nones.length) return [];
@@ -479,10 +481,10 @@ export function noneWinnerRefusals(f: ShellFixture, nones: NoneSide[]): string[]
   };
   const out: string[] = [];
   for (const storey of storeysOf(probe)) {
-    const rings = storeyRings(probe, storey);
+    const rings = plateRings(probe, storey);
     let walls: WallExtents[];
     try {
-      const loops = storeyLoops(rings.map(r => r.ring.rect));
+      const loops = ringLoops(rings);
       unionWallForms(rings, loops);
       walls = unionWallExtents(rings, loops);
     } catch (e) {
@@ -519,7 +521,7 @@ function sideInfo(at: string, sides: ReadSide[]): string[] {
 /**
  * Reads one parsed JSON value as `input@2`: the fixture named `name` it builds, or every reason it is refused. A dump
  * passes its file stem as `name`; its subject is read from its provenance (decision 149). A version-1 file is read
- * alike (journal decision 371).
+ * alike (journal decision 470).
  */
 export function readInput(json: unknown, name: string): ReadInputResult {
   const refined = refineInput(json);

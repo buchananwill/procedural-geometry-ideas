@@ -4,9 +4,10 @@
 // fixture builds inside its own test, through `build`, so a crash fails that test alone and never skips the file.
 import {describe, expect, it} from 'vitest';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
+import {plateRings} from '../src/cover.ts';
 import {RING_CONFLICT_FIXTURES, ShellFixture, fixtureByName, ring, storeyRings} from '../src/fixture.ts';
 import {PlanRefusal} from '../src/errors.ts';
-import {edgeLine, loopRuns, ringSideLines, storeyLoops, tanDeg, unionWallForms, wallSel} from '../src/ring-forms.ts';
+import {edgeLine, loopRuns, ringLoops, ringSideLines, storeyLoops, tanDeg, unionWallForms, wallSel} from '../src/ring-forms.ts';
 import {Wall, pt, unionLoops} from '../src/roof/model.ts';
 import {ShellBuild, buildShellDetailed} from '../src/shell.ts';
 import {planStorey} from '../src/storey.ts';
@@ -118,18 +119,18 @@ describe.each(RING_CONFLICT_FIXTURES.map(f => [f.name] as const))('%s', name => 
 });
 
 /** Every traced wall on a line takes one form and one pitch. */
-const expectWall = (ws: Wall[], form: Wall['form'], deg: number): void => {
-  expect(ws.length).toBeGreaterThan(1);
+const expectWall = (ws: Wall[], form: Wall['form'], deg: number, count = 2): void => {
+  expect(ws.length).toBeGreaterThanOrEqual(count);
   for (const w of ws) {
     expect(w.form).toBe(form);
     expect(close(w.tan, tanDeg(deg))).toBe(true);
   }
 };
 
-/** Storey `n`'s rises on the union wall `axis = at`, as `[lo, hi]` stretches, from gable rise decision 3's derivation. */
+/** Storey `n`'s rises on the union wall `axis = at`, as `[lo, hi]` stretches, from gable rise decision 3's derivation over its plate Rings. */
 const risesOn = (f: ShellFixture, axis: 'x' | 'y', at: number, n = 0): number[][] => {
-  const rings = storeyRings(f, n);
-  const w = unionWallForms(rings, storeyLoops(rings.map(r => r.ring.rect))).filter(x => x.axis === axis && x.at === at);
+  const rings = plateRings(f, n);
+  const w = unionWallForms(rings, ringLoops(rings)).filter(x => x.axis === axis && x.at === at);
   return w.flatMap(x => (x.rises ?? []).map(r => [r.lo, r.hi]));
 };
 
@@ -197,12 +198,12 @@ describe('journal decision 135, F6: the conflict pairs beyond two adjacent Rings
     }
   });
 
-  it('StoreyRingConflict: storey 0 takes each stretch\'s lowest index, storey 1 its only Ring, whatever the order', () => {
-    expectWall(wallsOn(fixtureByName('StoreyRingConflict'), 'y', 0, 0), 'hip', 45);
-    expect(risesOn(fixtureByName('StoreyRingConflict'), 'y', 0, 0)).toEqual([]);
-    expectWall(wallsOn(fixtureByName('StoreyRingConflictSwapped'), 'y', 0, 0), 'hip', 45);
-    expect(risesOn(fixtureByName('StoreyRingConflictSwapped'), 'y', 0, 0)).toEqual([[0, 500]]);
+  // Covered-storey roofs decision 2: storey 0's roof is solved over its plate Ring alone, since the taller Ring passes through it, so
+  // there is no conflict on storey 0 to resolve, and no rise (prediction 54). Storey 1, the taller Ring's top, is its only Ring.
+  it("StoreyRingConflict: storey 0's roof is its one plate Ring's, whatever the order, and storey 1's its only Ring", () => {
     for (const name of ['StoreyRingConflict', 'StoreyRingConflictSwapped']) {
+      expectWall(wallsOn(fixtureByName(name), 'y', 0, 0), 'hip', 45, 1);
+      expect(risesOn(fixtureByName(name), 'y', 0, 0)).toEqual([]);
       expect(wallsOn(fixtureByName(name), 'y', 0, 1).map(w => w.form)).toEqual(['gable']);
     }
   });

@@ -51,7 +51,8 @@ describe('parseDefectCases', () => {
   it('lists exactly the manifest entries with clean: false, in manifest order', () => {
     const raw = (manifest as {fixtures: {fixture: string; clean: boolean}[]}).fixtures;
     expect(cases.map(c => c.name)).toEqual(raw.filter(e => !e.clean).map(e => e.fixture));
-    expect(cases.length).toBeGreaterThan(5);
+    // G5.86h250 was promoted clean by the Cell removal (spec decision 52, BSA.D414), leaving five.
+    expect(cases.length).toBe(5);
   });
 
   it('carries each entry\'s residue class, violations, pinned error, input file and reasons', () => {
@@ -66,9 +67,14 @@ describe('parseDefectCases', () => {
     }
     const withInput = cases.find(c => c.input !== undefined);
     expect(withInput?.input).toBe(`${withInput?.name}.input.json`);
-    const throws = cases.filter(c => c.error !== undefined);
-    expect(throws.length).toBeGreaterThan(0);
-    for (const c of throws) expect(c.violations).toEqual([]);
+  });
+
+  // Cell removal decisions 53 and 61: no golden throws, so the Defect cases group holds no throwing case; the manifest
+  // schema keeps its `error` variant, and an entry with one parses as a case with that error and no violations.
+  it('lists no throwing case, and parses a manifest entry with an error as a case with that error and no violations', () => {
+    expect(cases.filter(c => c.error !== undefined)).toEqual([]);
+    const [thrown] = parseDefectCases({fixtures: [{fixture: 'Thrown', clean: false, residueClass: 'a class', error: 'a build error'}]});
+    expect(thrown).toMatchObject({name: 'Thrown', residueClass: 'a class', error: 'a build error', violations: []});
   });
 
   it('leaves a non-replayable case with no input file and says why', () => {
@@ -115,7 +121,7 @@ describe('where a defect case is loaded from (WP-V3)', () => {
       const drawn = g && !g.clean && (LISTED.includes(g.fixture) || PINNED_CASES.filter(p => p.pins.some(q => q.outcome === g.pin)).length === 1);
       expect(c.source.kind !== 'none', c.name).toBe(Boolean(drawn));
     }
-    // The Cheek class's representative builds a gable rise, so it is not cppReplayable; BSA.D374 makes it riseReplayable,
+    // The Cheek class's representative builds a gable rise, so it is not cppReplayable; BSA.D473 makes it riseReplayable,
     // so the golden set ships its input and the case is read from that file, no longer drawn as its pinned case.
     const cheek = named('SplitCourt1Seed1h250');
     expect(cheek.input).toBe('SplitCourt1Seed1h250.input.json');
@@ -124,7 +130,7 @@ describe('where a defect case is loaded from (WP-V3)', () => {
 
   it('builds a golden that is a listed fixture from that fixture, and a golden two pinned cases claim from neither', () => {
     const roster = SHELL_FIXTURES[0];
-    const asRoster: GoldenFixture = {clean: false, fixture: roster, expectedGenus: [0], residueClass: 'algorithm-B Cheek', pin: [], located: false};
+    const asRoster: GoldenFixture = {clean: false, fixture: roster, expectedGenus: [0], residueClass: 'algorithm-B Cheek', pin: []};
     expect(inMemorySources([asRoster], [], LISTED).get(roster.name)).toEqual({kind: 'fixture', fixture: roster});
     expect(inMemoryFixture(roster.name, {kind: 'fixture', fixture: roster})).toEqual(roster);
     const s7 = PINNED_CASES.find(p => p.key === 's1h250/SplitCourt1');

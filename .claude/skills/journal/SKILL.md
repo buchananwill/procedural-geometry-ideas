@@ -32,8 +32,11 @@ run with `python -m unittest test_journal` from `scripts/`.
   marks them approximate.
 - **Ids from the Piste Perfect project** (`MB.D525`, `MBU…`) belong to that project's registry. This script neither
   resolves nor expands them: write them out in full, never as `@MB.D525`.
-- There is no id table (`docs/notes/journal-ids.csv`) because no entry needed renumbering. If `verify` ever reports
-  an unresolved duplicate, `scripts/journal_migrate.py` drafts one for the user's review.
+- The id table (`docs/notes/journal-ids.csv`) maps the entries that could not keep their own number: the skeleton-holes
+  tail's BSA.D369 to D378 and BSA.F123 to F126, which this arc's journals 06 and 07 also used, took BSA.D468 to D477 and
+  BSA.F154 to F157 when `main` was merged in (BSA.D467). The tail's session 7 is `building-shell-arc-journal-7.md`, beside
+  this arc's `-07.md`. If `verify` ever reports an unresolved duplicate, `scripts/journal_migrate.py` drafts a table for
+  the lead's review.
 
 ## Reading
 

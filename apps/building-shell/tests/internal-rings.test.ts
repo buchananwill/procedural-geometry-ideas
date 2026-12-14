@@ -105,7 +105,7 @@ describe('the pipeline drops a fully internal Ring and warns that it did', () =>
   it('names the dropped Ring by its own index in the report and Ring 1 by its own in the provenance', async () => {
     const b = await buildShellDetailed(f);
     expect(b.shell.report.droppedRings).toEqual([0]);
-    const sources = new Set(b.shell.cells.flatMap(c => (c.source ? [c.source.ringModelIndex] : [])));
+    const sources = new Set(b.shell.faces.flatMap(x => x.sources.map(s => s.ringModelIndex)));
     expect([...sources]).toEqual([1]);
     expect(invariantViolations(b, {genus: [0], cheeks: 0})).toEqual([]);
   });
@@ -142,7 +142,6 @@ describe('CourtyardJut and CourtyardJutSwapped (journal decision 260)', () => {
   // [-200,300,0,700], is Ring 2 and Ring 1. Both drop the inner Ring, and are then one building, the jut's index apart.
   const renamed = (s: BuildingShell, index: (i: number) => number): string => JSON.stringify({
     ...s, fixture: '', report: {...s.report, droppedRings: []},
-    cells: s.cells.map(c => ({...c, source: c.source && {...c.source, ringModelIndex: index(c.source.ringModelIndex)}})),
     faces: s.faces.map(x => ({...x, sources: x.sources.map(y => ({...y, ringModelIndex: index(y.ringModelIndex)})).sort((p, q) => p.ringModelIndex - q.ringModelIndex || p.side - q.side)})),
   });
 

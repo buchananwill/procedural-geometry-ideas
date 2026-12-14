@@ -5,12 +5,13 @@
 import {z} from 'zod';
 import {EDGE_KINDS} from './edges.ts';
 import {PlanRefusal} from './errors.ts';
-import {RING_SIDES, storeyRings, storeysOf} from './fixture.ts';
-import type {ShellFixture, StoreyRing} from './fixture.ts';
+import {plateRings} from './cover.ts';
+import {RING_SIDES, storeysOf} from './fixture.ts';
+import type {ShellFixture} from './fixture.ts';
 import type {ShellMesh} from './mesh.ts';
-import {ringSideLines, storeyLoops, unionWallForms} from './ring-forms.ts';
+import {ringLoops, ringSideLines, unionWallForms} from './ring-forms.ts';
 import type {ShellReport} from './shell.ts';
-import {storeyForms} from './storey.ts';
+import {roofForms} from './storey.ts';
 import type {RawPart, StoreyForms} from './storey.ts';
 import type {FaceTag, PartlessTag, Plane3} from './tags.ts';
 import type {ShellUnion} from './union.ts';
@@ -81,12 +82,12 @@ export const NotReplayableSchema = z.strictObject({cppReplayable: z.literal(fals
 /** Whether the C++ can replay a fixture's input (journal decision 152, amended), and every reason it cannot. */
 export type Replayability = z.output<typeof ReplayableSchema> | z.output<typeof NotReplayableSchema>;
 
-/** A fixture a C++ port that builds rises is shown to replay (BSA.D374). */
+/** A fixture a C++ port that builds rises is shown to replay (BSA.D473). */
 export const RiseReplayableSchema = z.strictObject({riseReplayable: z.literal(true)});
-/** A fixture a C++ port that builds rises is not shown to replay, and every reason, one string each (BSA.D374). */
+/** A fixture a C++ port that builds rises is not shown to replay, and every reason, one string each (BSA.D473). */
 export const NotRiseReplayableSchema = z.strictObject({riseReplayable: z.literal(false), riseReasons: z.array(z.string().min(1)).min(1)});
 
-/** Whether a C++ port that builds rises is shown to replay a fixture's input (BSA.D374), and every reason it is not. */
+/** Whether a C++ port that builds rises is shown to replay a fixture's input (BSA.D473), and every reason it is not. */
 export type RiseReplayability = z.output<typeof RiseReplayableSchema> | z.output<typeof NotRiseReplayableSchema>;
 
 /**
@@ -120,8 +121,8 @@ export type RiseForms = Pick<StoreyForms, 'walls' | 'covered'>;
  * Gable rise decision 17: whether any storey of `f` builds a rise. A rise reached through flush Rings has every side
  * one whole run, so `isOneWholeRun` alone would offer it as replayable; so has an all-gable wall that journal decision
  * 220 turns into a rise. Each storey is read in one of three ways (journal decision 222, L1, as ruled in decision 224):
- * - **The walls the pipeline plans from** (`forms`, `storeyForms` by default): the storey builds a rise where one of
- *   them carries one, or where it has a covered rise (journal decision 243, rule 3).
+ * - **The walls the pipeline plans from** (`forms`, `roofForms` by default, over the storey's plate Rings): the storey
+ *   builds a rise where one of them carries one, or where it has a covered rise (journal decision 243, rule 3).
  * - **On a `PlanRefusal` there, the per-extent derivation alone** (`unionWallForms`, without decision 220's claimed
  *   bands); a refusal from that too reads as no rise, the refusal being `readInput`'s and the build's to report.
  * - **Any other error propagates.** Decision 220's derivation has throw sites of its own (`algorithmBSpan`, a second
@@ -129,17 +130,17 @@ export type RiseForms = Pick<StoreyForms, 'walls' | 'covered'>;
  *   offered to the C++ replay.
  * `forms` is a parameter only so a test can reach each branch.
  */
-export function buildsARise(f: ShellFixture, forms: (rings: StoreyRing[]) => RiseForms = storeyForms): boolean {
+export function buildsARise(f: ShellFixture, forms: (f: ShellFixture, n: number) => RiseForms = roofForms): boolean {
   return storeysOf(f).some(n => {
-    const rings = storeyRings(f, n);
+    const rings = plateRings(f, n);
     try {
-      const planned = forms(rings);
+      const planned = forms(f, n);
       return planned.walls.some(w => w.rises?.length) || planned.covered.length > 0;
     } catch (e) {
       if (!(e instanceof PlanRefusal)) throw e;
     }
     try {
-      return unionWallForms(rings, storeyLoops(rings.map(r => r.ring.rect))).some(w => w.rises?.length);
+      return unionWallForms(rings, ringLoops(rings)).some(w => w.rises?.length);
     } catch (e) {
       if (e instanceof PlanRefusal) return false;
       throw e;
@@ -214,14 +215,14 @@ export function cppReplayabilityOf(input: BuildingShellInputV2): Replayability {
   return reasons.length ? {cppReplayable: false, reasons} : {cppReplayable: true};
 }
 
-/** BSA.D374: the reason `riseReplayability` gives for a document with a side its runs do not tile. */
+/** BSA.D473: the reason `riseReplayability` gives for a document with a side its runs do not tile. */
 export const RUNS_NOT_TILING = 'a side whose runs do not tile it from 0 to its length';
 
-/** BSA.D374: the reason `riseReplayability` gives for a document with a run end off the Cell lattice. */
+/** BSA.D473: the reason `riseReplayability` gives for a document with a run end off the Cell lattice. */
 export const RUN_END_OFF_LATTICE = 'a run end off the Cell lattice';
 
 /**
- * BSA.D374: whether a side's runs, after spec 16's snap (`snapRunSpans`), tile it from 0 to its snapped length: at least
+ * BSA.D473: whether a side's runs, after spec 16's snap (`snapRunSpans`), tile it from 0 to its snapped length: at least
  * one run, the first starting at 0, each later one at the previous run's end, the last ending at the length, each end
  * and junction within `WIRE_CORNER_SNAP_CM`. One whole run tiles its side (`isOneWholeRun`).
  */
@@ -233,7 +234,7 @@ export function tilesItsSide({side, lengthCm}: SnappedSide): boolean {
 }
 
 /**
- * BSA.D374: whether every run end of a side, after spec 16's snap, lies on the 50 cm Cell lattice within
+ * BSA.D473: whether every run end of a side, after spec 16's snap, lies on the 50 cm Cell lattice within
  * `CPP_LATTICE_SLACK_CM`, as the corners must: the C++ plate runs are whole Cells (journal decision 152), so a stretch
  * ending mid-Cell is a file the game never writes. A run's ends are measured from the side's first corner, which lies on
  * the lattice wherever condition 1 holds.
@@ -243,12 +244,12 @@ export function runEndsOnLattice({side, lengthCm}: SnappedSide): boolean {
 }
 
 /**
- * BSA.D374: whether a fixture's `input@2` is shown to replay by a C++ port that builds rises, claimed bands and
+ * BSA.D473: whether a fixture's `input@2` is shown to replay by a C++ port that builds rises, claimed bands and
  * per-stretch settings (the port's node 13): a conservative subset, as `cppReplayability` is (journal decision 182).
  * True exactly when journal decision 152's conditions 1 to 6 hold, every side's runs tile it (`tilesItsSide`), and every
  * run end lies on the Cell lattice (`runEndsOnLattice`). `BUILDS_A_RISE` is not one of its conditions. Every fixture
  * `cppReplayability` replays, this replays too: one whole run tiles its side, and its ends are corners on the lattice.
- * The flag rests on one reading of the C++ replay (BSA.D374): each document run is one stretch, and a side's stretches
+ * The flag rests on one reading of the C++ replay (BSA.D473): each document run is one stretch, and a side's stretches
  * are its document runs, never its plate runs.
  */
 export const riseReplayability = (f: ShellFixture): RiseReplayability => riseReplayabilityOf(writeInput(f));
@@ -275,17 +276,18 @@ export const ShellReportSchema = z.strictObject({
   unclassifiedEdges: z.number(),
   cheeks: z.number(),
   tucks: z.number().int().nonnegative(),
-  partialCells: z.number(),
   newEdgeKinds: z.array(z.enum(EDGE_KINDS)),
   newConventions: z.array(z.string()),
   droppedRings: z.array(z.number().int().nonnegative()),
+  swallowed: z.array(z.strictObject({storey: z.number().int().nonnegative(), island: z.number().int().nonnegative()})),
+  stranded: z.array(z.strictObject({storey: z.number().int().nonnegative()})),
+  pointSinks: z.array(z.tuple([z.number(), z.number(), z.number()])),
 });
 
 /** The residue classes the golden set enrols a member of, each by its stable name (journal decision 161). */
 export const LIVE_RESIDUE_CLASSES = [
   'algorithm-B Cheek',
   'sub-tolerance roof feature',
-  'low-pitch pocket',
   'roof meets the floor above',
   'near-touching islands',
 ] as const;
@@ -309,7 +311,7 @@ export const RETIRED_BY_RING_DROP = ['courtyard cut collinear with a jutting wal
 
 /**
  * Journal decision 272 (WP-C3): the residue class the tuck pass leaves with no member. Every case pinned to the U8 class
- * is one tuck Manifold's union leaves (BSA.F87), labelled Tuck and given no Cells; each builds clean.
+ * is one tuck Manifold's union leaves (BSA.F87), labelled Tuck; each builds clean.
  */
 export const RETIRED_BY_TUCKS = ['edge contact between opposite coplanar faces'] as const;
 
@@ -322,10 +324,17 @@ export const RETIRED_BY_TUCKS = ['edge contact between opposite coplanar faces']
 export const RETIRED_BY_HOLED_ROOF = ['algorithm-B cut-piece overshoot'] as const;
 
 /**
+ * Cell removal decision 52: the residue class the Cell removal leaves with no member. Every case pinned to the low-pitch
+ * pocket built clean once Cells were gone: the pocket was a Cell laying's throw, and the one golden member, `G5.86h250`,
+ * is a clean golden under its own name (`CELL_REMOVAL_PROMOTIONS`).
+ */
+export const RETIRED_BY_CELL_REMOVAL = ['low-pitch pocket'] as const;
+
+/**
  * Every residue class the golden set records as emptied, whatever emptied it: no golden case is of one. Each keeps its
  * name in `RESIDUE_CLASS_NAMES`, so the manifest's schema still accepts it.
  */
-export const RETIRED_RESIDUE_CLASSES = [...RETIRED_BY_GABLE_RISES, ...RETIRED_BY_RING_DROP, ...RETIRED_BY_TUCKS, ...RETIRED_BY_HOLED_ROOF] as const;
+export const RETIRED_RESIDUE_CLASSES = [...RETIRED_BY_GABLE_RISES, ...RETIRED_BY_RING_DROP, ...RETIRED_BY_TUCKS, ...RETIRED_BY_HOLED_ROOF, ...RETIRED_BY_CELL_REMOVAL] as const;
 
 /**
  * Journal decision 161 (Info): every residue class, live and retired, by a stable name. A residue's violation strings
@@ -365,13 +374,13 @@ const FilesSchema = z.strictObject({measuredGenus: GenusPerComponentSchema, shel
 
 /**
  * A replayable fixture names its `input@2` file (journal decision 152), whether it builds or throws (decision 161,
- * finding 1), so the port can check whether its own build throws too. BSA.D374: an entry names it where either flag
+ * finding 1), so the port can check whether its own build throws too. BSA.D473: an entry names it where either flag
  * holds.
  */
 const InputSchema = z.strictObject({input: z.string()});
 
 /**
- * BSA.D374: the three replay states an entry can be in, each with its reasons and its input where it ships one. Every
+ * BSA.D473: the three replay states an entry can be in, each with its reasons and its input where it ships one. Every
  * `cppReplayable` fixture is `riseReplayable`, so no state pairs the first true with the second false.
  * - both flags true, with its input;
  * - only `riseReplayable`, with `cppReplayable`'s reasons and its input;
@@ -381,7 +390,7 @@ const BothReplayableSchema = ReplayableSchema.extend(RiseReplayableSchema.shape)
 const RiseOnlySchema = NotReplayableSchema.extend(RiseReplayableSchema.shape).extend(InputSchema.shape);
 const NeitherReplayableSchema = NotReplayableSchema.extend(NotRiseReplayableSchema.shape);
 
-/** One manifest entry's replay fields: its two flags, their reasons, and its input where either flag holds (BSA.D374). */
+/** One manifest entry's replay fields: its two flags, their reasons, and its input where either flag holds (BSA.D473). */
 export type ReplayFields = z.output<typeof BothReplayableSchema> | z.output<typeof RiseOnlySchema> | z.output<typeof NeitherReplayableSchema>;
 
 /**
@@ -400,7 +409,7 @@ const DefectSchema = z.strictObject({clean: z.literal(false), ...ResidueClassSch
 const RefusedSchema = z.strictObject({clean: z.literal(false), ...ResidueClassSchema.shape, error: z.string().min(1)});
 
 /**
- * Journal decisions 129, 152, 155 (B10, N5), 156 (F4) and 161 (finding 1), and BSA.D374: one manifest entry, built on
+ * Journal decisions 129, 152, 155 (B10, N5), 156 (F4) and 161 (finding 1), and BSA.D473: one manifest entry, built on
  * its replay state, as a union of its files and outcome, clean or defective, or its error. Every entry either flag
  * replays names its input, a throwing one included.
  */
@@ -422,7 +431,7 @@ export type GoldenEntry = z.output<typeof GoldenEntrySchema>;
 export const MANIFEST_FILE = 'manifest.json';
 
 /** The manifest's schema tag. */
-export const GOLDEN_SCHEMA = 'building-shell/golden@1';
+export const GOLDEN_SCHEMA = 'building-shell/golden@2';
 
 /** The manifest: every named fixture, in the golden set's order. */
 export const GoldenManifestSchema = z.strictObject({schema: z.literal(GOLDEN_SCHEMA), fixtures: z.array(GoldenEntrySchema)});

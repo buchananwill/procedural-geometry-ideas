@@ -4,7 +4,7 @@ type: decision-spec
 area: building-shell
 status: completed
 date: 2026-11-07
-verified_by: [apps/building-shell/tests/shell.test.ts, apps/building-shell/tests/union.test.ts, apps/building-shell/tests/edges.test.ts, apps/building-shell/tests/cells.test.ts, apps/building-shell/tests/storey.test.ts, apps/building-shell/tests/golden.test.ts]
+verified_by: [apps/building-shell/tests/shell.test.ts, apps/building-shell/tests/union.test.ts, apps/building-shell/tests/edges.test.ts, apps/building-shell/tests/vertices.test.ts, apps/building-shell/tests/storey.test.ts, apps/building-shell/tests/golden.test.ts]
 ---
 
 # Building shell prototype
@@ -71,8 +71,8 @@ the files' bytes.
 - `tags.ts`: `ShellKind`, `FaceTag`, `TagTable` (`faceID` to `FaceTag`).
 - `union.ts`: `unionShell` (all raw parts to one manifold) and the coplanar re-tag pass.
 - `faces.ts`: `ShellFace` assembly from the output triangles.
-- `edges.ts`: `EdgeKind`, `ShellEdge`, `NetEdge`, `ShellVertex`, `classifyEdge`.
-- `cells.ts`: `ShellCell`, `layCells`.
+- `edges.ts`: `EdgeKind`, `ShellEdge`, `classifyEdge`.
+- `vertices.ts`: `ShellVertex`, `vertexRecords`, `vertexFaces`, `insideEdges`. AMENDED 2026-12-13 (Cell removal, BSA.D398, [spec](./building-shell-cell-removal-decisions.md)): `cells.ts` (`ShellCell`, `layCells`) is deleted.
 - `shell.ts`: `BuildingShell`, `ShellReport`, `buildShell(fixture)`, the pipeline's one entry point.
 - `export.ts`: a node CLI writing `out/<fixture>.json` for every fixture.
 - `viewer/`: the three.js page (decisions 26 to 30).
@@ -361,9 +361,15 @@ pull in LGPL libvips through `sharp`, and vite 8 depends on MPL `lightningcss`.
 
     ```ts
     interface ShellEdge { id: number; kind: EdgeKind; a: Vec3; b: Vec3; v: [number, number]; faces: [number, number] }
-    interface NetEdge { id: number; kind: EdgeKind; v: [number, number]; cells: number[]; shellEdge: number }
-    interface ShellVertex { id: number; p: Vec3; edges: number[]; cells: number[]; faces: number[] }
+    interface ShellVertex { id: number; p: Vec3; faces: number[] }
     ```
+
+    AMENDED 2026-12-13 (Cell removal, BSA.D398, [spec](./building-shell-cell-removal-decisions.md)): `NetEdge` and `ShellVertex`'s `edges` and `cells` are deleted, and a
+    `ShellVertex` is exactly a `ShellEdge` endpoint, its id unchanged (Cell removal decisions 36 to 43). It lists its
+    faces only: each sheet's fan counter-clockwise seen from outside at its least rotation in lexicographic order of face
+    id, the sheets in order of their lowest face id, and a T-point's extra sheet is the two faces of the ShellEdge it lies
+    inside. The ShellEdges at a vertex are those whose `v` names it. Journal decisions 58 to 60's text below is the record of
+    what they were.
 
     **AMENDED 2026-11-07** (journal decisions 58 to 60): the net's vertices are first-class records, as reference data
     for Piste Perfect's deferred C30, "vertices as net slots".
@@ -441,109 +447,52 @@ pull in LGPL libvips through `sharp`, and vite 8 depends on MPL `lightningcss`.
 
 ### Cells
 
-22. **Cells are laid on the final `ShellFace`s, never before**, on one global lattice of `cellSize` squares anchored at
-    the world origin:
-    - a `Wall` or `Gable` face is laid in `(u, z)`, where `u` is world x for a face whose normal is ±y and world y for
-      one whose normal is ±x;
-    - a `Roof` or `Underside` face is laid in plan `(x, y)`;
-    - a `Cheek` face is laid in `(u, z)` exactly as a Gable face;
-    - `Ground`, `Internal` and `Tuck` faces get no Cells (`Tuck` **AMENDED 2026-11-14**, journal decision 272).
-
-    **AMENDED 2026-11-07** (journal decision 77, the user's ruling): a surviving Cheek is a legitimate face of its own
-    kind with Cells. It had no Cells before.
-
-    (An interim amendment that adopted the C++ net's staircased roof Cells was reverted the same day, 2026-11-07,
-    in journal decisions 87 to 89. Roof Cells are cut exactly, as this decision states.)
-23. **A Cell is one lattice square intersected with its face's projected region**, by `CrossSection.intersect`, lifted
-    back onto the face's plane:
-
-    ```ts
-    interface ShellCell { id: number; face: number; lattice: [number, number]; polygon: Vec3[]; corners: number[]; sides: number[]; whole: boolean }
-    ```
-
-    **AMENDED 2026-11-07** (journal decisions 44, 58 and 59):
-    - **`polygon` carries every vertex on the Cell's boundary**, including the points where the neighbouring face's
-      lattice meets their shared ShellEdge. Each side is then exactly one NetEdge.
-    - `corners[i]` is the `ShellVertex` id of `polygon[i]`.
-    - `sides[i]` is the `NetEdge` id of the side from `polygon[i]` to `polygon[i + 1]`, and its kind is read from that
-      NetEdge.
-
-    `whole` is true when its area is `cellSize²` within tolerance. **A partial Cell exists exactly when its polygon has
-    at least three distinct vertices on the 1/1024 cm snap grid**, however small its area, and the report counts
-    partial Cells. **AMENDED 2026-11-07** (journal decision 119): a Cell under `SHELL_TOLERANCE_CM²` was dropped,
-    which disagreed with vertex identity. Its vertices, kept because they lie more than `SHELL_TOLERANCE_CM` apart,
-    left NetEdges with nothing on one side. **AMENDED 2026-11-08** (journal decision 135): a polygon of at least three
-    distinct snapped vertices whose snapped area is not positive (all collinear, or wound backwards) is a hard error,
-    never silently dropped. No case reaches it yet; one that does is enrolled and ruled on.
-
-    **AMENDED 2026-11-08** (journal decisions 122 and 144, G3 and G4):
-    - **A lattice square holding a hole of its face** is split by a lattice-parallel line. A hole is a piece of
-      negative area of at least `SHELL_TOLERANCE_CM`². The line runs through the middle of the hole's extent along its
-      wider axis, snapped to the 1/1024 cm grid, and splitting repeats until no part holds a hole.
-      - Each part is a Cell with the square's index.
-      - A split line's crossings with ShellEdges are vertices on both faces' Cells.
-      - Its ends on lattice lines lie on the neighbouring Cells' sides.
-    - **A Cell side lying on one ShellEdge carries exactly that edge's vertices between its ends, by identity.** Corners
-      match in 3D, in the face's own plane, never in a projected frame.
-    - **A mesh vertex lying inside a ShellEdge whose faces its triangle fans miss** gains that edge's faces as one more
-      sheet (decision 19's sheets).
-
-    **AMENDED 2026-11-08** (journal decision 130): wall provenance, which the union otherwise drops.
-    - `ShellCell` gains `source: {ringModelIndex: number; side: number} | null`, where `side` is the Ring side index
-      (side i runs from corner i to corner i + 1).
-    - A Wall Cell takes the Ring side whose raw wall it lies on, and a Gable Cell takes the Ring side whose wall line its
-      gable piece stands on. Where several Rings' raw walls coincide, the lowest model index wins.
-    - Every other Cell, a Cheek Cell included, has `null`.
-    - **AMENDED 2026-11-08** (journal decision 153): a Gable Cell beyond its line's walls takes the Ring side of the
-      nearest wall on its line. A gap between two walls is split at its middle.
-    - **AMENDED 2026-11-08** (journal decision 156):
-      - A Ring side's provenance span is the stretch of that side lying on the storey's union walls, the visible
-        stretch, never its buried part.
-      - `side` is the compass index (S = 0, E = 1, N = 2, W = 3) for a prototype-native fixture. For a shell read from
-        `input@1`, it is the file's own side index, mapped back with the model index.
-    - Cells are cut at provenance boundaries, so every Cell has exactly one source.
-    - `ShellFace` gains `sources`, the distinct sources of its Cells, ascending by model index and then by side.
-24. **A Cell takes its face's tag and never spans two faces**, so a Cell's kind is always unambiguous. A Wall-Gable
-    junction cuts Cells along it, exactly as the shell does.
-25. **A Cell side on a `ShellEdge` takes that Edge's kind.** Any other side takes:
-    - `WallVertical` or `WallHorizontal` on a Wall face;
-    - `GableVertical` or `GableHorizontal` on a Gable or Cheek face (Cheek **AMENDED 2026-11-07**, journal decision
-      77);
-    - `RoofInterior` on a Roof or Underside face.
-
-    **AMENDED 2026-11-07** (journal decision 61): Gable faces took `WallVertical` and `WallHorizontal`, which disagrees
-    with Piste Perfect's `ModularRoofNet.cpp`. That code kinds the Edges between neighbouring gable Cells
-    `GableVertical` and `GableHorizontal`.
+22. ~~**Cells are laid on the final `ShellFace`s, never before**, on one global lattice of `cellSize` squares.~~
+    **STRUCK 2026-12-13** (Cell removal decision 1, BSA.D398): the shell lays no Cells. MCF owns the Cell cut and
+    everything downstream of it (BSA.D379).
+23. ~~**A Cell is one lattice square intersected with its face's projected region.**~~ **STRUCK 2026-12-13** (Cell removal
+    decisions 1 and 62), but for its provenance, which becomes **face provenance** (Cell removal decisions 20 to 28):
+    - a Wall or Gable face's `sources` are the distinct Ring sides its wall stands on, ascending by model index and then
+      by side, read from the face's own extent along its line (`faceSources`): the extent is cut at every boundary of the
+      line's spans, and each piece takes the source under its middle;
+    - the Ring-side spans, the lowest model index winning where raw walls coincide, the visible stretches only, and the
+      compass-index side of decision 156 are unchanged;
+    - a piece no span holds is a hard error, never an empty list.
+24. ~~**A Cell takes its face's tag and never spans two faces.**~~ **STRUCK 2026-12-13** (Cell removal decision 1).
+25. ~~**A Cell side on a `ShellEdge` takes that Edge's kind.**~~ **STRUCK 2026-12-13** (Cell removal decisions 1 and 6):
+    with no Cells there is no Cell side.
 
 ### The viewer
 
 26. **The viewer is one page at `apps/building-shell/index.html`, served by `vite dev`.** It loads `manifold-3d`'s WASM
     in the browser and runs `buildShell` live on the selected fixture.
 27. **The camera is a three.js `OrbitControls` rig**: drag to orbit, wheel to dolly, right-drag to track. Hovering a
-    face, Cell or Edge shows a readout:
+    face or Edge shows a readout:
     - for a face: tag kind, storey, source wall label, area;
-    - for a Cell: lattice coordinate and whole or partial;
     - for an Edge: kind, length, and its two faces' tags;
-    - for a vertex: position, and its incident Edges' kinds (**AMENDED 2026-11-07**, journal decision 58).
+    - for a vertex: position, the kinds of the ShellEdges whose `v` names it, and its face count (**AMENDED 2026-11-07**,
+      journal decision 58; AMENDED 2026-12-13 (Cell removal, BSA.D398, [spec](./building-shell-cell-removal-decisions.md))).
+
+    AMENDED 2026-12-13 (Cell removal, BSA.D398, [spec](./building-shell-cell-removal-decisions.md)), decisions 27 to 29 lose their Cell parts: a click on a Wall or Gable face
+    selects the Ring of the source under the cursor (Cell removal decisions 32 to 35).
 
     A click pins the readout.
 28. **Colours are fixed per kind:**
     - each `ShellKind` has one fill colour, drawn translucent for `Ground`;
     - each `EdgeKind` has one line colour;
     - `Unclassified` and surviving `Internal` are magenta;
-    - partial Cells show through their outlines. A "highlight partial Cells" toggle tints them, and is off by default
-      (**AMENDED 2026-11-07**, journal decision 98: a default lighter fill hid the exact roof lines and read as
-      another kind);
-    - every Edge is visible wherever no non-adjacent face occludes it, and the draw order is faces, partial-Cell
-      tint, Cell outlines, then Edges (**AMENDED 2026-11-07**, journal decision 98);
+    - ~~partial Cells show through their outlines, and a "highlight partial Cells" toggle tints them~~ (struck, Cell
+      removal decision 54);
+    - every Edge is visible wherever no non-adjacent face occludes it, and the draw order is faces, then Edges
+      (**AMENDED 2026-11-07**, journal decision 98; Cell removal decision 54);
     - a legend lists every colour in use.
 29. **Toggles:**
-    - faces, Edges, vertices, Cell outlines (vertices **AMENDED 2026-11-07**, journal decision 58);
+    - faces, Edges, vertices (vertices **AMENDED 2026-11-07**, journal decision 58; Cell outlines struck, Cell removal decision 54);
     - each storey;
     - a **raw** mode that draws every raw part before the union as translucent ghosts, so what the union removed is
       visible.
 30. **A side panel shows the fixture selector and the `ShellReport`**: conflicts, surviving `Internal`, `Unclassified`
-    Edges, `Cheek` faces, partial Cell count, and Manifold's status.
+    Edges, `Cheek` faces, and Manifold's status (the partial Cell count struck, Cell removal decision 56).
 
 ### Output and tests
 
@@ -571,7 +520,6 @@ pull in LGPL libvips through `sharp`, and vite 8 depends on MPL `lightningcss`.
     - `survivingInternal` is 0;
     - `cheeks` equals the fixture's pinned, measured count, which is 0 for all ten. A Cheek is a legitimate face
       (**AMENDED 2026-11-07**, journal decisions 46 and 77; decision 46's "is 0" is struck);
-    - every Cell's polygon lies on its face;
     - every vertex that loop reduction drops lies within `SHELL_TOLERANCE_CM` of the chord it is dropped onto, and
       ~~each `ShellFace`'s loop area equals its own triangles' area minus the exact area those dropped vertices cut
       off, within float epsilon~~ **each `ShellFace`'s loops lie within `SHELL_TOLERANCE_CM` of its triangles' boundary,
@@ -583,29 +531,35 @@ pull in LGPL libvips through `sharp`, and vite 8 depends on MPL `lightningcss`.
       (**AMENDED 2026-11-07**, journal decision 110);
     - no two distinct components lie within `CLEAN_TOLERANCE_CM` of each other without touching (**AMENDED
       2026-11-08**, journal decisions 150 and 153).
+
+    AMENDED 2026-12-13 (Cell removal, BSA.D398, [spec](./building-shell-cell-removal-decisions.md)): decision 32 keeps status, closure and genus per component, near contact,
+    `survivingInternal` and `cheeks`, face loops, tag planes and winning regions, Unclassified and same-identity Edges,
+    unique grid vertices and vertices that name only real faces. It drops the Cell plane, inside, winding and tiling
+    checks, NetEdge pairing and `cyclicOrderViolations`.
 33. **`pnpm --filter @proc-geo/building-shell export` writes `out/<fixture>.json`**, one `BuildingShell` per fixture:
 
     ```ts
-    interface ShellReport { conflicts: string[]; survivingInternal: number; unclassifiedEdges: number; cheeks: number; partialCells: number; newEdgeKinds: EdgeKind[]; newConventions: string[] }
+    interface ShellReport { conflicts: string[]; survivingInternal: number; unclassifiedEdges: number; cheeks: number; newEdgeKinds: EdgeKind[]; newConventions: string[] }
     // newEdgeKinds: EdgeKind[] AMENDED 2026-11-07 from string[] (journal decision 94)
-    interface BuildingShell { fixture: string; faces: ShellFace[]; edges: ShellEdge[]; netEdges: NetEdge[]; vertices: ShellVertex[]; cells: ShellCell[]; report: ShellReport }
+    interface BuildingShell { fixture: string; faces: ShellFace[]; edges: ShellEdge[]; vertices: ShellVertex[]; report: ShellReport }
     ```
+
+    AMENDED 2026-12-13 (Cell removal, BSA.D398, [spec](./building-shell-cell-removal-decisions.md)): `partialCells`, `netEdges` and `cells` are deleted; the declarations are the spec's §1.
 
     These files are reference data for Piste Perfect's C++ tests.
 
     **AMENDED 2026-11-07** (journal decisions 65 and 66):
-    - **`newConventions` lists every name used where the C++ net has no precedent**. Today that is `RoofInterior` on
-      Underside faces, since the C++ net has no underside Cells, and the `Cheek` kind, which the C++ makes a Gable
-      over no run (journal decision 77).
+    - **`newConventions` lists every name used where the C++ net has no precedent**. Today that is the `Cheek` kind,
+      which the C++ makes a Gable over no run (journal decision 77). (`RoofInterior` on Underside faces and the exact roof
+      cut are struck: AMENDED 2026-12-13 (Cell removal, BSA.D398, [spec](./building-shell-cell-removal-decisions.md)), decisions 5 and 6.)
     - **A corner between two Rings is `ExternalCorner` or `InternalCorner`, by its geometry** (journal decision 90).
       The C++ net calls it `RingJunction`. Rings are rectangles, so every `InternalCorner` lies between two Rings.
       `newConventions` therefore lists this convention whenever any `InternalCorner` Edge is emitted. It needs no
       Ring provenance.
     - **The prototype is a clean-room design** (journal decision 89). These entries record where it differs from the
       C++ for the port's benefit; they are not a list of defects.
-    - **Roof lines are cut exactly**, so hips, valleys and off-lattice ridges carry triangular and sliver partial
-      Cells. The C++ net staircases them on whole plan Cells instead. The prototype is a clean-room design and does
-      not follow that (journal decision 89).
+    - ~~**Roof lines are cut exactly**, so hips, valleys and off-lattice ridges carry triangular and sliver partial
+      Cells.~~ Struck with the Cells (Cell removal decision 6).
 
 ### The fixtures
 
@@ -710,7 +664,7 @@ assertion.
     - Its Roof and Gable top surface equals case 2a's own `expected(p)` plus the plate height, at every point of a 25 cm
       plan grid strictly inside the footprint, within `SHELL_TOLERANCE_CM`.
     - Its report is empty: `conflicts`, `survivingInternal`, `unclassifiedEdges`, `cheeks` and `newEdgeKinds` are all 0
-      or empty. `partialCells` and `newConventions` are information, pinned as measured (**AMENDED 2026-11-07**,
+      or empty. `newConventions` is information, pinned as measured (**AMENDED 2026-11-07**,
       journal decision 92).
 
     This fails if the union changes a single storey's roof away from roof-gable's measured answer. **AMENDED

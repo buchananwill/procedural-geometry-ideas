@@ -4,7 +4,7 @@
 // `(await buildShellDetailed(f)).shell`.
 import {errorMessage} from '../errors.ts';
 import {GABLE_SETTING_FIXTURES, HOLED_FIXTURES, PORT_FIXTURES, RING_CONFLICT_FIXTURES, RISE_FIXTURES, SHELL_FIXTURES, ShellFixture, storeysOf} from '../fixture.ts';
-import {ShellBuild, buildShellDetailed, droppedRingsWarning} from '../shell.ts';
+import {ShellBuild, buildShellDetailed, droppedRingsWarning, strandedWarning, swallowedWarning} from '../shell.ts';
 import type {Vec3} from '../tags.ts';
 import {readInput} from '../wire/input-adapter.ts';
 import {GOLDEN_FIXTURES} from '../../tests/golden-fixtures.ts';
@@ -29,7 +29,7 @@ import {CATALOGUE_FACTS} from './catalogue-facts.ts';
 import {PINNED_CASES, pinnedDraftSource, pinnedFixture, pinnedFocus, pinnedNote} from './pinned-cases.ts';
 import {ScreenPoint, ShellScene} from './scene.ts';
 import {
-  LAYER_KEYS, LayerKey, ToggleState, makeToggles, setHighlightPartial, setLayer, setNetKindOutlines, setRaw, setStorey, withStoreys,
+  LAYER_KEYS, LayerKey, ToggleState, makeToggles, setCrickets, setLayer, setRaw, setStorey, withStoreys,
 } from './toggles.ts';
 
 /** The page's test hook: lets a browser test project a known world point to the page and read the current state. */
@@ -59,7 +59,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, classN
   return e;
 }
 
-const LAYER_LABEL: Record<LayerKey, string> = {faces: 'Faces', edges: 'Edges', vertices: 'Vertices', cellOutlines: 'Cell outlines'};
+const LAYER_LABEL: Record<LayerKey, string> = {faces: 'Faces', edges: 'Edges', vertices: 'Vertices'};
 
 let build: ShellBuild | undefined;
 /** The draft fixture `build` was made from, so a click maps to a Ring only while the draft has not moved on (decision 15). */
@@ -98,7 +98,7 @@ function renderReadouts(): void {
     fillReadout(box, pinned, '');
     box.prepend(el('div', 'Pinned', 'empty'));
   }
-  fillReadout($('hover'), hovered, 'Hover a face, Cell, Edge or vertex.');
+  fillReadout($('hover'), hovered, 'Hover a face, Edge or vertex.');
 }
 
 // ---- Panel --------------------------------------------------------------------------------------------------------
@@ -120,16 +120,21 @@ function apply(next: ToggleState): void {
   renderLegend();
 }
 
+/** Decision 35 (BSA.D431): the crickets option is a build option, so changing it builds the fixture on show again, the camera kept. */
+function setCricketsAndRebuild(on: boolean): void {
+  toggles = setCrickets(toggles, on);
+  keepView = true;
+  if (showingDraft) void buildDraft();
+  else if (current && current.kind !== 'draft') void load(current);
+}
+
 function renderToggles(): void {
   const layers = $('layers');
   layers.replaceChildren();
   for (const key of LAYER_KEYS) layers.append(checkbox(LAYER_LABEL[key], toggles.layers[key], on => apply(setLayer(toggles, key, on)), `layer-${key}`));
   layers.append(el('br'));
-  layers.append(checkbox('Highlight partial Cells (tint)', toggles.highlightPartial, on => apply(setHighlightPartial(toggles, on)), 'highlight-partial'));
-  layers.append(el('br'));
   layers.append(checkbox('Raw mode (ghost every raw part, before the union)', toggles.raw, on => apply(setRaw(toggles, on)), 'raw'));
-  layers.append(el('br'));
-  layers.append(checkbox('Colour Cell outlines by NetEdge kind', toggles.netKindOutlines, on => apply(setNetKindOutlines(toggles, on)), 'net-kind'));
+  layers.append(checkbox('Crickets (rebuilds the shown fixture)', toggles.crickets, setCricketsAndRebuild, 'crickets'));
   const storeys = $('storeys');
   storeys.replaceChildren(el('span', 'Storeys: ', 'hint'));
   for (const s of Object.keys(toggles.storeys).map(Number)) {
@@ -139,7 +144,6 @@ function renderToggles(): void {
 
 function countText(e: LegendEntry): string {
   if (e.count === null) return '';
-  if (e.netCount !== undefined) return `${e.count} Edges, ${e.netCount} net sides`;
   return e.note === undefined || e.note === 'translucent' ? `${e.count}` : `${e.count} ${e.note}`;
 }
 
@@ -159,7 +163,7 @@ function renderLegend(): void {
       table.append(tr);
     }
     const tr = el('tr');
-    if (e.group === 'Defects' && e.count === 0 && !e.netCount) tr.className = 'zero';
+    if (e.group === 'Defects' && e.count === 0) tr.className = 'zero';
     const name = el('td');
     const sw = el('span', undefined, 'swatch');
     sw.style.background = cssColour(e.colour);
@@ -198,12 +202,15 @@ function renderReport(b: ShellBuild): void {
   item('cheeks', String(r.cheeks));
   // Journal decision 272: the tucks the union left, labelled Tuck on both layers (drawn in the Tuck colour).
   item('tucks', String(r.tucks));
-  item('partialCells', String(r.partialCells));
   item('newEdgeKinds', r.newEdgeKinds);
   item('newConventions', r.newConventions);
-  // Journal decisions 261 and 262: the warning that fully internal Rings were dropped from the solve, each named.
-  const dropped = droppedRingsWarning(r.droppedRings);
-  item(`droppedRings (${r.droppedRings.length})`, dropped ?? 'none', dropped !== null);
+  // A warning of the build, each named: `none` where it has no text.
+  const warned = (name: string, count: number, text: string | null): void => item(`${name} (${count})`, text ?? 'none', text !== null);
+  // Journal decisions 261 and 262: fully internal Rings dropped from the solve. Covered-storey roofs decision 11: plate islands
+  // under a lower storey's roof. Decision 25: pieces of a roof cut off above the storeys over it.
+  warned('droppedRings', r.droppedRings.length, droppedRingsWarning(r.droppedRings));
+  warned('swallowed', r.swallowed.length, swallowedWarning(r.swallowed));
+  warned('stranded', r.stranded.length, strandedWarning(r.stranded));
   box.append(dl);
   const details = el('details');
   details.append(el('summary', 'ShellReport as JSON'));
@@ -231,6 +238,7 @@ function renderCaseBox(c: DefectCase | undefined, outcome?: CaseOutcome): void {
   box.append(el('div', `residue class: ${c.residueClass}`, 'line'));
   // WP-V3: where the case is loaded from, as its selector label says.
   box.append(el('div', `Loaded: ${defectSourceText(c)}`, c.source.kind === 'none' ? 'line bad' : 'line dim'));
+  if (!toggles.crickets) box.append(el('div', 'Crickets are off: the manifest pins below were measured with them on.', 'line dim'));
   if (c.violations.length) {
     box.append(el('div', 'Pinned violations:', 'line dim'));
     const ul = el('ul');
@@ -239,6 +247,16 @@ function renderCaseBox(c: DefectCase | undefined, outcome?: CaseOutcome): void {
   } else box.append(el('div', c.error === undefined ? 'No violations pinned.' : 'No violations pinned: the entry pins a build error instead.', 'line dim'));
   if (c.error !== undefined) box.append(el('div', `Pinned build error: ${c.error}`, 'line bad'));
   if (outcome) box.append(el('div', outcome.text, outcome.bad ? 'line bad' : 'line dim'));
+}
+
+/**
+ * A case whose manifest entry pins a build error, and whose build succeeded. The pins were measured with crickets on, so with them off
+ * the success says nothing of the pin (covered-storey roofs decision 35).
+ */
+function builtAgainstPinnedError(crickets: boolean): CaseOutcome {
+  return crickets
+    ? {text: 'The build succeeded, though the manifest pins an error: the pin has moved.', bad: true}
+    : {text: 'The build succeeded with crickets off, and the manifest pins an error measured with them on.', bad: false};
 }
 
 /** A case with no source: not a failed build, so its message is shown as it stands. */
@@ -366,7 +384,7 @@ async function load(sel: LoadSelection): Promise<void> {
       if (mine !== token) return;
     }
     const t0 = performance.now();
-    const built = await buildShellDetailed(fixture);
+    const built = await buildShellDetailed(fixture, toggles);
     if (mine !== token) return;
     const ms = Math.round(performance.now() - t0);
     build = built;
@@ -374,15 +392,15 @@ async function load(sel: LoadSelection): Promise<void> {
     pinned = null;
     hovered = null;
     toggles = withStoreys(toggles, storeysOf(fixture));
-    scene.setBuild(built, toggles, defect ? focusOfCase(defect) : sel.kind === 'pinned' ? pinnedFocus(sel.pinned) : undefined);
+    scene.setBuild(built, toggles, defect ? focusOfCase(defect) : sel.kind === 'pinned' ? pinnedFocus(sel.pinned) : undefined, {keepView});
     renderToggles();
     renderLegend();
     renderReport(built);
     renderReadouts();
     const s = built.shell;
-    $('buildline').textContent = `${s.faces.length} faces, ${s.edges.length} Edges, ${s.cells.length} Cells, ${s.vertices.length} vertices; built in ${ms} ms`;
+    $('buildline').textContent = `${s.faces.length} faces, ${s.edges.length} Edges, ${s.vertices.length} vertices; built in ${ms} ms`;
     status.textContent = name;
-    renderCaseBox(defect, defect?.error === undefined ? undefined : {text: 'The build succeeded, though the manifest pins an error: the pin has moved.', bad: true});
+    renderCaseBox(defect, defect?.error === undefined ? undefined : builtAgainstPinnedError(toggles.crickets));
   } catch (e) {
     if (mine !== token) return;
     showFailure(e instanceof CaseUnloadable ? e.message : `${name}: ${stage}: ${errorMessage(e)}`, defect);
@@ -461,6 +479,7 @@ function show(sel: Selection): void {
     // The filter keeps what is on show (WP-V1), so the selector is refilled rather than only pointed at it.
     fillSelector();
     renderPanel();
+    keepView = false;
     void load(sel);
     return;
   }
@@ -528,7 +547,7 @@ let buildsInFlight = 0;
 let selectionToken = 0;
 /** Whether the draft is what the page shows. */
 let showingDraft = false;
-/** Whether the next build of the draft keeps the camera (decision 11); `keepNext` asks `show` to keep it for the draft it is about to show. */
+/** Whether the next build, of the draft or of a loaded selection, keeps the camera (decision 11); `keepNext` asks `show` to keep it for the draft it is about to show. */
 let keepView = false;
 let keepNext = false;
 /** What is on show, which "Edit" turns into a draft. */
@@ -572,8 +591,8 @@ function renderPanel(): void {
     draft: d,
     refusals: d && !d.validation.ok ? explainRefusals(d.validation.errors, d.fixture) : [],
     pipelineMessage: showingDraft ? pipelineMessage : null,
-    // Journal decisions 261 and 262: the Rings the draft's own build dropped, read from its report.
-    dropped: d && build && builtFixture === d.fixture ? build.shell.report.droppedRings : null,
+    // The report of the draft's own build, whose warnings the panel shows.
+    report: d && build && builtFixture === d.fixture ? build.shell.report : null,
     held: showingDraft ? held : null,
     notice,
     link,
@@ -715,7 +734,7 @@ async function buildDraft(): Promise<void> {
   saveDraft();
   try {
     const t0 = performance.now();
-    const built = await buildShellDetailed(fixture);
+    const built = await buildShellDetailed(fixture, toggles);
     if (mine !== token) return;
     const ms = Math.round(performance.now() - t0);
     build = built;
@@ -731,7 +750,7 @@ async function buildDraft(): Promise<void> {
     renderReport(built);
     renderReadouts();
     const s = built.shell;
-    $('buildline').textContent = `${s.faces.length} faces, ${s.edges.length} Edges, ${s.cells.length} Cells, ${s.vertices.length} vertices; built in ${ms} ms`;
+    $('buildline').textContent = `${s.faces.length} faces, ${s.edges.length} Edges, ${s.vertices.length} vertices; built in ${ms} ms`;
     status.style.color = '';
     status.textContent = d.fixture.name;
   } catch (e) {

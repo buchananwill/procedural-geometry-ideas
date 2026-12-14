@@ -6,9 +6,10 @@ import {readFileSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {beforeAll, describe, expect, it} from 'vitest';
+import {plateRings} from '../src/cover.ts';
 import {PlanRefusal, errorMessage} from '../src/errors.ts';
 import {UnionWall, storeyLoops, unionWallForms} from '../src/ring-forms.ts';
-import {RING_SIDES, ShellFixture, fixtureByName, ring, storeyRings, storeysOf} from '../src/fixture.ts';
+import {RING_SIDES, ShellFixture, fixtureByName, ring, storeysOf} from '../src/fixture.ts';
 import {
   BUILDS_A_RISE, GoldenEntry, GoldenEntrySchema, GoldenManifest, GoldenManifestSchema, LIVE_RESIDUE_CLASSES, MANIFEST_FILE, NOT_ONE_WHOLE_RUN, RESIDUE_CLASS_NAMES,
   RETIRED_RESIDUE_CLASSES, RUNS_NOT_TILING, RUN_END_OFF_LATTICE, Replayability, RiseReplayability, UnionStages, buildsARise,
@@ -20,10 +21,10 @@ import {BuildingShell, buildShellDetailed} from '../src/shell.ts';
 import {withFileModelIndices} from '../src/wire/dump.ts';
 import {WIRE_FORMS, WiredSettings, readInput, runSettings, snapRunSpans, writeInput} from '../src/wire/input-adapter.ts';
 import type {BuildingShellInputV2, WireRun, WireVec2} from '../src/wire/input-types.ts';
-import {planStorey, storeyForms} from '../src/storey.ts';
+import {planStorey, roofForms} from '../src/storey.ts';
 import {
   GOLDEN_FIXTURES, MODEL_ORDER_CONFLICTS, MODEL_ORDER_ORACLES, RESIDUE_CLASSES, RING_DROP_ORACLES, RULE_ORACLES, UNMOVED_BY_FILE_ORDER, fileReversedName,
-  goldenFiles, goldenInput, replayFields,
+  REFUSED_GOLDEN_CLASSES, filesOfFixture, goldenExport, goldenInput, replayFields,
 } from './golden-fixtures.ts';
 import {ORDER_FLAG, multiRunDocument} from './wire-round-trip-cases.ts';
 import type {RunTuple} from './wire-round-trip-cases.ts';
@@ -46,16 +47,53 @@ type ReplayableEntry = Extract<GoldenEntry, {cppReplayable: true}>;
 /** Narrows a manifest entry to a replayable one (journal decision 163, N4: a type predicate in place of casts). */
 const isReplayableEntry = (e: GoldenEntry): e is ReplayableEntry => e.cppReplayable;
 
-let fresh: Map<string, string>;
-beforeAll(async () => { fresh = await goldenFiles(); }, 300_000);
-
 describe('the golden set (journal decisions 129 and 131): a fresh export is the committed bytes', () => {
-  it('holds exactly the files a fresh export writes', () => {
-    expect(COMMITTED).toEqual([...fresh.keys()].sort());
+  // The export is built in this block only, so no other test of the file waits on it. Its `beforeAll` builds every golden fixture, an aggregate over many
+  // builds, so it keeps its own timeout past Vitest's 5 s (BSA.D440). A fixture it refuses (`goldenBuilt` throws) is one
+  // red test of its own, keeps its committed files and entry in the export (`goldenExport`, BSA.D450), and every other fixture is still compared.
+  describe('a fresh export', () => {
+    const refusals = new Map<string, string>();
+    let fresh = new Map<string, string>();
+    beforeAll(async () => {
+      const exported = await goldenExport(name => (COMMITTED.includes(name) ? committed(name) : undefined));
+      for (const {fixture, error} of exported.refusals) refusals.set(fixture, error);
+      fresh = exported.files;
+    }, 300_000);
+
+    it.each(GOLDEN_FIXTURES.map(g => g.fixture.name))('%s: is written, and refused by nothing', name => {
+      expect(refusals.get(name)).toBeUndefined();
+    });
+
+    it('holds exactly the files a fresh export writes', () => {
+      expect(COMMITTED).toEqual([...fresh.keys()].sort());
+    });
+
+    // A refused golden keeps its committed files (`keptGolden`), so its fresh bytes are its committed bytes whatever the code does: those files are held to no
+    // comparison (BSA.D461, F7 and F17), and the red that stands for each is its "refused by nothing" test above.
+    const refusedFiles = new Set(Object.keys(REFUSED_GOLDEN_CLASSES).flatMap(filesOfFixture));
+
+    it.each(COMMITTED.filter(name => !refusedFiles.has(name)))('%s: is byte-identical to a fresh export', name => {
+      expect(committed(name) === fresh.get(name), `${name} differs from a fresh export: re-export, and say why it moved`).toBe(true);
+    });
+
+    // A name left in `REFUSED_GOLDEN_CLASSES` after its fixture is cured would hold its files out of the comparison above for good (BSA.D463, S-F6): each is refused, or its
+    // committed files are what a fresh export writes. The refusal's own red stands in the "refused by nothing" test, so a cured fixture is no red here.
+    it.each(Object.keys(REFUSED_GOLDEN_CLASSES))('%s: is refused, or its committed files are what a fresh export writes', name => {
+      const differing = refusals.has(name) ? [] : filesOfFixture(name).filter(file => COMMITTED.includes(file) && committed(file) !== fresh.get(file));
+      expect(differing, `${name} is no longer refused, so its files are compared: re-export, and drop it from REFUSED_GOLDEN_CLASSES`).toEqual([]);
+    });
   });
 
-  it.each(COMMITTED)('%s: is byte-identical to a fresh export', name => {
-    expect(committed(name) === fresh.get(name), `${name} differs from a fresh export: re-export, and say why it moved`).toBe(true);
+  // BSA.D461, F24: the writer's refusal path reads the committed manifest, and a committed manifest that is no JSON must not take the refusals already found with it.
+  describe('the writer\'s refusal path', () => {
+    const refused = GOLDEN_FIXTURES.filter(g => g.fixture.name in REFUSED_GOLDEN_CLASSES);
+
+    it('reports every refused golden, each with the named error, where the committed manifest is no JSON', async () => {
+      const exported = await goldenExport(name => (name === MANIFEST_FILE ? '{"fixtures": [' : undefined), refused);
+      expect(exported.refusals.map(r => r.fixture)).toEqual(refused.map(g => g.fixture.name));
+      expect(refused.length).toBeGreaterThan(0);
+      for (const {error} of exported.refusals) expect(error).toContain(`its committed golden could not be kept: the committed manifest ${MANIFEST_FILE} is no JSON`);
+    });
   });
 
   // Each entry holds its files or its error, never both and never neither: the schema's union, parsed above.
@@ -90,9 +128,9 @@ describe('the golden set (journal decisions 129 and 131): a fresh export is the 
     }
   });
 
-  // BSA.D374: an entry names its input exactly when either flag holds, and no entry is cppReplayable without being
+  // BSA.D473: an entry names its input exactly when either flag holds, and no entry is cppReplayable without being
   // riseReplayable.
-  it('refuses a riseReplayable entry without its input, an input on an entry neither flag replays, and cppReplayable without riseReplayable (BSA.D374)', () => {
+  it('refuses a riseReplayable entry without its input, an input on an entry neither flag replays, and cppReplayable without riseReplayable (BSA.D473)', () => {
     const riseOnly = MANIFEST.fixtures.find(e => !e.cppReplayable && e.riseReplayable);
     const neither = MANIFEST.fixtures.find(e => !e.riseReplayable);
     const both = MANIFEST.fixtures.find(isReplayableEntry);
@@ -151,7 +189,7 @@ describe("the golden additions: decisions 156's F3 and 161's rule oracles, and 1
     expect(doc.rings.map(r => [r.ringIndex, r.modelIndex, r.corners[0]])).toEqual([[0, 7, {x: 1000, y: 0}], [1, 20, {x: 1000, y: 800}]]);
     const shell = JSON.parse(committed('AsymmetricLScrambled.json')) as BuildingShell;
     expect(shell.faces.filter(x => x.tag.kind === 'Gable').map(x => x.sources)).toEqual([[{ringModelIndex: 7, side: 2}]]);
-    const models = new Set(shell.cells.flatMap(c => (c.source ? [c.source.ringModelIndex] : [])));
+    const models = new Set(shell.faces.flatMap(x => x.sources.map(s => s.ringModelIndex)));
     expect([...models].sort((a, b) => a - b)).toEqual([7, 20]);
   });
 
@@ -203,7 +241,7 @@ describe("the golden additions: decisions 156's F3 and 161's rule oracles, and 1
  */
 describe('the model-order oracle (journal decision 164, finding 2)', () => {
   // The document is the oracle's own, read from its golden fixture: one neither flag replays ships no input file (gable
-  // rise decision 17, BSA.D374), but its document is still the one its shell was read from.
+  // rise decision 17, BSA.D473), but its document is still the one its shell was read from.
   it.each(MODEL_ORDER_CONFLICTS.map(fileReversedName))('%s: its document lists the Rings in reverse model order, each ringIndex its position, and is flagged', name => {
     const g = MODEL_ORDER_ORACLES.find(x => x.fixture.name === name);
     if (!g?.file) throw new Error(`${name} is not read from a document`);
@@ -256,10 +294,6 @@ describe("the manifest's residue classes and genus (journal decision 161, findin
     expect(e.measuredGenus).toEqual(componentGenera({tris: Uint32Array.from(u.unionOutput.tris)}));
     if (e.clean) expect(e.measuredGenus).toEqual(e.expectedGenus);
   });
-
-  it('BridgeOverBlockAt45 measures genus 2 where its pin expects 1', () => {
-    expect(MANIFEST.fixtures.find(x => x.fixture === 'BridgeOverBlockAt45')).toMatchObject({expectedGenus: [1], measuredGenus: [2]});
-  });
 });
 
 /**
@@ -311,10 +345,10 @@ describe('C++ replayability (journal decision 152, amended)', () => {
     // Journal decisions 222 (L1) and 224: only a PlanRefusal falls back, to the per-extent derivation, whose own refusal
     // reads as no rise. Nothing else is caught here, so an unexpected error fails this test as it fails the export.
     const any = storeysOf(r.fixture).some(n => {
-      const rings = storeyRings(r.fixture, n);
+      const rings = plateRings(r.fixture, n);
       let walls: readonly UnionWall[];
       try {
-        const forms = storeyForms(rings);
+        const forms = roofForms(r.fixture, n);
         if (forms.covered.length) return true;
         walls = forms.walls;
       } catch (e) {
@@ -348,7 +382,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
   }
 
   /**
-   * BSA.D374, restated: every reason a fixture's input is not rise-replayable, in the rule's order. Conditions 1 to 6
+   * BSA.D473, restated: every reason a fixture's input is not rise-replayable, in the rule's order. Conditions 1 to 6
    * are `reasons`' own; on a document the reader accepts, each side's runs, snapped by spec 16's order along the side's
    * snapped length, must tile it from 0 to that length, and every run end must lie on the 50 cm lattice within 1e-6 cm.
    */
@@ -367,7 +401,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
     return [...fileConditions(w), ...(tiles ? [] : [RUNS_NOT_TILING]), ...(lattice ? [] : [RUN_END_OFF_LATTICE])];
   }
 
-  // Decision 161, finding 1, and BSA.D374: an input is written, whether its fixture builds or throws, exactly when
+  // Decision 161, finding 1, and BSA.D473: an input is written, whether its fixture builds or throws, exactly when
   // either flag holds.
   it.each(GOLDEN_FIXTURES.map(g => [g.fixture.name, g] as const))('%s: both flags and their reasons agree with the rules, and its input is written exactly when either holds', (name, g) => {
     const e = MANIFEST.fixtures.find(x => x.fixture === name);
@@ -483,7 +517,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
   /** The rise flag's own reasons, as `riseReplayabilityOf` gives them. */
   const notRise = (...riseReasons: string[]): RiseReplayability => ({riseReplayable: false, riseReasons});
 
-  /** BSA.D374: run shapes on side 0 of `withSide0`'s box, length 500, and what the rise flag makes of each. */
+  /** BSA.D473: run shapes on side 0 of `withSide0`'s box, length 500, and what the rise flag makes of each. */
   const RISE_RUN_CASES: readonly (RunShapeCase & {rise: RiseReplayability})[] = [
     {name: 'one whole run', runs: [[0, 500]], rise: {riseReplayable: true}},
     {name: 'two runs meeting at 250, a Cell boundary', runs: [[0, 250], [250, 500]], rise: {riseReplayable: true}},
@@ -498,7 +532,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
     {name: 'an end 2e-6 short of the length, beyond both slacks', runs: [[0, 500 - 2e-6]], rise: notRise(RUNS_NOT_TILING, RUN_END_OFF_LATTICE)},
   ];
 
-  // BSA.D374: each document here is one `readInput` accepts, so the run conditions are its only reasons, every one, in
+  // BSA.D473: each document here is one `readInput` accepts, so the run conditions are its only reasons, every one, in
   // the rule's order. The base flag's verdict on each is unchanged: only one whole run replays.
   it.each(RISE_RUN_CASES)('rise replayability of side 0 holding $name', ({name, runs, rise}) => {
     expect(readBack(withSide0(runs))).toEqual([]);
@@ -506,7 +540,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
     expect(cppReplayabilityOf(withSide0(runs))).toEqual(name === 'one whole run' ? {cppReplayable: true} : notWhole);
   });
 
-  it('gives the rise flag conditions 1 to 6 by their own reasons, in order, and a rise no reason (BSA.D374)', () => {
+  it('gives the rise flag conditions 1 to 6 by their own reasons, in order, and a rise no reason (BSA.D473)', () => {
     const box = (rect: [number, number, number, number], storeys = 1): ShellFixture['rings'][number] => ring(rect, 0, storeys, 45);
     expect(riseReplayability(shellFixture('OnLattice', [box([0, 0, 500, 400])]))).toEqual({riseReplayable: true});
     // A corner off the lattice leaves a side's length, and so its run's end, off it too.
@@ -521,7 +555,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
     expect(riseReplayabilityOf(misIndexed)).toEqual(notRise('ringIndex not its array position', ...readBack(misIndexed)));
   });
 
-  // Decision 181, B1, as BSA.D374 requires of the rise flag too.
+  // Decision 181, B1, as BSA.D473 requires of the rise flag too.
   it('gives a three-corner Ring the reader\'s refusals alone for the rise flag, and never throws', () => {
     const w = withSide0([[0, 250], [250, 500]]);
     w.rings[0].corners.pop();
@@ -531,20 +565,21 @@ describe('C++ replayability (journal decision 152, amended)', () => {
     expect(riseReplayabilityOf(w)).toEqual(notRise(...refusals));
   });
 
-  // BSA.D374: the rise flag, measured on the golden set. Every cppReplayable fixture is riseReplayable, and the 40 it
-  // adds are BSA.F123's 41 held back by the rise gate alone, less MidWallRise, whose stretch [330, 610] ends off the
-  // lattice.
-  it('flags 58 fixtures cppReplayable and 98 riseReplayable, every cppReplayable one among them (BSA.D374)', () => {
+  // BSA.D473: the rise flag, measured on the golden set. Every cppReplayable fixture is riseReplayable, and the 43 it
+  // adds are the 44 held back by the rise gate alone, less MidWallRise, whose stretch [330, 610] ends off the lattice.
+  // The 44 are BSA.F154's 41 less the three this branch's covered-storey roofs no longer gate (Court5Seed1h300,
+  // Court14Seed7h250, StoreyRingConflictSwapped), plus the six `input@1` files U1 deleted (BSA.D467), which build a rise.
+  it('flags 55 fixtures cppReplayable and 98 riseReplayable, every cppReplayable one among them (BSA.D473)', () => {
     const cpp = MANIFEST.fixtures.filter(e => e.cppReplayable), rise = MANIFEST.fixtures.filter(e => e.riseReplayable);
-    expect([cpp.length, rise.length]).toEqual([58, 98]);
+    expect([cpp.length, rise.length]).toEqual([55, 98]);
     expect(cpp.every(e => e.riseReplayable)).toBe(true);
     const gateOnly = MANIFEST.fixtures.filter(e => !e.cppReplayable && e.reasons.every(r => r === BUILDS_A_RISE || r === NOT_ONE_WHOLE_RUN));
-    expect(gateOnly).toHaveLength(41);
+    expect(gateOnly).toHaveLength(44);
     expect(gateOnly.filter(e => !e.riseReplayable).map(e => e.fixture)).toEqual(['MidWallRise']);
     expect(rise.filter(e => !e.cppReplayable).every(e => gateOnly.includes(e))).toBe(true);
   });
 
-  it('MidWallRise is not riseReplayable: its gable stretch [330, 610] ends off the Cell lattice (BSA.D374)', () => {
+  it('MidWallRise is not riseReplayable: its gable stretch [330, 610] ends off the Cell lattice (BSA.D473)', () => {
     expect(MANIFEST.fixtures.find(x => x.fixture === 'MidWallRise')).toMatchObject({
       cppReplayable: false, reasons: [NOT_ONE_WHOLE_RUN, BUILDS_A_RISE], riseReplayable: false, riseReasons: [RUN_END_OFF_LATTICE],
     });
@@ -552,7 +587,7 @@ describe('C++ replayability (journal decision 152, amended)', () => {
   });
 
   // The writer's replay fields: each of the three states, as the manifest's schema admits them.
-  it('builds the replay fields of each state, an input named exactly where either flag holds (BSA.D374)', () => {
+  it('builds the replay fields of each state, an input named exactly where either flag holds (BSA.D473)', () => {
     const box = writeInput(shellFixture('Box', [ring([0, 0, 500, 400], 0, 1, 45)]));
     expect(replayFields('Box', box)).toEqual({cppReplayable: true, riseReplayable: true, input: 'Box.input.json'});
     expect(replayFields('Split', withSide0([[0, 250], [250, 500]]))).toEqual({cppReplayable: false, reasons: [NOT_ONE_WHOLE_RUN], riseReplayable: true, input: 'Split.input.json'});
@@ -579,13 +614,13 @@ describe('C++ replayability (journal decision 152, amended)', () => {
 });
 
 /**
- * BSA.D256 M1, as BSA.D374 holds it: the exporter never splits a stretch, standing apart or not. Every authored run of
+ * BSA.D256 M1, as BSA.D473 holds it: the exporter never splits a stretch, standing apart or not. Every authored run of
  * every golden fixture is exactly one wire run in its document: the one run, after spec 16's snap, that meets its
  * stretch, spanning exactly its bounds, with its form, its pitch (its own, else its side's, else its Ring's default) and
  * its gable settings. A fixture read from a document is checked against the runs `readInput` made of it, each found on its
  * file side through the read's model indices and side slots (`snappedSides`).
  */
-describe('every authored run is one wire run in its document (BSA.D256 M1, BSA.D374)', () => {
+describe('every authored run is one wire run in its document (BSA.D256 M1, BSA.D473)', () => {
   /** A fixture run's wired settings, each present only where it departs from its default, as `runSettings` reads them. */
   const authoredSettings = (r: SideRun): WiredSettings => ({
     ...(r.maxHeight !== undefined && r.maxHeight > 0 ? {maxHeight: r.maxHeight} : {}),

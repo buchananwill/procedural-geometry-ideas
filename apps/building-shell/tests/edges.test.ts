@@ -207,7 +207,7 @@ describe('vertexAt at a pinch (journal decision 110, C1)', () => {
     const p: Vec3 = [290, 260, 300];
     const a = vertexAt(reg, p, meshOrigin(13, p));
     expect(vertexAt(reg, [...p], meshOrigin(26, [...p]))).toBe(a);
-    expect(reg.origins[a]).toEqual({at: 'mesh', vertices: [13, 26], point: p});
+    expect(reg.origins[a]).toEqual({vertices: [13, 26], point: p});
     const q: Vec3 = [10, 10, 10.0002];
     vertexAt(reg, [10, 10, 10], meshOrigin(1, [10, 10, 10]));
     expect(() => vertexAt(reg, q, meshOrigin(2, q))).toThrow(/snap to one grid point/);

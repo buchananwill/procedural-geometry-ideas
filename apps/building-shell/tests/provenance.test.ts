@@ -1,11 +1,14 @@
-// Spec decision 23 as amended (journal decision 130): every Wall and Gable Cell carries the Ring side its raw wall came
-// from, the lowest model index winning; Cells are cut at provenance boundaries; each face lists its Cells' sources.
-// The independent check reads the fixture's Ring rectangles here, never the pipeline's spans.
+// Face provenance (journal decision 130, Cell removal decisions 20 to 28 and 64 to 66): every Wall and Gable face lists the
+// Ring sides its raw wall came from, the lowest model index winning, read along its own extent. The independent check reads
+// the fixture's Ring rectangles here, never the pipeline's spans; `faceSources` is also held on hand-built spans.
 import {describe, expect, it} from 'vitest';
 import {SHELL_TOLERANCE_CM} from '../src/constants.ts';
+import {plateRings} from '../src/cover.ts';
 import {EXPORTED_FIXTURES, RING_SIDES, ShellFixture, fixtureByName, ring, storeyRings} from '../src/fixture.ts';
-import type {CellSource, SourceSpan} from '../src/provenance.ts';
-import type {Vec3} from '../src/tags.ts';
+import type {ShellFace} from '../src/faces.ts';
+import {sortedUnique} from '../src/numbers.ts';
+import {SideSource, SourceSpan, alongWall, compareSources, faceSources, sourceAt} from '../src/provenance.ts';
+import type {FaceTag, Vec3} from '../src/tags.ts';
 import {ringSideLines} from '../src/ring-forms.ts';
 import type {BuildingShell} from '../src/shell.ts';
 import {withFileModelIndices} from '../src/wire/dump.ts';
@@ -25,7 +28,9 @@ function sidesOnPlane(f: ShellFixture, shell: BuildingShell, face: number): Sour
   const {normal, offset, tag} = shell.faces[face];
   const alongY = Math.abs(normal[0]) > Math.abs(normal[1]);
   const outward = alongY ? normal[0] : normal[1];
-  return storeyRings(f, tag.storey).flatMap(({index, ring}) => RING_SIDES.flatMap((side, k) => {
+  // Covered-storey roofs decisions 2 and 4: only a plate Ring's side claims a gable; a Wall face names any Ring standing on the storey.
+  const rings = tag.kind === 'Gable' ? plateRings(f, tag.storey) : storeyRings(f, tag.storey);
+  return rings.flatMap(({index, ring}) => RING_SIDES.flatMap((side, k) => {
     const l = ringSideLines(ring.rect)[side];
     const onPlane = l.axis === (alongY ? 'x' : 'y') && Math.abs(l.at - offset * outward) <= SHELL_TOLERANCE_CM;
     const facing = (side === 'E' || side === 'N') === outward > 0;
@@ -33,57 +38,70 @@ function sidesOnPlane(f: ShellFixture, shell: BuildingShell, face: number): Sour
   }));
 }
 
-/** A Cell's corners along the face's `s` axis: world y on a face facing ±x, world x on one facing ±y. */
-const cellS = (shell: BuildingShell, cell: number): number[] => {
-  const c = shell.cells[cell], n = shell.faces[c.face].normal;
-  return c.polygon.map(p => (Math.abs(n[0]) > Math.abs(n[1]) ? p[1] : p[0]));
+/** A face's extent along its wall line. */
+const extentOf = (face: ShellFace): [lo: number, hi: number] => {
+  const along = face.loops.flat().map(p => alongWall(face, p));
+  return [Math.min(...along), Math.max(...along)];
 };
 
 /**
- * Every Cell's provenance against the independent reading: a Wall Cell lies within its source side's span and no
- * lower-index side on its plane holds its middle; a Gable Cell's source lies on its plane; every other Cell has none;
- * each face lists its Cells' distinct sources, ascending.
+ * What a Wall face's sources should be, read independently of the pipeline's spans: its extent cut at every side end
+ * inside it, each piece taking the lowest-index side on the plane that holds the piece's middle (decision 20). A piece no
+ * side holds is reported in `gaps`.
+ */
+function wallSourcesOf(face: ShellFace, sides: readonly SourceSpan[]): {sources: SideSource[]; gaps: string[]} {
+  const tol = SHELL_TOLERANCE_CM;
+  const [lo, hi] = extentOf(face);
+  const stops = sortedUnique([lo, hi, ...sides.flatMap(s => [s.lo, s.hi]).filter(x => x > lo + tol && x < hi - tol)]);
+  const sources: SideSource[] = [], gaps: string[] = [];
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const mid = (stops[i] + stops[i + 1]) / 2;
+    const [best] = sides.filter(x => x.lo - tol <= mid && mid <= x.hi + tol).sort((a, c) => compareSources(a.source, c.source));
+    if (!best) gaps.push(`${stops[i]} to ${stops[i + 1]}`);
+    else if (!sources.some(x => compareSources(x, best.source) === 0)) sources.push(best.source);
+  }
+  return {sources: sources.sort(compareSources), gaps};
+}
+
+/**
+ * Every face's provenance against the independent reading: a face of any kind but Wall and Gable lists none; a Wall or
+ * Gable face lists at least one, ascending, each a side that lies on its plane; and a Wall face lists exactly the
+ * lowest-index sides that hold its pieces (`wallSourcesOf`), with no piece left unheld.
  */
 function provenanceViolations(f: ShellFixture, shell: BuildingShell): string[] {
   const out: string[] = [];
-  const tol = SHELL_TOLERANCE_CM;
-  for (const c of shell.cells) {
-    const kind = shell.faces[c.face].tag.kind;
+  for (const face of shell.faces) {
+    const kind = face.tag.kind;
     if (kind !== 'Wall' && kind !== 'Gable') {
-      if (c.source !== null) out.push(`cell ${c.id} on a ${kind} face has source ${JSON.stringify(c.source)}`);
+      if (face.sources.length) out.push(`face ${face.id}, a ${kind}, lists sources ${JSON.stringify(face.sources)}`);
       continue;
     }
-    if (!c.source) { out.push(`cell ${c.id} on a ${kind} face has no source`); continue; }
-    const sides = sidesOnPlane(f, shell, c.face);
-    const mine = sides.find(x => x.source.ringModelIndex === c.source?.ringModelIndex && x.source.side === c.source?.side);
-    if (!mine) { out.push(`cell ${c.id}'s source ${JSON.stringify(c.source)} lies on no side of its plane`); continue; }
+    if (!face.sources.length) { out.push(`face ${face.id}, a ${kind}, lists no source`); continue; }
+    if (JSON.stringify([...face.sources].sort(compareSources)) !== JSON.stringify(face.sources)) out.push(`face ${face.id} lists sources ${JSON.stringify(face.sources)}, not ascending`);
+    const sides = sidesOnPlane(f, shell, face.id);
+    for (const s of face.sources) {
+      if (!sides.some(x => compareSources(x.source, s) === 0)) out.push(`face ${face.id}'s source ${JSON.stringify(s)} lies on no side of its plane`);
+    }
     if (kind === 'Gable') continue;
-    const s = cellS(shell, c.id);
-    const lo = Math.min(...s), hi = Math.max(...s), mid = s.reduce((t, x) => t + x, 0) / s.length;
-    if (lo < mine.lo - tol || hi > mine.hi + tol) out.push(`cell ${c.id} spans ${lo} to ${hi}, beyond its source side's ${mine.lo} to ${mine.hi}`);
-    const better = sides.find(x => x.source.ringModelIndex < mine.source.ringModelIndex && x.lo - tol <= mid && mid <= x.hi + tol);
-    if (better) out.push(`cell ${c.id} takes Ring ${mine.source.ringModelIndex}, where Ring ${better.source.ringModelIndex}'s side holds it`);
-  }
-  for (const face of shell.faces) {
-    const keys = [...new Set(shell.cells.filter(c => c.face === face.id && c.source).map(c => `${c.source?.ringModelIndex}|${c.source?.side}`))];
-    const want = keys.map(k => k.split('|').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([ringModelIndex, side]) => ({ringModelIndex, side}));
-    if (JSON.stringify(face.sources) !== JSON.stringify(want)) out.push(`face ${face.id} lists sources ${JSON.stringify(face.sources)}, its Cells ${JSON.stringify(want)}`);
+    const {sources, gaps} = wallSourcesOf(face, sides);
+    for (const gap of gaps) out.push(`face ${face.id}: no side on its plane holds ${gap}`);
+    if (JSON.stringify(face.sources) !== JSON.stringify(sources)) out.push(`face ${face.id} lists sources ${JSON.stringify(face.sources)}, the lowest-index sides holding its pieces are ${JSON.stringify(sources)}`);
   }
   return out;
 }
 
 describe('wall provenance (journal decision 130, spec decision 23 as amended)', () => {
-  it.each(EXPORTED_FIXTURES.map(f => [f.name, f] as const))('%s: every Cell carries its raw wall\'s Ring side, read independently', async (_, f) => {
+  it.each(EXPORTED_FIXTURES.map(f => [f.name, f] as const))('%s: every face lists the Ring sides its raw wall came from, read independently', async (_, f) => {
     expect(provenanceViolations(f, await shellOf(f))).toEqual([]);
   });
 
-  // Random fixtures on a 10 cm grid put Ring corners off the 50 cm lattice, so Cells are cut at provenance boundaries.
-  it.each(randomFixtures(1, 40, 250).map(f => [f.name, f] as const))('random %s: every Cell carries one source, and none spans a boundary', async (_, f) => {
+  // Random fixtures on a 10 cm grid put Ring corners off the 50 cm lattice, so faces are cut at provenance boundaries.
+  it.each(randomFixtures(1, 40, 250).map(f => [f.name, f] as const))('random %s: every face lists the Ring sides it stands on', async (_, f) => {
     expect(provenanceViolations(f, await shellOf(f))).toEqual([]);
   });
 
-  /** Every source a fixture's Cells on one wall plane carry, by plane. */
-  const sourcesOn = (shell: BuildingShell, kind: string, normal: Vec3, offset: number): CellSource[] =>
+  /** Every source a fixture's faces on one wall plane list, by plane. */
+  const sourcesOn = (shell: BuildingShell, kind: string, normal: Vec3, offset: number): SideSource[] =>
     shell.faces.filter(x => x.tag.kind === kind && x.normal.every((v, i) => Math.abs(v - normal[i]) < 1e-9) && Math.abs(x.offset - offset) <= SHELL_TOLERANCE_CM)
       .flatMap(x => x.sources);
 
@@ -113,7 +131,7 @@ describe("a shell from input@2 names the file's own Rings and sides (journal dec
     // (i + 1) mod 4, so its compass side k is the file's slot (k - i - 1) mod 4.
     const authored = await shellOf(f);
     const slot = (ring: number, k: number): number => (((k - ring - 1) % 4) + 4) % 4;
-    expect(shell.cells.map(c => c.source)).toEqual(authored.cells.map(c => c.source && {ringModelIndex: sparseModelIndex(c.source.ringModelIndex), side: slot(c.source.ringModelIndex, c.source.side)}));
+    expect(shell.faces.map(x => x.sources)).toEqual(authored.faces.map(x => x.sources.map(s => ({ringModelIndex: sparseModelIndex(s.ringModelIndex), side: slot(s.ringModelIndex, s.side)}))));
   });
 
   // The gate (decision 156, F1): Ring 0 of the asymmetric L, written starting at its SE corner, holds its W gable at
@@ -133,7 +151,7 @@ describe("a shell from input@2 names the file's own Rings and sides (journal dec
 /**
  * Journal decision 156, F9: the T probe. SingleStoreyT's bar authored as two Rings split along y at 200, both gabling
  * their E sides; the stem buries x = 1000 from y 150 to 350. The visible stretches are Ring 0's from 0 to 150 and Ring
- * 1's from 350 to 500. The Gable's band reaches over the buried stretch, and its Cells there take the nearest visible
+ * 1's from 350 to 500. The Gable's band reaches over the buried stretch, and the face there takes the nearest visible
  * stretch: the gap from 150 to 350 splits at its middle, 250, not at the Rings' split, 200.
  */
 describe('provenance from visible stretches only (journal decision 156, F9)', () => {
@@ -141,19 +159,94 @@ describe('provenance from visible stretches only (journal decision 156, F9)', ()
     ring([0, 0, 1000, 200], 0, 1, 45, {E: {form: 'gable'}}), ring([0, 200, 1000, 500], 0, 1, 45, {E: {form: 'gable'}}), ring([1000, 150, 1400, 350], 0, 1, 45),
   ]);
 
-  it("splits the buried stretch's Gable Cells at the gap's middle: Ring 0 below y = 250, Ring 1 above", async () => {
-    const shell = await shellOf(T);
-    const gable = shell.faces.find(x => x.tag.kind === 'Gable' && Math.abs(x.normal[0] - 1) < 1e-9 && Math.abs(x.offset - 1000) <= SHELL_TOLERANCE_CM);
+  it("splits the buried stretch's Gable at the gap's middle: its spans give Ring 0 at y = 240 and Ring 1 at y = 260, and the face names both", async () => {
+    const b = await build(T);
+    const gable = b.shell.faces.find(x => x.tag.kind === 'Gable' && Math.abs(x.normal[0] - 1) < 1e-9 && Math.abs(x.offset - 1000) <= SHELL_TOLERANCE_CM);
     if (!gable) throw new Error('no Gable on x = 1000');
-    const cells = shell.cells.filter(c => c.face === gable.id);
-    expect(cells.some(c => Math.min(...cellS(shell, c.id)) >= 200 - SHELL_TOLERANCE_CM && Math.max(...cellS(shell, c.id)) <= 250 + SHELL_TOLERANCE_CM)).toBe(true);
-    for (const c of cells) {
-      const s = cellS(shell, c.id), mid = s.reduce((t, x) => t + x, 0) / s.length;
-      expect(c.source, `cell over y ${Math.min(...s)} to ${Math.max(...s)}`).toEqual({ringModelIndex: mid < 250 ? 0 : 1, side: 1});
-    }
+    expect(sourceAt(b.spans[gable.id], 240, true)).toEqual({ringModelIndex: 0, side: 1});
+    expect(sourceAt(b.spans[gable.id], 260, true)).toEqual({ringModelIndex: 1, side: 1});
+    expect(gable.sources).toEqual([{ringModelIndex: 0, side: 1}, {ringModelIndex: 1, side: 1}]);
   });
 
-  it('keeps every Cell on its independent reading', async () => {
+  it('keeps every face on its independent reading', async () => {
     expect(provenanceViolations(T, await shellOf(T))).toEqual([]);
+  });
+});
+
+// ---- `faceSources` on hand-built spans (Cell removal decisions 20 to 28) -------------------------------------------------
+
+const A: SideSource = {ringModelIndex: 0, side: 0}, B: SideSource = {ringModelIndex: 1, side: 0}, C: SideSource = {ringModelIndex: 2, side: 0};
+const span = (lo: number, hi: number, source: SideSource): SourceSpan => ({lo, hi, source});
+
+/** A rectangular face of `kind` on the line y = 0 facing -y (or, with `normal`, any other), its loop over `[lo, hi]` along x. */
+function faceOn(kind: FaceTag['kind'], lo: number, hi: number, normal: Vec3 = [0, -1, 0]): ShellFace {
+  const tag: FaceTag = {kind, storey: 0, wall: 0, plane: -1, part: 0};
+  const loop: Vec3[] = [[lo, 0, 0], [hi, 0, 0], [hi, 0, 250], [lo, 0, 250]];
+  return {id: 7, tag, normal, offset: 0, loops: [loop], area: (hi - lo) * 250, sources: []};
+}
+
+describe('alongWall: a point on a face\'s wall line', () => {
+  it('is world x on a face facing ±y and world y on one facing ±x', () => {
+    expect(alongWall(faceOn('Wall', 0, 10, [0, -1, 0]), [3, 5, 7])).toBe(3);
+    expect(alongWall(faceOn('Wall', 0, 10, [0, 1, 0]), [3, 5, 7])).toBe(3);
+    expect(alongWall(faceOn('Wall', 0, 10, [1, 0, 0]), [3, 5, 7])).toBe(5);
+    expect(alongWall(faceOn('Wall', 0, 10, [-1, 0, 0]), [3, 5, 7])).toBe(5);
+  });
+});
+
+describe('faceSources on hand-built spans (Cell removal decisions 20 to 28, 66)', () => {
+  const twoSpans = [span(0, 500, A), span(500, 1000, B)];
+
+  it('lists every source of a face cut at one boundary, ascending by model index then side', () => {
+    expect(faceSources(faceOn('Wall', 0, 1000), twoSpans)).toEqual([A, B]);
+    expect(faceSources(faceOn('Wall', 0, 1000), [span(0, 500, B), span(500, 1000, A)])).toEqual([A, B]);
+  });
+
+  it('lists the one source of a face that no boundary cuts', () => {
+    expect(faceSources(faceOn('Wall', 100, 400), twoSpans)).toEqual([A]);
+    expect(faceSources(faceOn('Wall', 600, 900), twoSpans)).toEqual([B]);
+  });
+
+  it('reads one piece of a face at most SHELL_TOLERANCE_CM across, at its middle', () => {
+    expect(faceSources(faceOn('Wall', 499.996, 500), twoSpans)).toEqual([A]);
+    expect(faceSources(faceOn('Wall', 500, 500.005), twoSpans)).toEqual([A]);
+  });
+
+  it('makes no cut at a boundary within SHELL_TOLERANCE_CM of a face\'s end, so the sliver names no source of its own', () => {
+    const spans = [span(0, 0.004, C), span(0.004, 999.996, B), span(999.996, 1000, A)];
+    expect(faceSources(faceOn('Wall', 0, 1000), spans)).toEqual([B]);
+  });
+
+  it('cuts at a boundary near a lattice line like any other: no lattice plays a part', () => {
+    expect(faceSources(faceOn('Wall', 0, 300), [span(0, 100.004, A), span(100.004, 300, B)])).toEqual([A, B]);
+  });
+
+  it('ignores a boundary outside the face\'s extent', () => {
+    expect(faceSources(faceOn('Wall', 600, 900), [span(0, 300, A), span(300, 700, B), span(700, 1000, C)])).toEqual([B, C]);
+  });
+
+  it('refuses a Wall piece in a gap between two spans, naming the face, its kind, its storey and the piece', () => {
+    expect(() => faceSources(faceOn('Wall', 0, 300), [span(0, 100, A), span(200, 300, B)])).toThrow(/^(?=.*face 7)(?=.*Wall)(?=.*storey 0)(?=.*piece from 100 to 200)/s);
+  });
+
+  it('refuses a Wall face across a gap between two spans of one source, which `sourceBoundaries` does not cut', () => {
+    expect(() => faceSources(faceOn('Wall', 0, 300), [span(0, 100, A), span(200, 300, A)])).toThrow(/piece from 0 to 300/);
+  });
+
+  it('gives a Gable face over a gap the nearest span on each side of the gap\'s middle', () => {
+    expect(faceSources(faceOn('Gable', 0, 300), [span(0, 100, A), span(200, 300, B)])).toEqual([A, B]);
+  });
+
+  it('refuses a Gable face on a line with no span at all', () => {
+    expect(() => faceSources(faceOn('Gable', 0, 300), [])).toThrow(/Gable.*storey 0/);
+  });
+
+  it('refuses a Wall or Gable face off an axis-aligned vertical plane', () => {
+    expect(() => faceSources(faceOn('Wall', 0, 300, [0.6, -0.8, 0]), twoSpans)).toThrow(/off an axis-aligned vertical plane/);
+    expect(() => faceSources(faceOn('Gable', 0, 300, [0, -0.999, 0.0447]), twoSpans)).toThrow(/off an axis-aligned vertical plane/);
+  });
+
+  it.each(['Roof', 'Underside', 'Ground', 'Cheek', 'Internal', 'Tuck'] as const)('lists no source of a %s face', kind => {
+    expect(faceSources(faceOn(kind, 0, 1000, kind === 'Roof' ? [0.5, 0, 0.866] : [0, -1, 0]), twoSpans)).toEqual([]);
   });
 });
