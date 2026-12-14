@@ -94,29 +94,17 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 
 ## 4. Next work
 
-**As at 2026-12-14, branch `feature/covered-storey-roofs`, head after `1795d1a`, nothing pushed. The branch is ready to
-merge into `main`; the merge and the push are the user's (BSA.D401).**
+**As at 2026-12-14: `feature/covered-storey-roofs` is merged into `main` at `da0c703` (BSA.D479), locally; pushing
+`main` is the user's.** The covered-storey roofs and Cell removal specs are `completed`.
 
-**The merge gate is met:**
-- **The audit** over `fde018d..8da79dc` (BSA.D460) found three production defects. Each is fixed, reviewed and verified
-  (BSA.D461 to BSA.D464).
-- **The full suite on the merged tree** (BSA.F158): 13,808 passed and 123 failed of 13,931, typecheck clean. The 122
-  reds are classed, and the user accepts them (BSA.D466). The 123rd is a timeout under load that passes alone.
-- **`main`, with the skeleton-holes tail (BSA.D465), is merged in** (BSA.D478).
-
-**In the merge commit** (notes-protocol), both `building-shell-covered-storey-roofs-decisions.md` and
-`building-shell-cell-removal-decisions.md` go from `implementing` to `completed`, each with `verified_by`:
-- the covered-storey spec cites `covered-storey.test.ts`, `cricket.test.ts`, `cricket-sweep.test.ts`,
-  `cricket-ridge.test.ts`, `cricket-guard.test.ts`, `trough.test.ts`, `point-sinks.test.ts`, `surface-walk.test.ts`,
-  `covered-predictions.test.ts` and `covered-locality.test.ts`;
-- the Cell removal spec cites `provenance.test.ts`, `fold-check.test.ts` and `golden.test.ts`.
-
-The journals whose `record_of` documents all finish are set `archived`.
-
-**After the merge:**
-- the C++ side takes the hand-off, `building-shell-cpp-handoff.md`, and re-vendors the goldens when it chooses
-  (BSA.F151, §5.6);
-- the deferred selective cap (BSA.D456) and the open items in §5 are carried to whatever arc takes them.
+**What carries forward, for whatever arc takes it:**
+- **The C++ side** takes `building-shell-cpp-handoff.md`: the coplanar-gable fix first (§2), then the rest of the shell,
+  the crickets and the wire. It re-vendors the goldens when it chooses (§5.6). The branch now holds `8687136` and
+  `input@2`.
+- **The deferred selective wall-top cap** (BSA.D456, brief `Saved/session-9/cap/brief-spec.md`).
+- **The classed reds** under the cricket-residuals, tuck and cutter-rim issue notes (BSA.D466).
+- **The viewer gaps:** crickets are not marked, and `pointSinks` is not shown (BSA.F148).
+- **The open items in §5,** among them the load timeout (BSA.F158) and `journal.py verify`'s gap artifact.
 
 ## 5. Open items
 
@@ -813,6 +801,11 @@ session 3's own.
   - **About 80 citations in the tail's text (52 of them `BSA.D374`) name renumbered entries:** they are rewritten to the
     new ids in a separate commit, since a comment citing the wrong decision is wrong.
   - Next: full verification of the merged tree.
+- **479. The user, 2026-12-14: The user, 2026-12-14: merge `feature/covered-storey-roofs` into `main` locally. Done at
+  `da0c703`, not pushed.** The merge was clean. Its commit sets the covered-storey roofs and Cell removal specs
+  `completed` with `verified_by`, under the gate of BSA.D460 to BSA.D464 and BSA.F158, the user accepting the classed
+  reds (BSA.D466). No journal is archived, since each records documents still open (visions, roadmaps, an open issue).
+  Pushing `main` stays the user's.
 
 ## Findings
 
