@@ -94,32 +94,29 @@ Carried by reference: [session 1 §3](./building-shell-arc-journal.md#3-operatio
 
 ## 4. Next work
 
-**As at 2026-12-13, branch `feature/covered-storey-roofs`, nothing pushed or merged.** The lead has the steer for the
-rest of the arc (BSA.D401); merging into `main` and pushing stay the user's.
+**As at 2026-12-14, branch `feature/covered-storey-roofs`, head after `1795d1a`, nothing pushed. The branch is ready to
+merge into `main`; the merge and the push are the user's (BSA.D401).**
 
-**Closed this session:**
-- Cricket placement by construction, specified, measured and approved (BSA.D433, BSA.D434, BSA.D435, BSA.F144).
-- The off switch at `c7648c4` (BSA.D439, BSA.F146).
-- U3 at `916e28b`: rebuilt, reviewed twice, verified, and the goldens re-exported (BSA.D452). **11,559 passed and 119
-  failed of 11,678, every red classed (BSA.F149).**
-- Ten cricket screenshots (BSA.F148).
+**The merge gate is met:**
+- **The audit** over `fde018d..8da79dc` (BSA.D460) found three production defects. Each is fixed, reviewed and verified
+  (BSA.D461 to BSA.D464).
+- **The full suite on the merged tree** (BSA.F158): 13,808 passed and 123 failed of 13,931, typecheck clean. The 122
+  reds are classed, and the user accepts them (BSA.D466). The 123rd is a timeout under load that passes alone.
+- **`main`, with the skeleton-holes tail (BSA.D465), is merged in** (BSA.D478).
 
-**Open, in order:**
-1. **U4 (`ddcd3ac`), the predictions and locality tests:** ruled (BSA.D453). The shape and safety reviewers are running
-   on `916e28b..ddcd3ac`. Next:
-   - a fresh reviser takes the reviews, BSA.D453's spec amendments (decisions 53, 58, 65, 66) and the removal of
-     decision 66's literal-reading tests;
-   - then verification, after warning MCF.
-2. **The selective wall-top cap (BSA.D454, BSA.D400 re-opened):** an Opus spec writer is specifying and measuring it
-   over U4's 3,879 builds (`Saved/session-9/cap/`). Next: approve it or put it to the user; then build, review, verify,
-   and re-export any golden it changes, with attribution.
-3. **The Opus audit over `fde018d..`** the head (BSA.D418), covering U3, U4 and the cap.
-4. **The merge, the user's:** full suite, the audit cited, both specs set `completed` with `verified_by`.
+**In the merge commit** (notes-protocol), both `building-shell-covered-storey-roofs-decisions.md` and
+`building-shell-cell-removal-decisions.md` go from `implementing` to `completed`, each with `verified_by`:
+- the covered-storey spec cites `covered-storey.test.ts`, `cricket.test.ts`, `cricket-sweep.test.ts`,
+  `cricket-ridge.test.ts`, `cricket-guard.test.ts`, `trough.test.ts`, `point-sinks.test.ts`, `surface-walk.test.ts`,
+  `covered-predictions.test.ts` and `covered-locality.test.ts`;
+- the Cell removal spec cites `provenance.test.ts`, `fold-check.test.ts` and `golden.test.ts`.
 
-**Viewer gaps the screenshots found (BSA.F148), not yet ruled:** crickets are not marked, and `pointSinks` is not shown.
+The journals whose `record_of` documents all finish are set `archived`.
 
-Briefs, working notes and reviews live untracked under `Saved/session-9/` and
-`Saved/Reviews/feature-covered-storey-roofs/`.
+**After the merge:**
+- the C++ side takes the hand-off, `building-shell-cpp-handoff.md`, and re-vendors the goldens when it chooses
+  (BSA.F151, §5.6);
+- the deferred selective cap (BSA.D456) and the open items in §5 are carried to whatever arc takes them.
 
 ## 5. Open items
 
@@ -268,6 +265,9 @@ session 3's own.
 15. **`journal.py verify` reports "D gaps: 468-477" for BSA, an artifact:** its gap check counts entry labels, not the
     id table's canonical numbers, which give the skeleton-holes tail's ten entries those ids (BSA.D478). A fix in
     `cmd_verify` with a test is owed to the vendored script; not done this session.
+16. **A covered-storey test times out under the full suite's parallel load** (BSA.F158): "a storey above joins the host
+    through the roof of the storey below it..." took 7.9 s in the full run at `1e457e1` and passes alone (its file 4.5
+    s). Watch it; give it an explicit timeout only if it recurs.
 
 ## Decisions
 
@@ -996,3 +996,16 @@ session 3's own.
   - **Time:** 754 s; only the three `holed-grid-fuzz` aggregates and `viewer-draft`'s fuzz pass 5 s.
   - **This is the merge-gate record for the branch before `main` (with the skeleton-holes tail, BSA.D465) is merged
     in;** that merge takes its own verification.
+- **F158. The merged tree (`main` with the skeleton-holes tail, merged into this branch) verifies at `1e457e1`:
+  building-shell 13,808 passed and 123 failed of 13,931, typecheck clean, all 62 files collecting; core's
+  `holed-fixtures-export` 5 of 5. The 122 classed reds are unchanged, and the 123rd is a timeout under load.** (Haiku
+  verifiers at 1795d1a (code 1e457e1), 2026-12-14; Saved/session-9/merge-main/verify/record.txt and complete-1 to
+  -3.log, totals checked by the lead against vitest.log)
+  - **The timeout:** covered-storey's "a storey above joins the host through the roof of the storey below it..." took
+    7.9 s in the full run, against the 5 s budget. Run alone twice, it passes, and the whole file takes 4.4 to 4.5 s. It
+    passed in every earlier full run. It is the full suite's parallel load, not the merge; carried as an open item.
+  - **Test counts:** 304 new and 155 removed, in golden, rise, covered-predictions, wire, playtest, provenance and
+    viewer files. They come from the tail's 43 new inputs and from titles whose citations changed in BSA.D478's rewrite.
+    The verifier did not pair them as renames.
+  - **This is the merge gate's record for the branch head,** with the audit over `fde018d..8da79dc` (BSA.D460, its fixes
+    BSA.D461 to BSA.D464).
