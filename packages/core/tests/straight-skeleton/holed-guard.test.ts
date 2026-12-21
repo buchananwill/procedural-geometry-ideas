@@ -81,6 +81,32 @@ describe('the holed guard turns the silent wrong answers into signalled ones (BS
     });
 
     /*
+     * A WEIGHTED HOLED SOLVE WITH TWO EDGES BACKWARDS IN TIME, STILL (the issue note
+     * `ISSUE-skeleton-weighted-edge-runs-backwards-in-time.md`). It replaces fuzz 199 as the guard's weighted
+     * time-order specimen, since fuzz 199 solves soundly once reflexness is read from the walls' turn. Found by a
+     * scan of random weighted holed inputs (a 5-vertex outline, a 5-vertex hole, weights in [0.7, 1.5]) after that fix:
+     * edges 27 and 29 run to node 19, at time 0.133 in unit space, from nodes at 0.156 and 0.179. Nothing else
+     * blocks: the guard alone makes the result incomplete.
+     */
+    it('a weighted holed edge backwards in time: a time-order violation naming each edge (scan 2072)', () => {
+        const result = solveSkeleton(
+            [{x: 7.108288621672421, y: 1.9453672571314689}, {x: 3.2915024262672876, y: -7.079706980319254},
+                {x: -5.750244261190172, y: -6.890872860257991}, {x: -6.727647993080648, y: 2.79872335599528},
+                {x: 1.2218056626068836, y: 6.582437114527187}],
+            {
+                weights: [1.4381210565567017, 0.8658320426940918, 0.7224257707595825, 1.414079138636589, 1.1219491004943847],
+                holes: [{
+                    vertices: [{x: 1.593180589992278, y: 1.0207679519623813}, {x: -0.007938227433104295, y: 2.2532808145157928},
+                        {x: -1.8772115713200899, y: 1.7036353763071446}, {x: -1.173400201958462, y: -0.23584290899523874},
+                        {x: 0.2416304089946294, y: 0.001883064593767303}],
+                    weights: [0.9095952033996582, 1.3304032325744628, 0.7432049751281737, 1.4137902498245238, 0.7137252807617187],
+                }],
+            });
+        expectGuardedBy(result, 'holed-time-order-violation', /Interior edge 27 runs backwards in time/);
+        expectGuardedBy(result, 'holed-time-order-violation', /Interior edge 29 runs backwards in time/);
+    });
+
+    /*
      * THE GUARD'S OWN FUZZ (BSA.D318), one specimen each for the checks no review reproducer reaches alone. Unions of
      * grid rectangles with grid holes, scaled by 100: turned and moved (seed 699), or jittered by 1e-8 of the extent
      * (seeds 12 and 283), coordinates verbatim. Each is complete and wrong without the guard, and the check named is
