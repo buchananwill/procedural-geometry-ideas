@@ -81,26 +81,6 @@ describe('the holed guard turns the silent wrong answers into signalled ones (BS
     });
 
     /*
-     * A WEIGHTED HOLED SOLVE WITH TWO EDGES BACKWARDS IN TIME (`weighted-time-order.test.ts`, fuzz 199; the issue note
-     * `ISSUE-skeleton-weighted-edge-runs-backwards-in-time.md`): edges 26 and 29 run from nodes at times 0.060 and 0.062
-     * to a node at 0.049 (unit space). Its red test there stays red for the property; here the guard names both edges.
-     */
-    it('a weighted holed edge backwards in time: a time-order violation naming each edge (fuzz 199)', () => {
-        const result = solveSkeleton(
-            [{x: 4.644951381349675, y: -6.755622066955957}, {x: -4.676706086567728, y: -1.8051107689625472},
-                {x: -5.856314077244432, y: 4.453583238847551}, {x: -7.110811353116291, y: 6.3960198401196955},
-                {x: -4.502168286839199, y: 5.304885333975109}],
-            {holes: [{
-                vertices: [{x: -2.3583155490914054, y: -0.9530021836380875}, {x: -3.4866321902198325, y: -0.4669003737703935},
-                    {x: -4.160980778008071, y: -1.220304781069897}, {x: -2.7476422531883373, y: -1.851482057156852},
-                    {x: -2.1273971586308535, y: -1.3570563212188393}],
-                weights: [1.3717782009392976, 0.8257213525474071, 0.9963533831760287, 1.449862015619874, 0.7138404082506895],
-            }]});
-        expectGuardedBy(result, 'holed-time-order-violation', /Interior edge 26 runs backwards in time/);
-        expectGuardedBy(result, 'holed-time-order-violation', /Interior edge 29 runs backwards in time/);
-    });
-
-    /*
      * THE GUARD'S OWN FUZZ (BSA.D318), one specimen each for the checks no review reproducer reaches alone. Unions of
      * grid rectangles with grid holes, scaled by 100: turned and moved (seed 699), or jittered by 1e-8 of the extent
      * (seeds 12 and 283), coordinates verbatim. Each is complete and wrong without the guard, and the check named is
@@ -194,6 +174,28 @@ describe('the holed guard turns the silent wrong answers into signalled ones (BS
 });
 
 describe('the holed guard leaves every sound holed solve alone', () => {
+    /*
+     * A WEIGHTED HOLED SOLVE THE GUARD NAMED, NOW SOLVED CORRECTLY (`weighted-time-order.test.ts`, fuzz 199; the issue
+     * note `ISSUE-skeleton-weighted-edge-runs-backwards-in-time.md`). Edges 26 and 29 ran backwards in time while a
+     * reflex corner between unequal walls was read as convex from its bisector's lean and never asked for splits.
+     */
+    it('a weighted holed solve, reflexness read from the walls\' turn: a sound solve (fuzz 199)', () => {
+        const fixture: HoledTestPolygon = {
+            name: 'fuzz 199',
+            outline: [{x: 4.644951381349675, y: -6.755622066955957}, {x: -4.676706086567728, y: -1.8051107689625472},
+                {x: -5.856314077244432, y: 4.453583238847551}, {x: -7.110811353116291, y: 6.3960198401196955},
+                {x: -4.502168286839199, y: 5.304885333975109}],
+            holes: [{
+                vertices: [{x: -2.3583155490914054, y: -0.9530021836380875}, {x: -3.4866321902198325, y: -0.4669003737703935},
+                    {x: -4.160980778008071, y: -1.220304781069897}, {x: -2.7476422531883373, y: -1.851482057156852},
+                    {x: -2.1273971586308535, y: -1.3570563212188393}],
+                weights: [1.3717782009392976, 0.8257213525474071, 0.9963533831760287, 1.449862015619874, 0.7138404082506895],
+            }],
+        };
+        const {result} = expectSoundHoledSolve(fixture);
+        expect(guardOf(result)).toEqual([]);
+    });
+
     /*
      * K1 (fuzz seed 421), THE GUARD'S FIRST SPECIMEN, NOW SOLVED CORRECTLY (BSA.D335 stage 1, BSA.F109, BSA.D336). The
      * bar between the walls y = 1500 and y = 700 collapses at t = 400 along y = 1100, where two straight vertices reach

@@ -9,13 +9,15 @@ date: 2026-11-15
 # Skeleton: on weighted input an interior edge can run backwards in time
 
 Found by the node 4 review (BSA.F101, BSA.F102). BSA.D309 records it as the user's to cure: a cure would change how
-single-loop events resolve. **Nothing in the solver has been changed for it.** The defect predates holes, and holes
-make it more frequent.
+single-loop events resolve. The defect predates holes, and holes make it more frequent.
+
+**Partly cured.** The user authorised a fix of mechanism (B), the reflex test, and it is in: see
+[Mechanism B: cured](#mechanism-b-cured). Mechanism (A), and reproducers 2a, 2b, 3a and 3b, are open.
 
 The red tests are in
 [weighted-time-order.test.ts](../../packages/core/tests/straight-skeleton/weighted-time-order.test.ts), one per
-reproducer. Each asserts the property below, and the incomplete ones also assert `complete`. They are red by design
-(BSA.D266) and stay red until the cure lands.
+reproducer. Each asserts the property below, and the incomplete ones also assert `complete`. Reproducer 1's test is
+green; the other four are red by design (BSA.D266) and stay red until the cure lands.
 
 ## The property that fails
 
@@ -59,6 +61,8 @@ from node 10 at T 1.706 to node 11. Node 11, at `(0.2937, -0.8660)`, is at T 0.6
 `complete: false`: a step failure ("Unable to generate any collisions"), with edges 10, 16, 18 and 19 unresolved.
 
 ## Rates
+
+**Every figure below was measured before the reflex test was corrected, and none has been re-measured.**
 
 **The reviewer's figures, from 800 inputs each (BSA.F102).**
 
@@ -153,6 +157,32 @@ Two mechanisms are suggested, and both are rules that hold only at unit weights:
   left turn of the solved ring) can have a bisector with a positive component along its clockwise parent. Its splits
   are then never generated. A hole vertex is reflex in the region, which is why holes make the defect more frequent.
 
-A cure would ask a reflex secondary bisector for splits and read reflexness from the corner's turn. Either would
-change which events single-loop solves resolve, and so possibly unweighted graphs, which is why it is the user's
-(BSA.D309). Neither was tried.
+A cure of (A) would ask a reflex secondary bisector for splits. It would change which events single-loop solves
+resolve, and so possibly unweighted graphs, which is why it is the user's (BSA.D309). It has not been tried.
+
+## Mechanism B: cured
+
+**The rule** (`isReflexEdge`, `solver-context.ts`). Where a bisector's two walls have different weights and the sine
+of the angle between them is not below the solve's angular resolution, the corner is reflex if and only if the walls
+turn left: `cross(widdershins parent, clockwise parent) > 0` under clockwise winding. Between walls of equal weight, or
+parallel to within that resolution, the dot test stands, so a solve with all weights equal is unchanged.
+
+The dot test failed both ways: it called a reflex corner convex (reproducers 1 and 2b), and a convex corner reflex
+(the clockwise quadrilateral (0, 0), (0, 2), (4, 2), (4, -3) with weights 1, 1, 1, 0.2, at vertex 0). Both are tested
+in [weighted-reflex.test.ts](../../packages/core/tests/straight-skeleton/weighted-reflex.test.ts).
+
+**What it cures.**
+
+- Reproducer 1 (fuzz 199) solves soundly: its test is green, and it passes the holed battery. Its specimen in
+  `holed-guard.test.ts`, which asserted the guard's two time-order violations, now asserts that sound solve.
+- The `Broken Polygon` fixture under weights cycling 1, 1.5, 2, 1.25 from edge 0 had two edges backwards in time and
+  four `causality-violation` diagnostics. It now has none. Its six interior nodes did not move: before and after, they
+  are the six events of an independent wavefront simulation.
+
+**What it does not cure.**
+
+- Mechanism (A). Reproducers 2a, 3a and 3b fail exactly as before.
+- Reproducer 2b is still refused for a ring that crosses itself, later in the solve: at unit-space time 0.035, where it
+  was 0.024. What refuses it now is not diagnosed.
+- A corner between walls of unequal weight that are parallel to within the angular resolution is still read by the dot
+  test. No reproducer is known to need it.
