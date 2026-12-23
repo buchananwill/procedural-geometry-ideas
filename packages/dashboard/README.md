@@ -1,8 +1,11 @@
 # @proc-geo/dashboard
 
 React components for exploring the algorithms in [`@proc-geo/core`](https://www.npmjs.com/package/@proc-geo/core) —
-an interactive straight-skeleton viewer, a pen-stroke → spline explorer, and a D0L L-system renderer, all drawn on a
-Konva canvas and controlled by Mantine panels.
+a straight-skeleton viewer, a pen-stroke → spline explorer, a D0L L-system renderer, and explorers for parcels,
+recursive subdivision and articulated chains, all drawn on a Konva canvas and controlled by Mantine panels.
+
+What changed in each release is in the
+[changelog](https://github.com/buchananwill/procedural-geometry-ideas/blob/main/CHANGELOG.md).
 
 ```bash
 npm install @proc-geo/dashboard
@@ -72,7 +75,7 @@ so you can import it directly from a server component without marking your own p
 Draw a stroke with the mouse or a stylus and watch it get smoothed, simplified, corner-detected and fitted to a cubic
 Bézier spline, with a slider to morph between the raw capture and the fitted curve.
 
-Three pieces, none of which take props — they share state through the `usePenStrokeStore` Zustand store, so they wire
+Four pieces, none of which take props — they share state through the `usePenStrokeStore` Zustand store, so they wire
 themselves together:
 
 | Export                   | What it is                                                          |
@@ -80,6 +83,7 @@ themselves together:
 | `PenStrokeCanvas`        | The drawing surface.                                                |
 | `PenStrokePipelinePanel` | Stage-by-stage controls (smoothing, simplification, corners, fitting). |
 | `PenStrokeLerpPanel`     | The raw ↔ fitted morph slider.                                      |
+| `PenStrokeCopyPanel`     | Copies the stroke as a polygon with a limited number of vertices.   |
 | `usePenStrokeStore`      | The underlying store, if you want to drive it yourself.             |
 
 ### Embedding it
@@ -141,7 +145,10 @@ import {
 ```
 
 `useSkeletonAnimation` runs the solver and exposes stepping/playback state; `skeletonToScene` converts a solver result
-into scene primitives that `SceneCanvas` draws.
+into scene primitives that `SceneCanvas` draws. `EdgeWeightsPanel` edits the speed of each edge.
+
+The polygon picker in `ControlsPanel` also offers outlines with holes. Holes can be viewed but not edited. If a solve
+with holes is incomplete, `AlgorithmPanel` says so and gives the reason.
 
 ### Migrating from `PolygonCanvas`
 
@@ -269,6 +276,21 @@ import {
 
 `DOL_PRESETS` provides ready-made systems to start from. `turtleToScene` converts turtle output into scene primitives
 for `SceneCanvas`.
+
+---
+
+## Parcels, recursive subdivision and articulation
+
+Each has a working page in the demo app that shows how the pieces fit together:
+
+| Explorer | Main exports | Example |
+|----------|--------------|---------|
+| Parcels, with terrain | `useParcelPipeline`, `useParcelTerrain`, `parcelsToScene`, `ParcelControlsPanel`, `ParcelLayerPanel`, `ParcelReportPanel`, `TerrainPanel` | [parcels](https://github.com/buchananwill/procedural-geometry-ideas/blob/main/apps/demo/src/app/parcels/page.tsx) |
+| Recursive subdivision | `RecursiveSubdivisionCanvas`, `RecursiveControlsPanel`, `RecursivePolygonPanel`, `RegionInspectorPanel`, `useRecursiveSubdivisionStore` | [recursive](https://github.com/buchananwill/procedural-geometry-ideas/blob/main/apps/demo/src/app/recursive/page.tsx) |
+| Articulated chains | `ArticulationCanvas`, `ArticulationControlsPanel`, `ArticulationConstraintPanel`, `useArticulationStore` | [articulation](https://github.com/buchananwill/procedural-geometry-ideas/blob/main/apps/demo/src/app/articulation/page.tsx) |
+
+`RecursiveSubdivisionCanvas`, `RegionInspectorPanel` and `ArticulationCanvas` draw on Konva, so load them with
+`ssr: false`. Parcels are not cut for a region with holes; its skeleton, offset rings and strips are still drawn.
 
 ---
 

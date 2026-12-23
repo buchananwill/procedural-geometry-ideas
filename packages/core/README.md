@@ -8,16 +8,22 @@ npm install @proc-geo/core
 ```
 
 Ships ESM + CJS with bundled type declarations. The only runtime dependency is
-[`loglevel`](https://www.npmjs.com/package/loglevel).
+[`loglevel`](https://www.npmjs.com/package/loglevel). What changed in each release, breaking changes included, is in the
+[changelog](https://github.com/buchananwill/procedural-geometry-ideas/blob/main/CHANGELOG.md).
 
 ## Modules
 
 | Module              | What it does                                                                        |
 |---------------------|-------------------------------------------------------------------------------------|
 | **Straight skeleton** | Computes the straight skeleton of a simple polygon, with or without holes, including reflex/split events. |
+| **Offsets, strips and parcels** | Cuts a solved skeleton into inset rings, frontage strips and parcels.     |
+| **Recursive subdivision** | Divides a polygon into segments, then divides those again, level by level.      |
 | **Random polygon**    | Generates random non-self-intersecting polygons from tunable parameters.           |
 | **Stroke → spline**   | Turns raw pointer-capture samples into a fitted cubic Bézier spline.               |
 | **D0L system**        | Deterministic context-free L-systems with turtle interpretation.                   |
+| **Articulation**      | Moves part of a chain of points while keeping its distance and angle limits.       |
+| **Terrain**           | Samples height and slope, and checks polygons against a slope limit.               |
+| **Geometry payload**  | A versioned JSON format for passing vertices between tools.                        |
 
 Everything is exported from the package root:
 
@@ -45,13 +51,16 @@ const polygon: Vector2[] = [
 ];
 
 const result = solveSkeleton(polygon);
-result.complete;    // true when the skeleton is fully resolved and can be trusted
+result.complete;    // true when the skeleton is fully resolved
 result.diagnostics; // what the boundary stage did to the input, and anything that went wrong
 result.graph;       // nodes + edges of the skeleton
 ```
 
 For this rectangle the graph has 6 nodes and 10 edges: the 4 original corners plus the two ridge nodes where the
 bisectors meet. The solve is `complete` with no diagnostics.
+
+Check `diagnostics` as well as `complete`: a `causality-violation` means the skeleton may be wrong, and it does not make
+the result incomplete.
 
 > **Winding is normalised for you.** By default the outline is wound clockwise and every hole counter-clockwise
 > before solving, and a reversal is reported as a `winding-normalised` diagnostic, which does not make the result
@@ -120,6 +129,26 @@ This concentric square solves `complete`, with the ridge square (2,2)–(8,8): 4
 A holed solve can be refused by name where events of several rings coincide in a form the solver does not settle; the
 refusal is a `simultaneous-across-rings` or `multi-ring-step-refused` diagnostic, and `complete` is then `false`.
 
+### Weights
+
+`weights` sets how fast each edge moves inward. Here the bottom edge of the first example moves at twice the speed of
+the others, so the ridge sits at `y = 80` instead of `y = 60`:
+
+```ts
+const weighted = solveSkeleton(polygon, { weights: [1, 1, 1, 2] });
+```
+
+Two edges that meet in a straight line must have the same weight; a change of weight there is refused by a throw.
+
+### Known limitations
+
+- **Collinear edges that face the same way,** such as either side of a wing, can still cause trouble. The skeleton can
+  contain an extra zero-length edge that starts and ends at the same node, with `complete: true` and no diagnostic. When
+  the edges are only nearly collinear, as on a rotated shape, a node can be misplaced, usually with a
+  `causality-violation` diagnostic.
+- **A weighted solve can occasionally be wrong,** also while reporting `complete: true`.
+- **Some inputs with holes are refused or incomplete,** including holes that touch the outline or each other.
+
 ### Stepping through a run
 
 For visualization or debugging, `solveSkeletonStepped` runs the same solve, holes and options included, and returns a
@@ -147,6 +176,70 @@ import { setSkeletonLogLevel } from '@proc-geo/core';
 
 setSkeletonLogLevel('debug'); // 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'silent'
 ```
+
+---
+
+## Offsets, strips and parcels
+
+These read a solved skeleton. Each throws if the result is not `complete`, or if its `context` is `null`.
+
+```ts
+import { solveSkeleton, computeMaxOffset, computeOffsetRings, computeStrips, sliceStrips } from '@proc-geo/core';
+
+const result = solveSkeleton(polygon); // the 200 x 120 rectangle above
+computeMaxOffset(result);              // 60: how far the edges move before they meet
+computeOffsetRings(result, 20);        // one ring: the rectangle inset by 20
+
+const strips = computeStrips(result, { depth: 40 }); // 4 strips, one along each side
+const parcelsByStrip = sliceStrips(strips, {
+  minArea: 400,
+  maxArea: 2000,
+  minWidth: 20,
+  maxWidth: 40,
+  splitIrregularity: 0.2, // 0 spaces the cuts evenly
+  seed: 1,                // the same seed gives the same parcels
+});
+```
+
+An offset can split a polygon into several rings, so `computeOffsetRings` always returns an array of them.
+`StripOptions` also takes `minEdgeLength`, `mitreTolerance` (radians) and `sameLogicalStreet` to merge edges into one
+strip and square up corners. On a weighted solve, an offset is a time: an edge of weight `w` moves `w` times as far.
+`sliceStrips` returns a strip that has a hole in it as one whole parcel.
+
+`buildSkeletonTree` gives the skeleton as a tree, and `extractSpine` picks out its main line. Both take a polygon
+without holes only:
+
+```ts
+import { buildSkeletonTree, extractSpine } from '@proc-geo/core';
+
+const spine = extractSpine(buildSkeletonTree(result), { kind: 'diameter' }); // or 'wavefront-time', 'whisker-prune'
+```
+
+---
+
+## Recursive subdivision
+
+Cuts a polygon into segments along its edges, then does the same to each segment, for up to three levels.
+
+```ts
+import { subdivideRecursively, uniformLevelSpecs, flattenRecursiveTree } from '@proc-geo/core';
+
+const root = subdivideRecursively(polygon, {
+  levels: uniformLevelSpecs({ levels: 2, mergeGroupSize: 1, depthFraction: 0.5, residue: 'void' }),
+});
+flattenRecursiveTree(root).map((region) => region.id); // ['r0', 'r0.0', 'r0.1', 'r0.2', 'r0.3']
+```
+
+`levels` is an array with one `LevelSpec` per level, so levels can differ:
+
+| Field            | Meaning                                                                                      |
+|------------------|----------------------------------------------------------------------------------------------|
+| `depthFraction`  | How far in to cut, as a fraction of the region's own maximum offset. `1` leaves no middle.     |
+| `mergeGroupSize` | How many neighbouring edges share one segment.                                               |
+| `segments`       | `'recurse'` divides the segments again at the next level; `'leaf'` leaves them.                |
+| `residue`        | `'recurse'` divides the middle again at the next level; `'void'` leaves it.                    |
+
+A region that cannot be solved does not throw. Its `outcome` says why, and the other regions carry on.
 
 ---
 
@@ -312,6 +405,19 @@ const midway = lerpStroke(result.raw, result.correspondence, 0.5);
 The intermediate stage outputs (`smoothed`, `simplified`, `corners`) are all returned too, so you can render the
 pipeline stage by stage.
 
+### From a stroke to a polygon
+
+Two functions reduce a pipeline result to at most a given number of vertices:
+
+```ts
+import { strokeToBudgetedPolygon, strokeToStraightenedPolygon } from '@proc-geo/core';
+
+const faithful = strokeToBudgetedPolygon(result, 8);        // keeps to the drawn shape
+const straightened = strokeToStraightenedPolygon(result, 8); // fits straight edges to the drawn samples
+faithful.vertices; // at most 8 points, without repeating the first at the end
+faithful.maxError; // the furthest any point of the stroke is from the reduced shape
+```
+
 ---
 
 ## D0L system
@@ -353,13 +459,74 @@ produced it.
 
 ---
 
+## Articulation
+
+Moves or rotates selected points of a chain, applying as much of the move as the limits allow:
+
+```ts
+import { solveArticulation } from '@proc-geo/core';
+
+const posed = solveArticulation({
+  chain: {
+    elements: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }],
+    constraints: [{}, { distanceToPrev: { min: 8, max: 12 } }, { distanceToPrev: { min: 8, max: 12 } }],
+  },
+  selection: [2],
+  pivotIndex: 1,
+  strategyId: 'rigid',
+  delta: { kind: 'translate', vector: { x: 5, y: 0 } },
+});
+posed.elements[2];     // x is about 12 from its neighbour, the furthest the limit allows
+posed.appliedFraction; // about 0.4 of the requested move
+```
+
+Limits can be set on `distanceToPrev`, `distanceToNext` and `jointAngle` (radians). `rigid` moves the selection as one
+piece; `spread` and `saturate` share the move out along the chain.
+
+---
+
+## Terrain
+
+A `TerrainSampler` returns a height and a surface normal for each position in a batch, in metres.
+`evaluatePolygonSlopes` checks polygons against one:
+
+```ts
+import { createSlopeAspectPlaneSampler, evaluatePolygonSlopes } from '@proc-geo/core';
+
+const hillside = createSlopeAspectPlaneSampler(20, 90); // a 20 degree slope
+const [report] = evaluatePolygonSlopes([polygon], hillside, { slopeThresholdDegrees: 15 });
+report.meanSlopeDegrees; // about 20
+report.buildable;        // false: steeper than the limit
+```
+
+There are flat, plane, ridge and hemisphere samplers, `createAnalyticSampler` for your own height function, and
+`createMapgen4Sampler`, which reads a bundled patch of terrain generated by
+[mapgen4](https://github.com/redblobgames/mapgen4).
+
+---
+
+## Geometry payload
+
+```ts
+import { makeVertexRun, serialiseGeometryPayload, parseGeometryPayload } from '@proc-geo/core';
+
+const text = serialiseGeometryPayload(makeVertexRun(polygon, true)); // true: a closed shape
+const parsed = parseGeometryPayload(text); // never throws: check parsed.ok, then parsed.payload or parsed.reason
+```
+
+`parseGeometryPayload` also reads a bare JSON array of points.
+
+---
+
 ## Related packages
 
 - **[`@proc-geo/test-fixtures`](https://www.npmjs.com/package/@proc-geo/test-fixtures)** — 60 named polygon fixtures
   in a clean and a known-defect roster, and 21 with holes, for regression testing and benchmarking.
 - **[`@proc-geo/dashboard`](https://www.npmjs.com/package/@proc-geo/dashboard)** — React components (Mantine + Konva)
-  for exploring all four modules interactively.
+  for exploring most of these modules interactively.
 
 ## License
 
-MIT © Will Buchanan
+MIT © Will Buchanan. The bundled terrain patch was generated by
+[mapgen4](https://github.com/redblobgames/mapgen4) by Red Blob Games (Apache License 2.0); see
+[NOTICE.md](https://github.com/buchananwill/procedural-geometry-ideas/blob/main/packages/core/NOTICE.md).

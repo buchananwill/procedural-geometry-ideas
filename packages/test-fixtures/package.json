@@ -1,7 +1,7 @@
 {
   "name": "@proc-geo/test-fixtures",
   "version": "0.3.0",
-  "description": "Polygon fixtures for @proc-geo/core — 35 named polygons and solver test helpers for regression testing and benchmarking",
+  "description": "Polygon fixtures for @proc-geo/core — 60 named polygons, 21 outlines with holes, and solver test helpers for regression testing and benchmarking",
   "keywords": [
     "geometry",
     "computational-geometry",

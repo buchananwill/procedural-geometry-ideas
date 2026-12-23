@@ -10,14 +10,17 @@ writing your own, this is a ready-made adversarial corpus.
 npm install --save-dev @proc-geo/test-fixtures
 ```
 
+What changed in each release is in the
+[changelog](https://github.com/buchananwill/procedural-geometry-ideas/blob/main/CHANGELOG.md).
+
 ## The polygon lists
 
-There are **two rosters and 59 named polygons**, ranging from a triangle to a 48-gon.
+There are **60 named polygons in two rosters**, ranging from a triangle to a 48-gon.
 
 | Export | Contents | What a sweep over it should assert |
 |--------|----------|------------------------------------|
 | `CLEAN_TEST_POLYGONS` | 53 clean fixtures | Every entry solves, tiles and subdivides. |
-| `KNOWN_DEFECT_POLYGONS` | 6 fixtures with a measured defect | Each entry's **pinned signature**, exactly. |
+| `KNOWN_DEFECT_POLYGONS` | 7 fixtures with a measured defect | The correct result, expecting some to fail. |
 | `FULL_CORPUS` | the two concatenated, clean first | Whichever bar applies per entry. |
 
 All three share the `NamedTestPolygon` shape, so a sweep can move between them without changing how it iterates.
@@ -28,11 +31,11 @@ All three share the `NamedTestPolygon` shape, so a sweep can move between them w
 
 ```ts
 import { CLEAN_TEST_POLYGONS } from '@proc-geo/test-fixtures';
-import { runAlgorithmV5 } from '@proc-geo/core';
+import { solveSkeleton } from '@proc-geo/core';
 
 for (const { name, vertices } of CLEAN_TEST_POLYGONS) {
-  const context = runAlgorithmV5(vertices);
-  console.log(name, context.graph.edges.length);
+  const { complete, graph } = solveSkeleton(vertices);
+  console.log(name, complete, graph.edges.length);
 }
 ```
 
@@ -49,7 +52,8 @@ Every fixture is also exported individually by name, so you can pull a single ca
 import { AWKWARD_HEPTAGON, CRAZY_POLYGON } from '@proc-geo/test-fixtures';
 ```
 
-All vertices are wound **clockwise**, which is what `runAlgorithmV5` expects.
+All of these outlines are wound **clockwise**. `solveSkeleton` accepts either winding; the deprecated `runAlgorithmV5`
+needs clockwise.
 
 ### What's in the set
 
@@ -65,6 +69,8 @@ All vertices are wound **clockwise**, which is what `runAlgorithmV5` expects.
 | Standalone edge cases | `MissingEdgeAtNode11`, `CAUSES_MISSING_SECONDARY_EDGE`, `WACKY_OCTAGON`, `NOT_SOLVABLE`, `WRONG_COLLISION_AT_NODE_10`, `PREMATURE_SPLIT_OCTAGON`, `LONG_SIDE_ACUTE_VERTEX`, `INCORRECT_ORDERING_E38_E30_COLLISION` |
 | Premature bisector split | `PREMATURE_BISECTOR_SPLIT_FAILS`, `PREMATURE_BISECTOR_SPLIT_PASSES` |
 | Rectilinear | `CROSS`, `T_SHAPE`, `GOLF_CART` |
+| Dumbbells and chains | `COLLINEAR_DUMBBELL`, `ASYMMETRIC_DUMBBELL`, `THREE_GLOBE_CHAIN` |
+| Vertex on its own edge | `INVISIBLE_VERTEX_RECTANGLE` |
 | Short-edge promontory | `SHORT_EDGE_PROMONTORY` |
 | Near-regular controls | `NEAR_REGULAR_CIRCLE_16`, `NEAR_REGULAR_CIRCLE_32`, `NEAR_REGULAR_PEANUT_32`, `NEAR_REGULAR_ELLIPSE_16`, `NEAR_REGULAR_ELLIPSE_32` |
 | Deformed peanut waists | `SLIGHTLY_DEFORMED_PEANUT_1`, `SLIGHTLY_DEFORMED_PEANUT_2` |
@@ -79,21 +85,39 @@ debugging than either shape alone.
 
 ### `KNOWN_DEFECT_POLYGONS`
 
-Fixtures with a defect that has been measured and written down. They are **enrolled, not excluded**: the sweeps in
-`@proc-geo/core` run the full corpus and hold each of these to its own recorded signature, so a fixture doing better
-than its pin breaks the suite as loudly as one doing worse. The cure is promotion into `CLEAN_TEST_POLYGONS`, never a
-softened number.
+Fixtures with a defect that has been measured and written down. Most of them solve on their own and go wrong only when
+subdivided or moved, so `complete: true` on one is not proof that the defect is gone. A fixture moves to
+`CLEAN_TEST_POLYGONS` once it is fixed.
 
 | Fixture | Defect |
 |---------|--------|
-| `OFF_EDGE_JITTER_L_SEED_15838` | Solves silently wrong: 5 failed regions under the recursive driver, plus causality violations. |
-| `OFF_EDGE_JITTER_L_SEED_55433` | Solves silently wrong: 10 failed regions, two edges terminating behind their source. |
-| `OFF_EDGE_JITTER_PLUS_SEED_7919` | Does not solve — the one fixture in either roster that reports `complete: false`. |
-| `OFF_EDGE_JITTER_L_SEED_55433_K4` | Solves silently wrong: 14 failed regions, the heaviest driver-level residue. |
-| `NEAR_REGULAR_CIRCLE_48` | Clean where it sits; fails at three large translations. |
-| `NEAR_REGULAR_ROSETTE5_40` | Clean where it sits; fails at ten large translations. |
+| `OFF_EDGE_JITTER_L_SEED_15838` | Solves, but loses more area to boundary clean-up than the clean roster allows. |
+| `OFF_EDGE_JITTER_L_SEED_55433` | Solves, but recursive subdivision hands on regions it cannot divide. |
+| `OFF_EDGE_JITTER_L_SEED_55433_K4` | The same defect, more severe. |
+| `OFF_EDGE_JITTER_PLUS_SEED_7919` | Solves, but recursive subdivision produces slivers too small to see. |
+| `OFFSET_CROSS_JUNCTION` | Does not solve at the default settings: the one fixture here that reports `complete: false`. |
+| `NEAR_REGULAR_CIRCLE_48` | Clean where it sits; fails when moved very far from the origin. |
+| `NEAR_REGULAR_ROSETTE5_40` | Clean where it sits; fails when moved very far from the origin. |
 
-Each fixture file states its own case, and the pins live beside the sweeps that measure them.
+### Outlines with holes, and with weights
+
+These are separate rosters, because a hole or a weight does not fit `NamedTestPolygon`:
+
+```ts
+import { HOLED_TEST_POLYGONS, WEIGHTED_TEST_POLYGONS, holedSolveOptions } from '@proc-geo/test-fixtures';
+import { solveSkeleton } from '@proc-geo/core';
+
+for (const fixture of HOLED_TEST_POLYGONS) {
+  solveSkeleton(fixture.outline, holedSolveOptions(fixture));
+}
+
+for (const { vertices, weights, expected } of WEIGHTED_TEST_POLYGONS) {
+  if (expected?.refusal) continue; // the solver refuses these by throwing
+  solveSkeleton(vertices, { weights });
+}
+```
+
+`HOLED_TEST_POLYGONS` has 21 fixtures, and `WEIGHTED_TEST_POLYGONS` has 12, two of which the solver should refuse.
 
 ### The holed fixtures as JSON
 
@@ -152,13 +176,21 @@ import { initContext, collectCollisionEvents, MOORHEN_PASSES } from '@proc-geo/t
 const events = collectCollisionEvents(initContext(MOORHEN_PASSES));
 ```
 
+For pen-stroke tests, `createStrokeSampler(spacing, intervalMs)` makes timed samples along a path, as a pointer would:
+
+```ts
+import { createStrokeSampler, polyline } from '@proc-geo/test-fixtures';
+
+const stroke = createStrokeSampler(4, 8).trace(polyline([0, 0], [200, 0], [200, 120])); // StrokePoint[]
+```
+
 ## Notes
 
 - `@proc-geo/core` is a regular dependency, so it installs alongside this package.
 - Published as ESM + CJS with type declarations, like the rest of the set.
 - Most consumers want this as a `devDependency` — it is test data, not runtime code. The one exception is
-  [`@proc-geo/dashboard`](https://www.npmjs.com/package/@proc-geo/dashboard), which uses `FULL_CORPUS` to populate
-  its polygon picker — defect fixtures included, marked, so they can be loaded and inspected.
+  [`@proc-geo/dashboard`](https://www.npmjs.com/package/@proc-geo/dashboard), which uses `FULL_CORPUS` and
+  `HOLED_TEST_POLYGONS` to populate its polygon picker, with the defect fixtures marked.
 
 ## License
 
