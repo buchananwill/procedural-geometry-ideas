@@ -1,9 +1,10 @@
 /*
  * A WEIGHTED SKELETON'S EDGES NEVER RUN BACKWARDS IN TIME (docs/notes/ISSUE-skeleton-weighted-edge-runs-backwards-in-time.md;
- * BSA.F101, BSA.F102, BSA.D309). THESE TESTS ARE RED BY DESIGN (BSA.D266): each is one of the node 4 reviewer's smallest
- * reproducers of a defect in the solver on weighted input, which predates holes, and each asserts the property the
- * solver should meet. The cure would change how single-loop events resolve, which the user has reserved; until it
- * lands these stay red, and none of them is ever made green by asserting the defect.
+ * BSA.F101, BSA.F102, BSA.D309). Each is one of the node 4 reviewer's smallest reproducers of a defect in the solver on
+ * weighted input, which predates holes, and each asserts the property the solver should meet. Reproducer 1 is green since
+ * reflexness between unequal walls is read from their turn. THE OTHER FOUR ARE RED BY DESIGN (BSA.D266): their cure
+ * would change how single-loop events resolve, which the user has reserved; until it lands they stay red, and none of
+ * them is ever made green by asserting the defect.
  *
  * THE PROPERTY, stated independently of any script: for an interior node `p`, `W(p)` is the clockwise and widdershins
  * parents over every interior edge incident to `p`; `d(p, e)` is the perpendicular distance from `p` to the line

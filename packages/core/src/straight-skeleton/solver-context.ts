@@ -17,11 +17,13 @@ import {activeWavefrontProbe} from "./wavefront-check";
 import {addInEdges, initBoundingPolygon} from "./graph-helpers";
 import {
     addVectors,
+    crossProduct,
     dotProduct,
     makeRay,
     negateVector,
     projectFromPerpendicular,
     scaleVector,
+    sineIsBelow,
     vectorsAreEqual
 } from "./core-functions";
 import {intersectRays} from "./intersection-edges";
@@ -124,10 +126,22 @@ export function makeStraightSkeletonSolverContext(
         return graph.edges[edge.widdershinsExteriorEdgeIndex];
     }
 
+    /**
+     * Is the wavefront vertex on `edge` reflex?
+     *
+     * Between walls of UNEQUAL weight the bisector leans with the two speeds, so the side of the clockwise wall it
+     * points to says nothing about the corner: the walls' own turn answers, a left turn (from the widdershins
+     * parent into the clockwise one) being reflex under clockwise winding. Between walls of equal weight, or
+     * parallel to within the angular resolution, where the turn has no sign, the bisector's direction answers.
+     */
     function isReflexEdge(edge: InteriorEdge): boolean {
         const cwParent = clockwiseParent(edge);
-        const edgeData = getEdgeWithId(edge.id);
-        return dotProduct(cwParent.basisVector, edgeData.basisVector) < 0
+        const wsParent = widdershinsParent(edge);
+        const turnDecides = weightOf(cwParent.id) !== weightOf(wsParent.id)
+            && !sineIsBelow(wsParent.basisVector, cwParent.basisVector, angularBar);
+        return turnDecides
+            ? crossProduct(wsParent.basisVector, cwParent.basisVector) > 0
+            : dotProduct(cwParent.basisVector, getEdgeWithId(edge.id).basisVector) < 0;
     }
 
     function isPrimaryNonReflex(id: number): boolean {

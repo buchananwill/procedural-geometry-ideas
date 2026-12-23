@@ -9,13 +9,15 @@ date: 2026-11-15
 # Skeleton: on weighted input an interior edge can run backwards in time
 
 Found by the node 4 review (BSA.F101, BSA.F102). BSA.D309 records it as the user's to cure: a cure would change how
-single-loop events resolve. **Nothing in the solver has been changed for it.** The defect predates holes, and holes
-make it more frequent.
+single-loop events resolve. The defect predates holes, and holes make it more frequent.
+
+**Partly cured.** The user authorised a fix of mechanism (B), the reflex test, and it is in: see
+[Mechanism B: cured](#mechanism-b-cured). Mechanism (A), and reproducers 2a, 2b, 3a and 3b, are open.
 
 The red tests are in
 [weighted-time-order.test.ts](../../packages/core/tests/straight-skeleton/weighted-time-order.test.ts), one per
-reproducer. Each asserts the property below, and the incomplete ones also assert `complete`. They are red by design
-(BSA.D266) and stay red until the cure lands.
+reproducer. Each asserts the property below, and the incomplete ones also assert `complete`. Reproducer 1's test is
+green; the other four are red by design (BSA.D266) and stay red until the cure lands.
 
 ## The property that fails
 
@@ -60,6 +62,9 @@ from node 10 at T 1.706 to node 11. Node 11, at `(0.2937, -0.8660)`, is at T 0.6
 
 ## Rates
 
+**The reviewer's and the `9164e92` figures below were measured before the reflex test was corrected. The section
+[Re-measured after the reflex fix](#re-measured-after-the-reflex-fix) holds the figures after it.**
+
 **The reviewer's figures, from 800 inputs each (BSA.F102).**
 
 - Weighted single loops: 749 clean; 34 complete with an edge backwards in time (4.25 percent); 9 complete with
@@ -78,6 +83,39 @@ reviewer's inputs.
 
 Before `9164e92`, 14 more of the holed solves came back complete and backwards. That commit refuses a ring whose
 polygon crosses itself, so they are now refused at the step where the ring stopped being simple (BSA.D309).
+
+### Re-measured after the reflex fix
+
+Measured at the commit that holds the reflex fix and its added tests, on a fresh reconstruction of the generator below
+(mulberry32, seed 23, 800 inputs per run; the draw order within a vertex, angle then radius, and the keep test for a
+hole, every vertex inside the outline and more than 0.3 from the outline and from the other holes, are the
+reconstruction's own). It is not the reviewer's inputs and not the `9164e92` reconstruction. The same script ran twice
+on the same inputs, once with the old dot expression restored in `isReflexEdge` and once with the fix, so the two
+columns differ only by that rule. "Backwards" is the property above, at `1e-9 * extent`; the equal-time half of it was
+not checked. Holed solves that come back with a `holed-time-order-violation` are incomplete (the guard blocks them), so
+they are counted under incomplete.
+
+| 800 inputs | dot test (before) | walls' turn (after) |
+|---|---|---|
+| Single loops: complete, none backwards | 748 | 777 |
+| Single loops: complete, an edge backwards | 46 (5.75 percent) | 18 (2.25 percent) |
+| Single loops: incomplete (all step failures) | 6 | 5 |
+| Holes: complete, none backwards | 591 | 633 |
+| Holes: incomplete | 152 | 110 |
+| of which carrying `holed-time-order-violation` | 74 | 51 |
+| of which carrying `causality-violation` | 77 | 54 |
+| of which step failures | 78 | 59 |
+| of which `multi-ring-step-refused` | 51 | 36 |
+| Holes: refused at the door as crossing | 57 | 57 |
+
+**The whole `packages/core` suite after the fix and its added tests (`npx jest` there):** 6865 tests, 6848 passed, 7
+failed, 10 skipped. The seven failures are exactly: three `red by design` tests in `straight-bisector.test.ts` (a
+straight bisector between collinear walls on a single loop, and two rings of straight bisectors the pair or triangle
+handler cannot close), and four of this note's reproducers in `weighted-time-order.test.ts` (2a, 2b, 3a, 3b). The count
+before the fix was not measured.
+
+The incomplete holed counts overlap, since a result carries several diagnostics. Both figures say the defect is
+reduced and not gone, which agrees with the open mechanism (A) and the four open reproducers.
 
 **The generator** (BSA.F102). It uses mulberry32 with seed 23, and each `u` is one draw. For each input:
 
@@ -153,6 +191,34 @@ Two mechanisms are suggested, and both are rules that hold only at unit weights:
   left turn of the solved ring) can have a bisector with a positive component along its clockwise parent. Its splits
   are then never generated. A hole vertex is reflex in the region, which is why holes make the defect more frequent.
 
-A cure would ask a reflex secondary bisector for splits and read reflexness from the corner's turn. Either would
-change which events single-loop solves resolve, and so possibly unweighted graphs, which is why it is the user's
-(BSA.D309). Neither was tried.
+A cure of (A) would ask a reflex secondary bisector for splits. It would change which events single-loop solves
+resolve, and so possibly unweighted graphs, which is why it is the user's (BSA.D309). It has not been tried.
+
+## Mechanism B: cured
+
+**The rule** (`isReflexEdge`, `solver-context.ts`). Where a bisector's two walls have different weights and the sine
+of the angle between them is not below the solve's angular resolution, the corner is reflex if and only if the walls
+turn left: `cross(widdershins parent, clockwise parent) > 0` under clockwise winding. Between walls of equal weight, or
+parallel to within that resolution, the dot test stands, so a solve with all weights equal is unchanged.
+
+The dot test failed both ways: it called a reflex corner convex (reproducers 1 and 2b), and a convex corner reflex
+(the clockwise quadrilateral (0, 0), (0, 2), (4, 2), (4, -3) with weights 1, 1, 1, 0.2, at vertex 0). Both are tested
+in [weighted-reflex.test.ts](../../packages/core/tests/straight-skeleton/weighted-reflex.test.ts).
+
+**What it cures.**
+
+- Reproducer 1 (fuzz 199) solves soundly: its test is green, and it passes the holed battery. Its specimen in
+  `holed-guard.test.ts`, which asserted the guard's two time-order violations, now asserts that sound solve. The
+  guard's time-order check keeps a weighted specimen there: a weighted holed input found by a scan after the fix,
+  which still has two edges backwards in time.
+- The `Broken Polygon` fixture under weights cycling 1, 1.5, 2, 1.25 from edge 0 had two edges backwards in time and
+  four `causality-violation` diagnostics. It now has none. Its six interior nodes did not move: before and after, they
+  are the six events of an independent wavefront simulation.
+
+**What it does not cure.**
+
+- Mechanism (A). Reproducers 2a, 3a and 3b fail exactly as before.
+- Reproducer 2b is still refused for a ring that crosses itself, later in the solve: at unit-space time 0.035, where it
+  was 0.024. What refuses it now is not diagnosed.
+- A corner between walls of unequal weight that are parallel to within the angular resolution is still read by the dot
+  test. No reproducer is known to need it.
