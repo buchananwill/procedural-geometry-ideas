@@ -1,7 +1,19 @@
 # Changelog
 
-Changes to the three published packages, which are released together: `@proc-geo/core`, `@proc-geo/test-fixtures` and
-`@proc-geo/dashboard`. While the version is `0.x`, a minor release can contain breaking changes.
+Changes to the three published packages: `@proc-geo/core`, `@proc-geo/test-fixtures` and `@proc-geo/dashboard`. A
+release covers all three unless it says otherwise. While the version is `0.x`, a minor release can contain breaking changes.
+
+## 0.3.1 (2026-12-24)
+
+Fixes to `@proc-geo/dashboard` only, found by a site that embeds it.
+
+- Pinching has the same zoom limits as the mouse wheel. The first pinch on a very small shape no longer makes the view
+  jump.
+- Lifting one finger after a pinch no longer makes the view jump, and is no longer taken for a tap.
+- Panels fit in 280px. The terrain buttons, the "Take polygon" button and the playback bar no longer overflow on a
+  narrow phone.
+- The parcel sliders show rounded numbers. The values used are unchanged.
+- The parcels report explains in plain words why a shape with holes has no parcels, without citing an internal note.
 
 ## 0.3.0 (2026-12-24)
 

@@ -25,8 +25,7 @@ export const HOLED_BRIDGE_DISABLED_TEXT =
 
 /** The parcels page's stop at slicing (decision 35). */
 export const HOLED_SLICE_REFUSAL_TEXT =
-    'Parcel slicing takes no holed region: a strip carries no loop, and lots of a holed footprint are outside this '
-    + 'arc (BSA.D282). The skeleton, offset rings and strips shown are the holed solve\'s.';
+    'Parcels are not cut for a shape with holes. Its skeleton, offset rings and strips are still shown.';
 
 /** The skeleton page's instruction for a holed fixture (decision 40). */
 export const HOLED_INSTRUCTION_TEXT = 'A holed fixture\'s holes are read-only; its outline can still be edited.';

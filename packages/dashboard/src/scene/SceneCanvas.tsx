@@ -3,7 +3,7 @@ import type { ReactNode, RefObject } from 'react';
 import { Stage, Layer, Line, Circle, Text, Arrow, Shape } from "react-konva";
 import { KonvaEventObject } from "konva/lib/Node";
 import type { ScenePrimitive } from "./types";
-import { zoomIn, zoomOut } from "./zoom";
+import { pinchZoom, zoomIn, zoomOut } from "./zoom";
 
 export interface SceneCanvasProps {
     scene: ScenePrimitive[];
@@ -192,6 +192,8 @@ export function SceneCanvas({
     const touchPanStart = useRef({ x: 0, y: 0 });
     const touchStartPos = useRef({ x: 0, y: 0 });
     const touchOnVertex = useRef(false);
+    /** Set once a gesture has had two fingers down, until all are lifted: no part of it is then a tap. */
+    const gesturePinched = useRef(false);
 
     const invScale = 1 / stageScale;
 
@@ -279,28 +281,38 @@ export function SceneCanvas({
         isPanning.current = false;
     }, []);
 
+    /** Start a one-finger pan from where `touch` is now, so the view does not move until the finger does. */
+    const anchorTouchPan = useCallback(
+        (touch: Touch) => {
+            isTouchPanning.current = false;
+            touchStartPos.current = { x: touch.clientX, y: touch.clientY };
+            touchPanStart.current = {
+                x: touch.clientX - stagePosition.x,
+                y: touch.clientY - stagePosition.y,
+            };
+        },
+        [stagePosition],
+    );
+
     const handleTouchStart = useCallback(
         (e: KonvaEventObject<TouchEvent>) => {
             const touches = e.evt.touches;
             if (touches.length === 2) {
                 e.evt.preventDefault();
+                gesturePinched.current = true;
                 isTouchPanning.current = false;
                 touchOnVertex.current = false;
                 lastTouchDist.current = getTouchDistance(touches[0], touches[1]);
                 lastTouchCenter.current = getTouchCenter(touches[0], touches[1]);
             } else if (touches.length === 1) {
+                gesturePinched.current = false;
                 const isOnVertex = e.target.getClassName() === 'Circle' && e.target.draggable();
                 touchOnVertex.current = isOnVertex;
                 if (isOnVertex) return;
-                isTouchPanning.current = false;
-                touchStartPos.current = { x: touches[0].clientX, y: touches[0].clientY };
-                touchPanStart.current = {
-                    x: touches[0].clientX - stagePosition.x,
-                    y: touches[0].clientY - stagePosition.y,
-                };
+                anchorTouchPan(touches[0]);
             }
         },
-        [stagePosition],
+        [anchorTouchPan],
     );
 
     const handleTouchMove = useCallback(
@@ -314,7 +326,7 @@ export function SceneCanvas({
                 if (lastTouchDist.current > 0) {
                     const ratio = newDist / lastTouchDist.current;
                     const oldScale = stageScale;
-                    const newScale = Math.min(Math.max(oldScale * ratio, 0.1), 10);
+                    const newScale = pinchZoom(oldScale, ratio);
 
                     const container = containerRef.current;
                     const rect = container?.getBoundingClientRect();
@@ -354,6 +366,17 @@ export function SceneCanvas({
 
     const handleTouchEnd = useCallback(
         (e: KonvaEventObject<TouchEvent>) => {
+            if (gesturePinched.current) {
+                // Lifting out of a pinch is never a tap. A finger still down carries on as a pan from where it is
+                // now: the first finger's anchor was taken before the pinch moved the view.
+                const { touches } = e.evt;
+                lastTouchDist.current = touches.length === 2 ? getTouchDistance(touches[0], touches[1]) : 0;
+                isTouchPanning.current = false;
+                if (touches.length === 1) anchorTouchPan(touches[0]);
+                if (touches.length === 0) gesturePinched.current = false;
+                return;
+            }
+
             const wasPanning = isTouchPanning.current;
             lastTouchDist.current = 0;
             isTouchPanning.current = false;
@@ -376,7 +399,7 @@ export function SceneCanvas({
 
             onStageClick?.({ x: logicalX, y: logicalY }, e as unknown as KonvaEventObject<MouseEvent>);
         },
-        [onStageClick, stageScale, stagePosition],
+        [anchorTouchPan, onStageClick, stageScale, stagePosition],
     );
 
     return (

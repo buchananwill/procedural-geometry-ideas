@@ -1,7 +1,7 @@
 import { SCENE_ZOOM_CAP, SCENE_ZOOM_MINIMUM } from './perceptual-floor';
 
 /**
- * The scene canvas' wheel arithmetic, as two pure functions.
+ * The scene canvas' zoom arithmetic, for the wheel and for a pinch, as pure functions.
  *
  * Extracted from `SceneCanvas`' handler rather than written inline, because the cap is shared with
  * the perceptual-floor derivation and the interaction between the cap and a fitted view has already
@@ -45,4 +45,17 @@ export function zoomIn(scale: number): number {
  */
 export function zoomOut(scale: number): number {
     return Math.max(scale / ZOOM_STEP, SCENE_ZOOM_MINIMUM);
+}
+
+/**
+ * The scale after a pinch that changed the distance between two fingers by `ratio`.
+ *
+ * It has the wheel's limits, and like {@link zoomIn} it never moves the view against the gesture: spreading the
+ * fingers never zooms out, and closing them never zooms in. So a view that opened above the cap follows a closing
+ * pinch down smoothly, and stays where it is on a spreading one.
+ */
+export function pinchZoom(scale: number, ratio: number): number {
+    return ratio >= 1
+        ? Math.max(scale, Math.min(scale * ratio, SCENE_ZOOM_CAP))
+        : Math.min(scale, Math.max(scale * ratio, SCENE_ZOOM_MINIMUM));
 }

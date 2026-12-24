@@ -147,6 +147,8 @@ export default function TerrainPanel({ terrain, parcelCount }: TerrainPanelProps
                                 <SegmentedControl
                                     size="xs"
                                     fullWidth
+                                    // Five options have to fit the narrowest panel, about 280px.
+                                    styles={{ label: { paddingInline: 4 } }}
                                     value={source}
                                     onChange={(value) => setSource(value as TerrainSourceId)}
                                     data={TERRAIN_SOURCES.map((option) => ({

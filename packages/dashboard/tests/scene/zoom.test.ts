@@ -1,7 +1,7 @@
 import { boundsOfPoints } from '@proc-geo/core';
 import { SQUARE } from '@proc-geo/test-fixtures';
 import { SCENE_ZOOM_CAP, SCENE_ZOOM_MINIMUM } from '../../src/scene/perceptual-floor';
-import { ZOOM_STEP, zoomIn, zoomOut } from '../../src/scene/zoom';
+import { pinchZoom, ZOOM_STEP, zoomIn, zoomOut } from '../../src/scene/zoom';
 
 /**
  * The wheel's arithmetic, and the one rule it used to break.
@@ -63,6 +63,34 @@ describe('zooming out', () => {
         while (scale > SCENE_ZOOM_CAP) scale = zoomOut(scale);
         expect(scale).toBeLessThanOrEqual(SCENE_ZOOM_CAP);
         expect(zoomIn(scale)).toBeLessThanOrEqual(SCENE_ZOOM_CAP);
+    });
+});
+
+describe('pinching', () => {
+    it('follows the fingers between the wheel\'s limits', () => {
+        expect(pinchZoom(2, 1.5)).toBeCloseTo(3, 12);
+        expect(pinchZoom(2, 0.5)).toBeCloseTo(1, 12);
+        expect(pinchZoom(20, 1.5)).toBeCloseTo(30, 12);
+        expect(pinchZoom(0.05, 0.5)).toBeCloseTo(0.025, 12);
+    });
+
+    it('stops at the cap and at the minimum', () => {
+        expect(pinchZoom(SCENE_ZOOM_CAP * 0.9, 2)).toBe(SCENE_ZOOM_CAP);
+        expect(pinchZoom(SCENE_ZOOM_MINIMUM * 1.1, 0.5)).toBe(SCENE_ZOOM_MINIMUM);
+    });
+
+    /** THE REGRESSION: a pinch had limits of its own, 0.1 to 10, so the first one on a tiny shape jumped to 10. */
+    it('does not jump on a view that opened above the cap', () => {
+        expect(pinchZoom(270, 1.02)).toBe(270);
+        expect(pinchZoom(270, 0.98)).toBeCloseTo(264.6, 12);
+    });
+
+    it('never moves the view against the gesture', () => {
+        for (const scale of [SCENE_ZOOM_MINIMUM / 2, SCENE_ZOOM_MINIMUM, 0.05, 1, 10, 100, 270, 1000]) {
+            expect(pinchZoom(scale, 1)).toBe(scale);
+            expect(pinchZoom(scale, 1.01)).toBeGreaterThanOrEqual(scale);
+            expect(pinchZoom(scale, 0.99)).toBeLessThanOrEqual(scale);
+        }
     });
 });
 

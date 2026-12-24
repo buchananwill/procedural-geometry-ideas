@@ -140,6 +140,11 @@ export default function RecursivePolygonPanel() {
                             size="xs"
                             variant="light"
                             fullWidth
+                            // The label wraps on a narrow panel instead of being cut off.
+                            h="auto"
+                            mih={30}
+                            py={4}
+                            styles={{ label: { whiteSpace: 'normal' } }}
                             onClick={() => setCustomVertices(editorVertices)}
                             disabled={editorVertices.length < 3 || editorHoled}
                         >
