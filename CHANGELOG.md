@@ -3,7 +3,7 @@
 Changes to the three published packages, which are released together: `@proc-geo/core`, `@proc-geo/test-fixtures` and
 `@proc-geo/dashboard`. While the version is `0.x`, a minor release can contain breaking changes.
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-24)
 
 The first release since 0.2.1 (2026-07-26). The straight skeleton takes holes and per-edge weights and reports how
 each solve went, and there are new modules for parcels, recursive subdivision, articulated chains and terrain.
