@@ -35,6 +35,7 @@ export default function ParcelSliceControls() {
                 min={min}
                 max={max}
                 step={step}
+                displayDigits={4}
                 onChange={(next) => setSliceOption(key, next)}
             />
         );

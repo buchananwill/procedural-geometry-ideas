@@ -19,8 +19,8 @@ export interface TerrainSourceOption {
 }
 
 export const TERRAIN_SOURCES: TerrainSourceOption[] = [
-    { id: 'mapgen4', label: 'mapgen4 flank', description: 'A real 2.4 km window of mapgen4 terrain' },
-    { id: 'plane', label: 'Tilted plane', description: 'Constant slope and aspect — the reference case' },
+    { id: 'mapgen4', label: 'mapgen4', description: 'A mountain flank: a real 2.4 km window of mapgen4 terrain' },
+    { id: 'plane', label: 'Plane', description: 'A tilted plane: constant slope and aspect — the reference case' },
     { id: 'ridge', label: 'Ridge', description: 'A crest falling away to flat ground either side' },
     { id: 'dome', label: 'Dome', description: 'Level at the summit, vertical at the rim' },
     { id: 'flat', label: 'Flat', description: 'Level ground — every lot buildable' },

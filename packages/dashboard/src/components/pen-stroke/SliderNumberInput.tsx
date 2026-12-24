@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Group, NumberInput, Slider, Stack, Text } from '@mantine/core';
+import { roundForDisplay } from './round-for-display';
 
 export interface SliderNumberInputProps {
     label: string;
@@ -15,6 +16,11 @@ export interface SliderNumberInputProps {
      * interesting ones get a click-target instead of a pixel to aim at.
      */
     marks?: { value: number; label?: string }[];
+    /**
+     * Round what the number box shows to this many significant digits, for a value that was computed and not typed.
+     * Display only: the value itself changes only when the user edits it. Omitted, the box shows the value as it is.
+     */
+    displayDigits?: number;
 }
 
 /**
@@ -41,13 +47,15 @@ export default function SliderNumberInput({
     onChange,
     disabled,
     marks,
+    displayDigits,
 }: SliderNumberInputProps) {
-    const [draft, setDraft] = useState<string | number>(value);
+    const shown = displayDigits === undefined ? value : roundForDisplay(value, displayDigits);
+    const [draft, setDraft] = useState<string | number>(shown);
     const focusedRef = useRef(false);
 
     useEffect(() => {
-        if (!focusedRef.current) setDraft(value);
-    }, [value]);
+        if (!focusedRef.current) setDraft(shown);
+    }, [shown]);
 
     return (
         <Stack gap={2}>
@@ -81,7 +89,7 @@ export default function SliderNumberInput({
                     }}
                     onBlur={() => {
                         focusedRef.current = false;
-                        setDraft(value);
+                        setDraft(shown);
                     }}
                     disabled={disabled}
                 />

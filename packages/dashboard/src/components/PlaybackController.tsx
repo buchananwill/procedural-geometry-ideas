@@ -41,7 +41,7 @@ export default function PlaybackController({
                 <Paper
                     withBorder
                     p="sm"
-                    style={{ minWidth: 360, maxWidth: 500 }}
+                    style={{ minWidth: "min(360px, calc(100vw - 48px))", maxWidth: 500 }}
                 >
                     <Text size="xs" c="dimmed" fw={600} mb={4}>
                         {playback.frameLabel}
