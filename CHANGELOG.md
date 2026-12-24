@@ -79,7 +79,8 @@ each solve went, and there are new modules for parcels, recursive subdivision, a
   the edges are only nearly collinear, as on a rotated shape, a node can be misplaced, usually with a
   `causality-violation` diagnostic.
 - **A weighted solve can still be wrong.** On random weighted polygons without holes, about 2% came back `complete`
-  with an edge running backwards in time.
+  with an edge running backwards in time, which a `causality-violation` diagnostic reports. A weighted polygon with
+  holes can, rarely, come back `complete` and wrong with no diagnostic at all.
 - **Some inputs with holes are refused or come back incomplete,** including holes that touch the outline or each other,
   and some layouts where several events coincide.
 - **Parcel slicing is not designed for regions with holes.** `sliceStrips` returns a strip that has a hole in it as one

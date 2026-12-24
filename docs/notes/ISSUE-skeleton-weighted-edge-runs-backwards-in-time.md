@@ -12,7 +12,9 @@ Found by the node 4 review (BSA.F101, BSA.F102). BSA.D309 records it as the user
 single-loop events resolve. The defect predates holes, and holes make it more frequent.
 
 **Partly cured.** The user authorised a fix of mechanism (B), the reflex test, and it is in: see
-[Mechanism B: cured](#mechanism-b-cured). Mechanism (A), and reproducers 2a, 2b, 3a and 3b, are open.
+[Mechanism B: cured](#mechanism-b-cured). Mechanism (A), and reproducers 2a, 2b, 3a and 3b, are open. The fix makes a
+few weighted inputs worse: see
+[Independent review, and what the fix makes worse](#independent-review-and-what-the-fix-makes-worse).
 
 The red tests are in
 [weighted-time-order.test.ts](../../packages/core/tests/straight-skeleton/weighted-time-order.test.ts), one per
@@ -222,3 +224,38 @@ in [weighted-reflex.test.ts](../../packages/core/tests/straight-skeleton/weighte
   was 0.024. What refuses it now is not diagnosed.
 - A corner between walls of unequal weight that are parallel to within the angular resolution is still read by the dot
   test. No reproducer is known to need it.
+
+### Independent review, and what the fix makes worse
+
+An independent review on 2026-12-24 found the rule correct, for hole walls and for secondary bisectors between
+non-neighbouring walls too, and solves with all weights equal bit-identical. **It also found that a few weighted inputs
+get worse, which the totals above hide.** It solved random weighted inputs under the dot test and under the walls' turn,
+and compared each skeleton's arcs with those of a wavefront simulator that never asks about reflexness.
+
+| Second campaign, seeds 303, 404 and 505 | single loops (240,000) | holed (36,000) |
+|---|---|---|
+| Improved | 5,580 | 3,030 |
+| Worse | 79 | 1 |
+| Worse, from correct with no diagnostic | 0 | 0 |
+
+**Every single loop that got worse already carried a `causality-violation` before the fix.** Of the 79, 66 went from
+complete with the right arcs to incomplete, and 13 to complete with wrong arcs, still carrying the diagnostic. The cause
+is inferred, not traced: each of the 13 cases examined, from an earlier campaign, has a true split by a secondary reflex
+bisector, which mechanism (A) never asks for, and a convex primary corner that the dot test misread as reflex. The
+misreading's extra split requests seem to have produced the needed event by accident. If so, a cure of (A) cures these.
+
+The inputs, all solved with default options and reproduced on the built package:
+
+- **Holed, incomplete before, now complete and wrong with no diagnostic.** Outline `[(-4,-8),(-3,7),(2,7)]` with weights
+  `[1,1,2.7]`; hole `[(-0.5,3.4),(-1,3),(-1,1),(-0.8,0.8),(-0.7,0.9)]` with weights `[1,1,1,1,1.46]`. Nodes 12 and 13
+  each have degree 3 in wall 2's face, and 0.59 percent of the region's area lies in no face or in more than one. The
+  holed guard does not see it. One such input was found in 76,000 holed solves, over both campaigns.
+- **Single loop, now incomplete.** The fixture `INCORRECT_ORDERING_E38_E30_COLLISION` with weights cycling 1, 2 from edge
+  0; and `[(0,-5),(-0.2,-5.4),(-0.8,-7.1),(-7,-3),(-0.8,5.3),(2,8),(7.4,1.7)]` with weights `[2,1,1,1,1.25,1,2]`.
+- **Single loop, now complete with wrong arcs and a `causality-violation`.**
+  `[(2.6,-0.4),(4.15,-1.24),(5,-1.7),(-3,-4),(-2,4),(2,8),(8,0)]` with weights `[1,0.5,1,1,2,1,1]`.
+
+No test holds these inputs yet.
+
+**Open:** about 50 weighted holed solves over the two campaigns are complete with no diagnostic and disagree with the
+simulator under both rules. They were not examined, so whether the solver or the simulator is wrong is not known.
