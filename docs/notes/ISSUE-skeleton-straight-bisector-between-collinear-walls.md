@@ -9,11 +9,15 @@ date: 2026-11-15
 # Skeleton: a straight bisector between collinear walls that face the same way can leave a wrong skeleton
 
 Found by the independent review of roadmap node 5 (BSA.F103) and ruled on in BSA.D314. **This is a defect of how
-one-ring steps resolve, and it exists on single loops today, before any holed work.** Its cure changes how
-single-loop events resolve, which the user has reserved (BSA.D301), so nothing in the solver has been changed for it.
-Holed solves are guarded instead: a holed result that shows one of the defect's signatures is `complete: false` with
-a named blocking diagnostic (`holed-guard.ts`, BSA.D314, widened by BSA.D318; see "What a caller can and cannot
-detect"). Single-loop results carry no such guard.
+one-ring steps resolve, and it exists on single loops today, before any holed work.** Its cure changes how single-loop
+events resolve, which the user has reserved (BSA.D301). Holed solves are guarded instead: a holed result that shows one
+of the defect's signatures is `complete: false` with a named blocking diagnostic (`holed-guard.ts`, BSA.D314, widened by
+BSA.D318; see "What a caller can and cannot detect"). Single-loop results carry no such guard.
+
+**Partly cured: K1's two reproducers solve correctly since `ec96bc4`** (2026-11-15, BSA.D335 stage 1), on the user's
+ruling. Of two simultaneous events that share a bisector, the one nearer along that bisector's ray is now resolved
+first. K3, the un-culled self-loop and K2 are open. The rates below were measured before that change and have not been
+re-measured.
 
 This note is the umbrella for two older notes, which are forms of the same precondition:
 [a straight vertex left in a ring of zero area](./ISSUE-skeleton-straight-vertex-in-zero-area-ring.md), and
@@ -34,12 +38,13 @@ traced; but most solves that carry one are sound.
 
 ## The mechanisms
 
-- **K1, overlapping ridge arcs.** Two straight vertices reach a ridge between anti-parallel walls at the moment it
-  collapses, and each ridge bisector is paired with the FAR straight vertex instead of the near one. The arcs overlap,
-  the faces are wrong and the interior graph has one cycle too many, **with every node in the right place,
-  `complete: true` and no diagnostic.** A variant measured by the guard's fuzz overlaps the arcs with the cycle rank
-  right, or runs one arc through another's node: only a collinear-overlap or T-junction test would see it, and at the
-  perceptual floor neither can be told from a sound sliver face (see "What a caller can and cannot detect").
+- **K1, overlapping ridge arcs (its reproducers are cured, `ec96bc4`).** Two straight vertices reach a ridge between
+  anti-parallel walls at the moment it collapses, and each ridge bisector is paired with the FAR straight vertex instead
+  of the near one. The arcs overlap, the faces are wrong and the interior graph has one cycle too many, **with every
+  node in the right place, `complete: true` and no diagnostic.** A variant measured by the guard's fuzz overlaps the
+  arcs with the cycle rank right, or runs one arc through another's node: only a collinear-overlap or T-junction test
+  would see it, and at the perceptual floor neither can be told from a sound sliver face (see "What a caller can and
+  cannot detect").
 - **K3, a ring of two or three straight bisectors the pair or triangle handler cannot close.** Signalled:
   `complete: false` with a `step-failure` ("Unable to generate any collision from last two edges", "Failed to collide
   interior edges in triangle").
@@ -64,8 +69,9 @@ Outlines clockwise, holes counter-clockwise, all unweighted, `solveSkeleton(outl
   (1400,700),(1100,700),(1100,400),(800,400)]`. A bar `[200,1400] × [700,1100]` with an arm up `[600,900] × [1100,1900]`
   and an arm down `[800,1100] × [400,700]`. Each arm collapses at `t = 150` and leaves a straight bisector between the
   bar's two collinear top walls (down from `(750,950)`) and its two collinear bottom walls (up from `(950,850)`). At
-  `t = 200` the bar collapses along `y = 900`. The true ridge is `400 → 750 → 950 → 1200`; the solver emits
-  `(400,900) → (950,900)` and `(1200,900) → (750,900)`, which overlap. Complete, no diagnostic, cycle rank 1 for 0 holes.
+  `t = 200` the bar collapses along `y = 900`. The true ridge is `400 → 750 → 950 → 1200`; before `ec96bc4` the solver
+  emitted `(400,900) → (950,900)` and `(1200,900) → (750,900)`, which overlap: complete, no diagnostic, cycle rank 1 for
+  0 holes. **Now solved correctly.**
 - **Un-culled self-loop (fuzz seed 795):** `[(0,1300),(300,1300),(300,1200),(800,1200),(800,1100),(1200,1100),
   (1200,900),(1700,900),(1700,300),(1200,300),(1200,100),(600,100),(600,600),(300,600),(300,400),(0,400)]`. Edge 43 is a
   self-loop at `(900,600)`, parents 9 and 5, the two collinear `x = 1200` walls, not culled. Complete, no diagnostic.
@@ -74,14 +80,17 @@ The red tests are in
 [straight-bisector.test.ts](../../packages/core/tests/straight-skeleton/straight-bisector.test.ts), under
 `red by design: a straight bisector between collinear walls on a single loop`. Each asserts the property that fails
 and `complete`: K1 that the non-culled interior edges are a tree and no two arcs overlap; the self-loop that no
-non-culled edge ends at its own source. They are red today and stay red until a cure lands (BSA.D266).
+non-culled edge ends at its own source. **K1's has been green since `ec96bc4`**, though it still stands under the
+`red by design` heading and the file's header still calls it red. The self-loop's is red and stays red until a cure
+lands (BSA.D266).
 
 ### Holed
 
 - **K1 (fuzz seed 421):** outline `[(400,800),(700,800),(700,1500),(900,1500),(900,1900),(1600,1900),(1600,1500),
   (1900,1500),(1900,700),(1600,700),(1600,300),(400,300)]`, hole `[(1100,400),(1200,400),(1200,700),(1100,700)]`. The
-  hole's top wall at `y = 700` is collinear with the outline wall at `y = 700`. The solver emits `(1100,1100) →
-  (1400,1100)` and `(1500,1100) → (1250,1100)`; the true ridge is `1100 → 1250 → 1400 → 1500`.
+  hole's top wall at `y = 700` is collinear with the outline wall at `y = 700`. Before `ec96bc4` the solver emitted
+  `(1100,1100) → (1400,1100)` and `(1500,1100) → (1250,1100)`; the true ridge is `1100 → 1250 → 1400 → 1500`. **Now
+  solved correctly.**
 - **Un-culled self-loop (fuzz seed 219):** outline `[(1000,1300),(1100,1300),(1100,1600),(2000,1600),(2000,400),
   (1100,400),(1100,800),(1000,800)]`, holes `[1600,1700] × [1300,1400]` and `[1300,1700] × [600,800]`. Edge 50 is a
   self-loop at `(1350,1050)`, parents 8 and 0.
@@ -102,14 +111,18 @@ non-culled edge ends at its own source. They are red today and stay red until a 
 - **K3, a triangle:** outline `[0,950] × [0,250]`, holes `[100,300] × [100,200]`, `[400,650] × [100,200]`,
   `[750,850] × [100,200]`: "Failed to collide interior edges in triangle".
 
-The holed K1, K2 and jittered reproducers are held by the guard's GREEN tests in
+The holed K2 and jittered reproducers are held by the guard's GREEN tests in
 [holed-guard.test.ts](../../packages/core/tests/straight-skeleton/holed-guard.test.ts): each asserts `complete: false`
-with the named diagnostic, which is a guard in production code, not a wrong skeleton. The holed self-loop (seed 219)
-is otherwise sound, and since BSA.D318 its test asserts the informational `holed-unculled-self-loop` and `complete`. The two K3 inputs are red tests
-in [straight-bisector.test.ts](../../packages/core/tests/straight-skeleton/straight-bisector.test.ts), under
-`red by design: a ring of straight bisectors the pair or triangle handler cannot close`, asserting `complete`.
+with the named diagnostic, which is a guard in production code, not a wrong skeleton. The holed K1's test there now
+asserts the correct solve (BSA.D336). The holed self-loop (seed 219) is otherwise sound, and since BSA.D318 its test
+asserts the informational `holed-unculled-self-loop` and `complete`. The two K3 inputs are red tests in
+[straight-bisector.test.ts](../../packages/core/tests/straight-skeleton/straight-bisector.test.ts), under `red by
+design: a ring of straight bisectors the pair or triangle handler cannot close`, asserting `complete`.
 
-## Diagnosis of K1 on the single-loop reproducer (CONFIRMED by trace)
+## Diagnosis of K1 on the single-loop reproducer (CONFIRMED by trace, and cured since)
+
+**This describes the solver before `ec96bc4`.** The cure is the first of the two its last bullet proposes: the fallback
+now reads the distance along the shared bisector (`nearerAlongSharedBisector`) before it falls back to edge ids.
 
 Read-only, with a probe at every step boundary on seed 413 and on the holed seed 421; the instrumentation lived
 outside the repo.
@@ -189,10 +202,10 @@ so jitter adds near-coincidences of its own.
   sound jittered solves, and was left out). Measured, they are the 7 exact-input misses (2 with no other diagnostic)
   and 29 jittered ones (13 with no other diagnostic), some with faces short of area by up to 10%. Telling them from a
   sliver needs a bar below the floor, which is a new tolerance and the user's to rule.
-- **A single-loop solve:** nothing in the solver signals K1 or the un-culled self-loop. A caller can test for an
-  un-culled self-loop itself (`graph.edges[id].target === graph.edges[id].source && !interior.culled`), and
-  `buildSkeletonTree(result).isTree` is false on both K1 and the self-loop. K2 is usually, not always, reported by a
-  `causality-violation`. K3 is signalled as a `step-failure`.
+- **A single-loop solve:** nothing in the solver signals the un-culled self-loop. A caller can test for one itself
+  (`graph.edges[id].target === graph.edges[id].source && !interior.culled`), and `buildSkeletonTree(result).isTree` is
+  false on it (seed 795, checked 2026-12-23). K2 is usually, not always, reported by a `causality-violation`. K3 is
+  signalled as a `step-failure`.
 
 ## How the older notes relate
 
@@ -204,8 +217,8 @@ so jitter adds near-coincidences of its own.
 
 ## What a cure needs, and who decides
 
-Any cure reads or changes how a one-ring layer is resolved: the pairwise fallback's order within one moment (K1),
-the pair and triangle handlers' closure of straight bisectors (K3), the closure that leaves a self-loop un-culled, or
-split generation for a straight vertex. Every one is shared with single-loop solves, so it is the user's (BSA.D301).
-The lead also recommends to the user the same guard on single loops (BSA.D314), which would turn existing single-loop
-results from complete to incomplete.
+K1's cure changed the pairwise fallback's order within one moment (BSA.D335 stage 1). Any cure of the rest also reads or
+changes how a one-ring layer is resolved: the pair and triangle handlers' closure of straight bisectors (K3), the
+closure that leaves a self-loop un-culled, or split generation for a straight vertex. Every one is shared with
+single-loop solves, so it is the user's (BSA.D301). The lead also recommends to the user the same guard on single loops
+(BSA.D314), which would turn existing single-loop results from complete to incomplete.
